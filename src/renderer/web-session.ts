@@ -4,6 +4,8 @@
 // This module keeps the CSRF token in memory and makes same-origin API requests
 // carry it, so the rest of the app can keep calling fetch() as it always has.
 
+import { clientVersionHeaders, signInFailureMessage } from './compat'
+
 /**
  * Stored as the connection's `token` in browser mode so existing "am I signed in"
  * checks keep working. It is never sent: the fetch wrapper removes it.
@@ -99,9 +101,11 @@ export function createSessionFetch(
     }
 }
 
-async function failure(res: Response): Promise<Error> {
+async function failure(res: Response, username?: string): Promise<Error> {
     const body = await res.json().catch(() => null)
-    const message = body?.message || body?.error || `HTTP ${res.status}`
+    const message = username !== undefined
+        ? signInFailureMessage(res.status, body, username)
+        : body?.message || body?.error || `HTTP ${res.status}`
     return Object.assign(new Error(String(message)), { status: res.status, code: body?.error })
 }
 
@@ -110,10 +114,10 @@ export async function signInWithSession(
 ): Promise<WebSessionInfo & { entitlement?: unknown; mfa?: { enrollmentDeadline?: string } }> {
     const res = await fetch('/api/session', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...clientVersionHeaders() },
         body: JSON.stringify({ username, password, clientBuildDate, ...(mfaCode ? { mfaCode } : {}) }),
     })
-    if (!res.ok) throw await failure(res)
+    if (!res.ok) throw await failure(res, username)
     const body = await res.json()
     return { ...remember(body), entitlement: body.entitlement, mfa: body.mfa }
 }

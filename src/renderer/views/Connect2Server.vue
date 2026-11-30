@@ -170,6 +170,7 @@ import StaffMfaEnrollModal from '../components/modals/StaffMfaEnrollModal.vue'
 import { browserMfaTransport, fetchMfaTransport, mfaChallenge, type MfaTransport } from '../composables/staffMfa'
 import { useResilientNav } from '../composables/useResilientNav';
 import { signInWithSession, restoreSession, WEB_SESSION_TOKEN, type WebSessionInfo } from '../web-session';
+import { checkServerCompat, clientVersionHeaders, invalidCredentialsHint, signInFailureMessage } from '../compat';
 import { loadLastSession, clearLastSession, saveManualServer, saveRegistryLicenseId } from '../composables/useSessionPersistence';
 import { serverAddressKey, useConnections } from '../composables/useConnections'
 import { useServerFilter } from '../composables/useServerFilter'
@@ -701,13 +702,13 @@ function translateSshError(errorMsg: string): string {
 
     // SSH authentication failures
     if (msg.includes('all configured authentication methods failed')) {
-        return 'Authentication failed. Please check your username and password.';
+        return invalidCredentialsHint(username.value);
     }
     if (msg.includes('permission denied')) {
         return 'Permission denied. Please check your username and password.';
     }
     if (msg.includes('password authentication failed')) {
-        return 'Incorrect password. Please try again.';
+        return invalidCredentialsHint(username.value);
     }
 
     // Return original message if no translation found
@@ -718,6 +719,8 @@ function translateSshError(errorMsg: string): string {
 async function signInBrowser() {
     isBusy.value = true;
     try {
+        const compat = await checkServerCompat(path => fetch(path, { headers: clientVersionHeaders() }));
+        if (!compat.ok) throw new Error(compat.message);
         const session = await signInWithSession(
             username.value.trim(),
             password.value,
@@ -997,9 +1000,15 @@ async function connectToServer() {
         // From here the server's certificate is verified, so account setup can talk to it too.
         mfaSend.value = fetchMfaTransport((path, init) => fetchOverHttps(`${apiBase}${path}`, init, httpsPortToUse));
 
+        const compat = await checkServerCompat(path => fetchOverHttps(`${apiBase}${path}`, { headers: clientVersionHeaders() }, httpsPortToUse));
+        if (!compat.ok) {
+            window.appLog?.warn('login.incompatible', { ip, reason: compat.reason });
+            throw new Error(compat.message);
+        }
+
         const res = await fetchOverHttps(`${apiBase}/api/login`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', ...clientVersionHeaders() },
             body: JSON.stringify({
                 username: username.value,
                 password: password.value,
@@ -1022,8 +1031,7 @@ async function connectToServer() {
             }
             const mfaMessage = noteMfaAnswer(errorData?.error, errorData?.message);
             if (mfaMessage) throw new Error(mfaMessage);
-            const errMsg = errorData?.error || errorData?.message || raw || `HTTP ${res.status}`;
-            throw new Error(errMsg);
+            throw new Error(signInFailureMessage(res.status, errorData ?? (raw ? { error: raw } : null), username.value));
         }
 
         const loginData = await res.json();

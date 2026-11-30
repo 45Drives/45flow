@@ -83,7 +83,11 @@ describe('session lifecycle', () => {
   it('reports the server message and status when sign-in fails', async () => {
     native.mockResolvedValue(json({ error: 'Invalid credentials' }, 401))
 
-    await expect(mod.signInWithSession('root', 'bad')).rejects.toMatchObject({ message: 'Invalid credentials', status: 401 })
+    await expect(mod.signInWithSession('root', 'bad')).rejects.toMatchObject({
+      message: expect.stringContaining('root usually has no password'), status: 401, code: 'Invalid credentials',
+    })
+    native.mockResolvedValue(json({ error: 'staff_access_required', message: 'Ask an administrator to add you.' }, 403))
+    await expect(mod.signInWithSession('alice', 'right')).rejects.toMatchObject({ message: 'Ask an administrator to add you.', status: 403 })
     expect(mod.getWebSession()).toBeNull()
   })
 
