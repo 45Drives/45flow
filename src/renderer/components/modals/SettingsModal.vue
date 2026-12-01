@@ -1,10 +1,10 @@
 <template>
     <FlowModal :model-value="true" title="Settings" description="Settings for this server and for 45Flow on this computer." size="xl"
         surface="default" class="h-[min(46rem,calc(100vh-2rem))]" :header-attrs="{ 'data-tour': 'settings-modal-header' }"
-        flush body-class="flex flex-col !overflow-hidden" footer-class="justify-between" :before-close="confirmDiscard" @close="close">
+        flush body-class="flex flex-col !overflow-hidden" :before-close="confirmDiscard" @close="close">
 
                 <!-- Body: sidebar + content -->
-                <div class="flex flex-1 min-h-0">
+                <div class="settings-layout flex flex-1 min-h-0">
                     <!-- Sidebar nav -->
                     <nav class="settings-nav" aria-label="Settings sections" data-tour="settings-modal-nav">
                         <div class="relative px-3 pb-2">
@@ -26,8 +26,9 @@
                         <p v-if="!filteredNavGroups.length" class="px-4 py-2 text-xs text-muted">No settings match “{{ navQuery }}”.</p>
                     </nav>
 
+                    <div class="settings-main">
                     <!-- Content -->
-                    <div ref="contentRef" class="settings-content flex-1 overflow-y-auto px-6 py-5 text-left">
+                    <div ref="contentRef" class="settings-content flex-1 min-w-0 overflow-y-auto px-4 py-4 md:px-6 md:py-5 text-left">
                         <header class="settings-page-head" data-tour="settings-modal-page">
                             <h3 class="settings-page-title">{{ currentMeta.label }}</h3>
                             <p class="settings-page-desc">{{ currentMeta.description }}</p>
@@ -106,11 +107,13 @@
                                 </SettingRow>
                                 <SettingRow v-if="!externalAuto" label="Custom address" description="A domain name or public IP, with no path. A domain needs a trusted certificate (see HTTPS certificate).">
                                     <input v-model="externalBase" type="text" :disabled="busy || externalAuto"
+                                        aria-label="Custom internet address"
                                         class="input-textlike border border-default px-2 py-1 rounded text-sm w-56"
                                         placeholder="https://example.ddns.net" />
                                 </SettingRow>
                                 <SettingRow label="HTTPS port" description="The port clients reach from the internet. Forward it on your router.">
                                     <input v-model.number="externalHttpsPort" type="number" min="1" max="65535" :disabled="busy"
+                                        aria-label="HTTPS port"
                                         class="input-textlike border border-default px-2 py-1 rounded text-sm w-20 text-right" />
                                 </SettingRow>
                             </div>
@@ -122,6 +125,7 @@
                                 </SettingRow>
                                 <SettingRow v-if="!internalAuto" label="Custom address" description="A private IP or internal hostname.">
                                     <input v-model="internalBase" type="text" :disabled="busy || internalAuto"
+                                        aria-label="Custom local network address"
                                         class="input-textlike border border-default px-2 py-1 rounded text-sm w-56"
                                         placeholder="http://192.168.1.123" />
                                 </SettingRow>
@@ -390,7 +394,8 @@
                                                 {{ defaultWatermarkName || 'No image selected' }}
                                             </span> -->
                                             <select v-model="selectedExistingWatermark" @change="onSelectExistingWatermark"
-                                                class="input-textlike border rounded px-2 py-1 text-xs min-w-[14rem]">
+                                                aria-label="Select existing watermark"
+                                                class="input-textlike border rounded px-2 py-1 text-xs min-w-0 w-full sm:w-auto sm:min-w-[14rem]">
                                                 <option value="">Select existing watermark…</option>
                                                 <optgroup v-if="showDefaultWatermarksInSettings && defaultWatermarkPresets.length && existingWatermarkFiles.length" label="Client Uploads">
                                                     <option v-for="wm in existingWatermarkFiles" :key="wm" :value="wm">{{ wm.split('/').pop() }}</option>
@@ -435,7 +440,7 @@
                                     </div>
                                 </SettingRow>
                                 <SettingRow label="Default link list view" description="Choose which links are shown by default when viewing the Manage Links list.">
-                                    <select v-model="linkListDefault" class="text-sm bg-well border border-default rounded px-2 py-1">
+                                    <select v-model="linkListDefault" aria-label="Default link list view" class="text-sm bg-well border border-default rounded px-2 py-1">
                                         <option value="">All Links</option>
                                         <option value="active">Active Only</option>
                                     </select>
@@ -510,7 +515,7 @@
                                     label="Encode Quality" 
                                     description="Fast: quicker encode, larger file. Balanced: good tradeoff. Quality: slower encode, best visual fidelity."
                                 >
-                                    <select v-model="transcodePreset" class="text-sm bg-well border border-default rounded px-2 py-1">
+                                    <select v-model="transcodePreset" aria-label="Encode Quality" class="text-sm bg-well border border-default rounded px-2 py-1">
                                         <option value="fast">Fast</option>
                                         <option value="balanced">Balanced</option>
                                         <option value="quality">Quality</option>
@@ -924,11 +929,13 @@
                             <div class="settings-group">
                                 <SettingRow label="Domain *" description="Your custom domain name (e.g. studio.yourcompany.com). Auto-synced from External Base if set.">
                                     <input v-model="certDomainInput" type="text" :disabled="certBusy"
+                                        aria-label="Certificate domain"
                                         class="input-textlike border border-default px-2 py-1 rounded text-sm w-56"
                                         placeholder="studio.yourcompany.com" required />
                                 </SettingRow>
                                 <SettingRow label="Contact email *" description="Required — Let's Encrypt sends renewal notices here.">
                                     <input v-model="certEmailInput" type="email" :disabled="certBusy"
+                                        aria-label="Certificate contact email"
                                         class="input-textlike border border-default px-2 py-1 rounded text-sm w-56"
                                         :class="{ 'border-flow-danger': certEmailTouched && !certEmailInput.trim() }"
                                         placeholder="admin@yourcompany.com" required
@@ -1209,6 +1216,7 @@
                                     <div class="text-sm text-default">Orphan min age</div>
                                     <div class="flex items-center gap-1">
                                         <input v-model.number="cleanupOrphanMinAgeHours" type="number" min="0" max="8760"
+                                            aria-label="Orphan minimum age in hours"
                                             :disabled="busy || cleanupBusy"
                                             class="input-textlike border border-default px-2 py-1 rounded text-sm w-16 text-right" />
                                         <span class="text-xs text-accent">hrs</span>
@@ -1218,6 +1226,7 @@
                                     <div class="text-sm text-default">Max missing checks</div>
                                     <div class="flex items-center gap-1">
                                         <input v-model.number="cleanupMaxMissingFiles" type="number" min="1" max="5000"
+                                            aria-label="Maximum missing file checks"
                                             :disabled="busy || cleanupBusy"
                                             class="input-textlike border border-default px-2 py-1 rounded text-sm w-16 text-right" />
                                     </div>
@@ -1277,10 +1286,8 @@
                         <BrandingSettingsPanel v-if="activeSection === 'branding'" :branding="branding" />
 
                     </div>
-                </div>
-
                 <!-- Footer: only when there is something to save -->
-                <template v-if="showSaveBar" #footer>
+                <footer v-if="showSaveBar" class="settings-footer flow-modal__footer border-default">
                     <div class="min-w-0 text-sm" aria-live="polite">
                         <span v-if="validationError" class="text-flow-danger">{{ validationError }}</span>
                         <span v-else-if="saveError" class="text-flow-danger">{{ saveError }}</span>
@@ -1297,7 +1304,9 @@
                             <span v-else>Save changes</span>
                         </button>
                     </div>
-                </template>
+                </footer>
+                    </div>
+                </div>
     </FlowModal>
 </template>
 
@@ -3196,6 +3205,21 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.settings-layout {
+    flex-direction: row;
+}
+.settings-main {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+}
+.settings-footer {
+    justify-content: space-between;
+    background: var(--flow-surface-sunken);
+}
+
 /* ── Sidebar ─────────────────────────────────────────── */
 .settings-nav {
     width: 13.5rem;
@@ -3204,6 +3228,18 @@ onMounted(() => {
     padding: 0.9rem 0 1rem;
     border-right: 1px solid var(--flow-line);
     background: var(--flow-surface-sunken);
+}
+@media (max-width: 767px) {
+    .settings-layout {
+        flex-direction: column;
+    }
+    .settings-nav {
+        width: 100%;
+        max-height: 11rem;
+        padding: 0.5rem 0;
+        border-right: none;
+        border-bottom: 1px solid var(--flow-line);
+    }
 }
 .settings-nav-group-label {
     padding: 0.85rem 1rem 0.3rem;
@@ -3251,6 +3287,7 @@ onMounted(() => {
 
 /* ── Page ────────────────────────────────────────────── */
 .settings-content {
+    min-height: 0;
     max-width: 100%;
 }
 .settings-page-head {

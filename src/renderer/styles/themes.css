@@ -737,10 +737,10 @@
 .theme-studio-grad-enterprise,
 .theme-studio-grad-professional,
 .theme-studio-grad-homelab {
-  --btn-success-bg: #22C55E;
-  --btn-success-border: #22C55E;
-  --btn-success-hover-bg: #16A34A;
-  --btn-success-hover-border: #16A34A;
+  --btn-success-bg: #15803D;
+  --btn-success-border: #15803D;
+  --btn-success-hover-bg: #166534;
+  --btn-success-hover-border: #166534;
 }
 
 .dark {

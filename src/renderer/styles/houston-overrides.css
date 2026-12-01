@@ -1,5 +1,29 @@
 /* Every 45Flow override of houston-common-css lives here. Most need !important because houston's @layer components rules are applied with matching specificity. */
 
+/* === Danger button (WCAG AA contrast in light & dark themes) === */
+.btn-danger {
+  background-color: var(--flow-danger-bg) !important;
+  border-color: var(--flow-danger-bg) !important;
+  color: white !important;
+}
+
+.btn-danger:hover {
+  background-color: var(--flow-danger-hover-bg) !important;
+  border-color: var(--flow-danger-hover-bg) !important;
+}
+
+/* Ensure .text-muted passes WCAG AA (>= 4.5:1) across all dark surfaces. */
+.dark .text-muted {
+  color: #b4bcc8 !important;
+}
+
+/* Keep NotificationView toasts below the 4rem app header so they never cover header controls. */
+@media (min-width: 640px) {
+  body > .fixed.z-30 > [aria-live="assertive"].fixed.inset-0 {
+    padding-top: 4.75rem !important;
+  }
+}
+
 /* === Success button === */
 .btn-success {
   background-color: var(--btn-success-bg) !important;

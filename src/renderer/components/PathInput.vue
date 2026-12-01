@@ -1,6 +1,7 @@
 <template>
     <div class="relative w-full" data-path-input-root>
         <input :value="input" @input="onInput" @focus="openMenu" @blur="onBlur" @keydown="onKey"
+            :aria-label="ariaLabel || placeholder || 'Path'"
             :placeholder="placeholder || 'Type a path… (e.g. /, /projects, /media/foo.mp4)'"
             class="input-textlike text-default w-full" autocomplete="off" spellcheck="false" />
         <div v-if="open && suggestions.length"
@@ -27,6 +28,7 @@ const props = defineProps<{
     modelValue: string
     apiFetch: (path: string, init?: RequestInit) => Promise<any>
     placeholder?: string
+    ariaLabel?: string
     // If true, only suggest directories (common for “choose a folder”)
     dirsOnly?: boolean
     commitOnBlur?: boolean

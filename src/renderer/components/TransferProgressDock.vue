@@ -621,7 +621,7 @@ function dismissGroup(groupKey: string) {
     top: 4rem;   /* below app header */
     right: var(--drawer-scrollbar-width, 0px);
     bottom: 0;
-    width: 26rem;
+    width: min(26rem, calc(100vw - 2.25rem));
     z-index: 50;
     overflow: visible;          /* let tab overflow to the left */
     transform: translateX(100%);
@@ -668,6 +668,15 @@ function dismissGroup(groupKey: string) {
 
 .drawer-tab:hover {
     background: var(--btn-primary-hover-fill);
+}
+
+@media (max-width: 640px) {
+    .drawer-tab {
+        top: auto;
+        bottom: max(1rem, env(safe-area-inset-bottom));
+        transform: none;
+        padding: 0.65rem 0.35rem;
+    }
 }
 
 /* Highlight pulse when new transfer added */

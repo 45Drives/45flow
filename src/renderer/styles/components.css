@@ -274,6 +274,7 @@
 
 .flow-modal__header {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--flow-space-3);
@@ -285,6 +286,7 @@
 }
 
 .flow-modal__heading {
+  flex: 1 1 12rem;
   min-width: 0;
 }
 
@@ -308,6 +310,17 @@
   justify-content: flex-end;
   gap: var(--flow-space-2);
   flex-shrink: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 640px) {
+  .flow-modal__header {
+    padding: var(--flow-space-3) var(--flow-space-4);
+  }
+  .flow-modal__header-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
 }
 
 .flow-modal__body {
@@ -535,6 +548,9 @@
   display: flex;
   gap: var(--flow-space-1);
   border-bottom: 1px solid var(--flow-line);
+  overflow-x: auto;
+  max-width: 100%;
+  scrollbar-width: thin;
 }
 
 .flow-tab {
@@ -542,6 +558,8 @@
   display: inline-flex;
   align-items: center;
   gap: var(--flow-space-2);
+  flex-shrink: 0;
+  white-space: nowrap;
   padding: var(--flow-space-2) var(--flow-space-3);
   font-size: var(--flow-text-sm);
   font-weight: 500;

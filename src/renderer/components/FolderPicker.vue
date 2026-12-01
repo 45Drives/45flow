@@ -14,7 +14,7 @@
 
       <div v-if="pickerReady" class="flex flex-row gap-2 items-center">
         <span class="whitespace-nowrap text-xs">{{ storageBrowse ? 'Storage location:' : 'Destination:' }}</span>
-        <PathInput v-model="destAbs" class="min-w-0 flex-1" :apiFetch="pathInputApiFetch" :dirsOnly="true" commit-on-blur @choose="onChooseDest" />
+        <PathInput v-model="destAbs" class="min-w-0 flex-1" :apiFetch="pathInputApiFetch" :dirsOnly="true" :aria-label="storageBrowse ? 'Storage location' : 'Destination'" commit-on-blur @choose="onChooseDest" />
       </div>
       <div v-else class="text-xs opacity-70">Loading destination...</div>
       <FlowNotice v-if="storageTruncated" tone="warning" size="sm">This listing is incomplete. Type a folder path in Storage location to open it.</FlowNotice>
@@ -32,7 +32,7 @@
     <div class="fp-browser border rounded overflow-hidden bg-accent flex flex-col min-w-0" :class="containerHeights">
       <div class="fp-toolbar bg-primary border-b border-default px-2 py-1 flex flex-wrap items-center gap-2 z-20 shrink-0 min-w-0">
         <button type="button" class="btn btn-secondary" :disabled="!canGoUp || browseMode === 'roots'" @click="goUpOne"
-          title="Go up one directory">
+          title="Go up one directory" aria-label="Go up one directory">
           <FontAwesomeIcon :icon="faArrowLeft" />
         </button>
 
@@ -56,12 +56,12 @@
 
         <div class="ml-auto flex items-center" v-if="browseMode !== 'roots'">
           <button type="button" class="btn btn-secondary text-xs mr-2 flex items-center gap-1 px-2"
-            @click="refreshBrowser" title="Refresh file listing">
+            @click="refreshBrowser" title="Refresh file listing" aria-label="Refresh file listing">
             <FontAwesomeIcon :icon="faRotateRight" />
           </button>
 
           <button type="button" class="btn btn-secondary text-xs mr-2 flex items-center gap-1 px-2"
-            @click="createNewFolder" title="Create a new folder in current directory">
+            @click="createNewFolder" title="Create a new folder in current directory" aria-label="Create a new folder">
             <FontAwesomeIcon :icon="faFolderPlus" />
             <span>New Folder</span>
           </button>

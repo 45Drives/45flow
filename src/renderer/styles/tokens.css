@@ -38,12 +38,12 @@
   --explorer-hover-border: color-mix(in srgb, var(--btn-primary-bg) 34%, #b7bfcd);
 
 
-  --btn-success-bg: #22C55E;
-  /* green */
-  --btn-success-border: #22C55E;
-  --btn-success-hover-bg: #16A34A;
+  --btn-success-bg: #15803D;
+  /* green (WCAG AA >= 4.5:1 with white text) */
+  --btn-success-border: #15803D;
+  --btn-success-hover-bg: #166534;
   /* darker on hover */
-  --btn-success-hover-border: #16A34A;
+  --btn-success-hover-border: #166534;
 
   --ui-shadow: 0 12px 28px rgba(17, 33, 52, 0.14);
   --ui-ring: color-mix(in srgb, var(--btn-primary-bg) 65%, white);
@@ -66,10 +66,10 @@
    the .flow-* / .btn-* classes in components.css, not directly in screens.
    ===================== */
 :root {
-  /* Danger: removes, deletes, disables or stops something. Mirrors houston-common's
-     rose .btn-danger (rose-500 / rose-600; dark rose-700 / rose-800). */
-  --flow-danger-bg: #f43f5e;
-  --flow-danger-hover-bg: #e11d48;
+  /* Danger: removes, deletes, disables or stops something. Uses WCAG AA rose-600/700
+     in light mode and rose-700/800 in dark mode so white text always meets >= 4.5:1. */
+  --flow-danger-bg: #e11d48;
+  --flow-danger-hover-bg: #be123c;
 
   /* Dismiss: Close / Cancel / Back / Log out. A fixed tonal red (red text and edge on a
      light tint) so it reads as "leave" without matching a red theme's solid primary

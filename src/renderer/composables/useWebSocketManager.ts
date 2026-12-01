@@ -239,6 +239,7 @@ function connect(connection: Connection) {
         wsConn.reconnectTimeout = window.setTimeout(() => {
           if (wsConnections.get(connectionId) !== wsConn) return
           wsConn.reconnectTimeout = undefined
+          if (!connection.token) return
           connect(connection)
         }, delay)
       } else {
@@ -381,15 +382,28 @@ export function useWebSocketManager() {
     }
   }, { immediate: true })
   
-  // Watch for token changes on existing connections (e.g. re-login)
+  // Watch for token changes on existing connections (e.g. login / logout / removal)
   watch(() => connections.map(c => ({ id: c.connectionId, token: c.token })), (current, previous) => {
     if (!previous) return
+    const currentIds = new Set(current.map(c => c.id))
+    for (const prev of previous) {
+      if (!currentIds.has(prev.id)) {
+        attemptedConnections.delete(prev.id)
+        disconnect(prev.id)
+      }
+    }
     for (const { id, token } of current) {
-      if (!token) continue
-      
       const prev = previous.find(p => p.id === id)
       if (!prev) continue
-      
+
+      if (!token) {
+        if (prev.token) {
+          attemptedConnections.delete(id)
+          disconnect(id)
+        }
+        continue
+      }
+
       // Only act if token actually changed
       if (prev.token !== token) {
         const conn = connections.find(c => c.connectionId === id)

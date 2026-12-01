@@ -93,6 +93,8 @@ Props: `label`, `id` (generated if omitted), `help`, `error`, `required`, `optio
 - Nested modals stack in the order they open and Escape closes only the top one. Don't set z-index on modals.
 - Focus moves into the dialog (to `[autofocus]`, `initial-focus`, or the panel), Tab stays inside it, and focus returns to the trigger on close.
 
+In Settings, the save bar belongs inside the content column, not the modal's full-width footer slot. Keep it outside the scrolling content so actions stay visible and the sidebar keeps its height when changing sections.
+
 For a yes/no question use `ConfirmDeleteModal` (built on FlowModal).
 
 ## Notice

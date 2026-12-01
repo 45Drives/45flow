@@ -64,7 +64,7 @@
           </div>
         </div>
 
-        <div class="flow-tabs px-6 shrink-0" role="tablist" aria-label="Link details">
+        <div class="flow-tabs px-4 sm:px-6 shrink-0" role="tablist" aria-label="Link details">
           <button v-for="t in viewTabs" :key="t.key" :id="`ld-tab-${t.key}`" type="button" class="flow-tab" role="tab"
             :aria-selected="activeTab === t.key" :aria-controls="`ld-panel-${t.key}`" :tabindex="activeTab === t.key ? 0 : -1"
             :data-tour="t.tour" @click="activeTab = t.key" @keydown="onTabKeydown">
@@ -2207,7 +2207,10 @@ async function copyPrimaryUrl() {
 }
 
 function formatDate(v: number | string) {
-  const d = new Date(v)
+  const normalized = typeof v === 'string' && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?$/.test(v.trim())
+    ? `${v.trim().replace(' ', 'T')}Z`
+    : v
+  const d = new Date(normalized)
   return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString(undefined, { hour12: hour12.value })
 }
 const expiresRelative = computed(() => {

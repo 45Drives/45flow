@@ -12,19 +12,19 @@
 									Share files with a client, collect uploads from them, or both, in one link.
 								</p>
 							</div>
-							<div class="flex items-center gap-2">
-								<label v-if="projects.length" class="flex items-center gap-2 text-sm" data-tour="create-link-project">
-									<span class="font-semibold">Project</span>
+							<div class="flex flex-wrap items-center gap-2 min-w-0 max-w-full w-full sm:w-auto">
+								<label v-if="projects.length" class="flex items-center gap-2 text-sm min-w-0 flex-1 sm:flex-initial" data-tour="create-link-project">
+									<span class="font-semibold shrink-0">Project</span>
 									<select
 										v-model="selectedProjectId"
-										class="input-textlike px-3 py-1.5 border border-default rounded-lg bg-default text-sm min-w-[12rem]"
+										class="input-textlike px-3 py-1.5 border border-default rounded-lg bg-default text-sm min-w-0 flex-1 sm:flex-initial sm:min-w-[12rem] max-w-full"
 										@change="onProjectChange"
 									>
 										<option v-if="!selectedProjectId" :value="null" disabled>Choose a project</option>
 										<option v-for="p in projects" :key="p.id" :value="p.id">{{ p.name }}</option>
 									</select>
 								</label>
-								<button class="btn btn-dismiss px-4 py-2 text-sm" @click="goBack">Back</button>
+								<button class="btn btn-dismiss px-4 py-2 text-sm shrink-0" @click="goBack">Back</button>
 							</div>
 						</div>
 
@@ -173,10 +173,11 @@
 													type="number"
 													min="1"
 													step="1"
+													aria-label="Expires in amount"
 													v-model.number="opts.expiresValue.value"
 													class="input-textlike border rounded px-3 py-2 w-24"
 												/>
-												<select v-model="opts.expiresUnit.value" class="input-textlike border rounded px-3 py-2 w-32">
+												<select v-model="opts.expiresUnit.value" aria-label="Expires in unit" class="input-textlike border rounded px-3 py-2 w-32">
 													<option value="hours">hours</option>
 													<option value="days">days</option>
 													<option value="weeks">weeks</option>

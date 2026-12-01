@@ -60,10 +60,10 @@
 			</Transition>
 
 			<div data-tour="manage-links-toolbar" class="manage-toolbar">
-				<input v-model="q" type="search" placeholder="Search title, directory, file..."
+				<input v-model="q" type="search" aria-label="Search links" placeholder="Search title, directory, file..."
 					class="input-textlike px-3 py-2 border border-default rounded-lg bg-default text-default manage-search-input" />
 
-				<select v-model="typeFilter"
+				<select v-model="typeFilter" aria-label="Filter by link type"
 					class="px-3 py-2 border border-default rounded-lg bg-default manage-filter-select">
 					<option value="">All types</option>
 					<option value="upload">Upload</option>
@@ -71,7 +71,7 @@
 					<option value="combined">Review + Upload</option>
 				</select>
 
-				<select v-model="statusFilter"
+				<select v-model="statusFilter" aria-label="Filter by link status"
 					class="px-3 py-2 border border-default rounded-lg bg-default manage-filter-select">
 					<option value="">All status</option>
 					<option value="active">Active</option>
@@ -123,7 +123,7 @@
 					<thead>
 						<tr class="manage-table-head-row border-b border-default">
 							<th class="p-1 border border-default select-cell cursor-pointer" @click="toggleSelectAll">
-								<input type="checkbox" class="input-checkbox pointer-events-none" :checked="allPageSelected"
+								<input type="checkbox" class="input-checkbox pointer-events-none" aria-label="Select all links on this page" :checked="allPageSelected"
 									:indeterminate="somePageSelected && !allPageSelected" />
 							</th>
 
@@ -313,7 +313,7 @@
 							class="hover:bg-black/10 dark:hover:bg-white/10 transition border border-default h-12"
 							:class="{ 'flow-tone-info': selectedIds.has(it.id), 'opacity-50': it.archived }">
 							<td class="p-1 border border-default align-middle text-center select-cell cursor-pointer" @click="toggleSelect(it)">
-								<input type="checkbox" class="input-checkbox pointer-events-none" :checked="selectedIds.has(it.id)" />
+								<input type="checkbox" class="input-checkbox pointer-events-none" :aria-label="`Select link ${it.title || it.token}`" :checked="selectedIds.has(it.id)" />
 							</td>
 
 							<td class="p-1 border border-default align-middle thumb-td">

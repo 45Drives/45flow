@@ -212,3 +212,26 @@ describe('FlowSwitch', () => {
     expect(on.value).toBe(false)
   })
 })
+
+describe('FlowModal focus restoration on unmount', () => {
+  it('restores focus to the trigger when unmounted via v-if while modelValue stays true', async () => {
+    const trigger = document.createElement('button')
+    trigger.textContent = 'Settings'
+    document.body.appendChild(trigger)
+    trigger.focus()
+    expect(document.activeElement).toBe(trigger)
+
+    const visible = ref(true)
+    mount(() => (visible.value
+      ? h(FlowModal, { modelValue: true, title: 'Settings', onClose: () => { visible.value = false } }, () => 'Body')
+      : null))
+    await flush()
+    expect(document.activeElement).not.toBe(trigger)
+
+    pressEscape()
+    await flush()
+    expect(visible.value).toBe(false)
+    expect(document.activeElement).toBe(trigger)
+    trigger.remove()
+  })
+})

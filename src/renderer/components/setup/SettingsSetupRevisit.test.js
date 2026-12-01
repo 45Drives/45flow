@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, ref } from 'vue'
+import { compileStyle, parse } from '@vue/compiler-sfc'
 import SettingsModal from '../modals/SettingsModal.vue'
+import settingsSource from '../modals/SettingsModal.vue?raw'
 import { serverSetupKey, useSetupReplay } from '../../composables/useSetupStatus'
 
 const mocks = vi.hoisted(() => ({ apiFetch: vi.fn(), connection: null }))
@@ -15,13 +17,51 @@ vi.mock('../../ui/FlowModal.vue', () => ({
   default: { setup(_, { slots }) { return () => h('div', [slots.default?.(), slots.footer?.()]) } },
 }))
 let app, host
+let layoutStyles
 afterEach(() => {
   app?.unmount()
   host?.remove()
+  layoutStyles?.remove()
   useSetupReplay(() => serverSetupKey(mocks.connection.value)).finish()
   vi.useRealTimers()
 })
 describe('revisiting skipped setup from Settings', () => {
+  it('keeps content beside the sidebar when shared flex utilities load last', async () => {
+    mocks.connection = ref({ connectionId: 'server-one', token: '' })
+    const { descriptor } = parse(settingsSource)
+    const style = compileStyle({
+      source: descriptor.styles[0].content,
+      id: SettingsModal.__scopeId,
+      scoped: true,
+    })
+    expect(style.errors).toEqual([])
+    layoutStyles = document.createElement('style')
+    layoutStyles.textContent = `${style.code}\n.flex-col { flex-direction: column; }`
+    document.head.appendChild(layoutStyles)
+    mocks.apiFetch.mockReset().mockResolvedValue({})
+    window.electron = { isWeb: true }
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp(SettingsModal, { initialSection: 'app' })
+    app.mount(host)
+    await nextTick()
+
+    const content = host.querySelector('.settings-content')
+    expect(getComputedStyle(content.parentElement.parentElement).flexDirection).toBe('row')
+    expect(content.querySelector('.settings-page-title').textContent).toBe('Preferences')
+    const nav = host.querySelector('.settings-nav')
+    const main = content.parentElement
+    expect(main.parentElement).toBe(nav.parentElement)
+    expect(main.querySelector('footer button').textContent.trim()).toBe('Save changes')
+    expect(nav.contains(main.querySelector('footer'))).toBe(false)
+
+    const certificate = [...nav.querySelectorAll('button')].find(item => item.textContent.trim() === 'HTTPS certificate')
+    certificate.click()
+    await nextTick()
+    expect(main.querySelector('footer')).toBeNull()
+    expect(host.querySelector('.settings-nav')).toBe(nav)
+  })
+
   it.each([
     ['token cleared', connection => { connection.token = '' }],
     ['connection disconnected', connection => { connection.status = 'disconnected' }],

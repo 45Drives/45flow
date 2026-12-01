@@ -56,7 +56,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, toRef, useId, useSlots, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, toRef, useId, useSlots, watch } from 'vue'
 import { useModalStack } from './useModalStack'
 
 type ClassProp = string | Array<string | Record<string, boolean>> | Record<string, boolean>
@@ -177,6 +177,13 @@ watch(open, async (isOpen) => {
     returnFocus = null
   }
 }, { immediate: true })
+
+onUnmounted(() => {
+  if (returnFocus && document.contains(returnFocus)) {
+    returnFocus.focus({ preventScroll: true })
+  }
+  returnFocus = null
+})
 
 defineExpose({ close: () => requestClose('close'), panel })
 </script>

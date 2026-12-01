@@ -18,7 +18,7 @@ WEB_ROOT      ?= /opt/45drives/45flow-web
 HB_DIR        ?= ../houston-broadcaster
 HB_APPDIR     ?= /opt/45drives/houston-broadcaster
 
-RSYNC_FLAGS ?= -a --delete --compress
+RSYNC_FLAGS ?= -a --no-o --no-g --chmod=Du=rwx,Dg=rx,Do=rx,Fu=rw,Fg=r,Fo=r --delete --compress
 
 .PHONY: install-remote web-build web-package web-install web-deploy web-nginx web-verify web-gate broadcaster-remote
 
@@ -43,7 +43,7 @@ web-install:
 web-deploy: web-build
 	ssh $(REMOTE) 'mkdir -p $(WEB_ROOT)'
 	rsync $(RSYNC_FLAGS) $(WEB_BUILD_DIR)/ $(REMOTE):$(WEB_ROOT)/
-	ssh $(REMOTE) 'chmod -R a+rX $(WEB_ROOT); command -v restorecon >/dev/null && restorecon -R $(WEB_ROOT) || true'
+	ssh $(REMOTE) 'chown -R root:root $(WEB_ROOT) && chmod -R a+rX $(WEB_ROOT); command -v restorecon >/dev/null && restorecon -R $(WEB_ROOT) || true'
 	@echo "Deployed. Open https://$(REMOTE_HOST):$(HTTPS_PORT)/app/"
 
 # Safe to repeat; only needed when nginx-config.js changes, until the package ships /app itself.
