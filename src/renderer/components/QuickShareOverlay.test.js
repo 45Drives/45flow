@@ -172,4 +172,21 @@ describe('Quick Share defaults', () => {
     await nextTick()
     expect(mocks.cancelTour).toHaveBeenCalledWith('quickShare')
   })
+
+  it('omits media-only tour steps when non-media files are dropped', async () => {
+    mocks.onboarding.quickShareTourDone = false
+    mocks.requestTour.mockReturnValue(true)
+    server.value = { ip: '10.0.0.5' }
+    state.droppedFiles = []
+
+    state.onDocDrop({
+      preventDefault() {},
+      dataTransfer: { files: [{ name: 'notes.pdf', size: 10, path: '/local/notes.pdf' }], items: [] },
+    })
+    await nextTick()
+    expect(mocks.requestTour).toHaveBeenCalledWith('quickShare', expect.any(Array), expect.any(Function))
+    const steps = mocks.requestTour.mock.calls[0][1]
+    expect(steps.some(s => s.target === '[data-tour="qs-advanced-btn"]')).toBe(false)
+    expect(steps.some(s => s.target === '[data-tour="qs-video-options"]')).toBe(false)
+  })
 })

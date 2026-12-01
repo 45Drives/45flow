@@ -31,7 +31,7 @@
 
   <!-- Modal: shown after files are dropped -->
   <FlowModal :model-value="showModal && !minimized" :size="qsView === 'setup' ? '2xl' : 'lg'"
-    :class="qsView === 'setup' ? 'h-[85vh]' : ''" data-tour="qs-modal" :busy="busy"
+    :class="qsView === 'setup' ? 'h-[85vh]' : ''" data-tour="qs-modal" :header-attrs="{ 'data-tour': 'qs-header' }" :busy="busy"
     body-class="flex flex-col" @close="cancel">
       <template #title>
           <template v-if="qsView === 'progress' && uploadPhase === 'done'">Link ready</template>
@@ -484,56 +484,86 @@ const { isPremiumActive } = useLicenseStatus()
 const { getDefaultCategories } = useCommentCategories()
 
 // ── Tour ──
+let qsAdvancedOpenedByTour = false
+
 const quickShareTourSteps = computed<TourStep[]>(() => [
   {
-    target: '[data-tour="qs-modal"]',
-    message: 'This is Quick Share. When you drop files onto 45Flow from most screens, this opens automatically. Name the link, choose where the files go, set up the link, then click Upload & Share.',
+    title: 'Quick Share',
+    target: '[data-tour="qs-header"]',
+    message: 'Drop files onto 45Flow from most screens to upload and create a share link in one step. You can also minimize this window anytime.',
   },
   {
+    title: 'Link Name',
     target: '[data-tour="qs-link-title"]',
-    message: 'Give your link an optional descriptive name. It helps you identify the link later in the dashboard.',
+    message: 'Give your link an optional descriptive name so it’s easy to spot later in your project.',
   },
   {
+    title: 'Files to Upload',
     target: '[data-tour="qs-files"]',
-    message: 'These are the files you dropped. Quick Share uploads them and creates a link in one step.',
+    message: 'Review the dropped files here. Quick Share uploads them and generates a share link as soon as they land.',
   },
   {
+    title: 'Destination Folder',
     target: '[data-tour="qs-step-destination"]',
-    message: 'Files go into the project folder unless you change it. If you are not inside a project, choose the project first. To use a subfolder, type a path or click Browse… to pick or create one.',
+    message: 'Files go into the project folder unless you change it. Outside a project, pick the project first. Type a subfolder path or click Browse… to pick or create one.',
   },
   {
+    title: 'Link Expiration',
     target: '[data-tour="qs-expiry"]',
-    message: 'Set how long the link stays active. Type a custom value or use the quick presets — 1 hour, 1 day, 1 week, or Never for a permanent link.',
+    message: 'Choose how long the link stays active using quick presets or a custom duration, or select Never for a permanent link.',
   },
   {
+    title: 'Network Access',
     target: '[data-tour="qs-network"]',
-    message: 'Choose the network for your share link. Local Network generates an internal URL; External (Internet) lets recipients outside your network access it when internet sharing is configured.',
+    message: 'Local Network generates an internal URL; External (Internet) lets clients outside your network open the link when internet sharing is set up.',
   },
   {
+    title: 'Who Can Open It',
     target: '[data-tour="qs-access-mode"]',
     message: isPremiumActive.value
-      ? 'Control who can access your shared files: invited clients and teams, anyone with the link, or password protected. Comments can be enabled for open and password-protected links, with Pro Comment Categories available to organize review notes.'
-      : 'Control who can access your shared files: invited clients and teams, anyone with the link, or password protected.',
+      ? 'Choose invited clients and teams, anyone with the link, or password protection. Comments can be enabled with Pro Comment Categories to organize review notes.'
+      : 'Choose invited clients and teams, anyone with the link, or password protection.',
   },
-  {
-    target: '[data-tour="qs-advanced-btn"]',
-    message: 'Open Advanced Options to configure the available media options.',
-  },
-  {
-    target: '[data-tour="qs-video-options"]',
-    message: isPremiumActive.value
-      ? 'For video, create a browser stream for immediate playback and proxy files for offline download and editing. For images and video, Pro watermarks support custom position, size, opacity, and tiling.'
-      : 'For video, create a browser stream for immediate playback and proxy files for offline download and editing. Images and video can use a basic bottom-right watermark; upgrade to Pro for full customization.',
-    beforeShow: async () => {
-      await new Promise(r => setTimeout(r, 100))
-      const btn = document.querySelector<HTMLElement>('[data-tour="qs-advanced-btn"]')
-      const panel = document.querySelector('[data-tour="qs-advanced-panel"]')
-      if (btn && !panel) btn.click()
+  ...(!egress.isOff('smtp') ? [{
+    title: 'Email the Link',
+    target: '[data-tour="link-email-composer"]',
+    message: 'Optionally send the link directly by email once it’s generated, or leave this off to copy and share it yourself.',
+  }] : []),
+  ...(hasMedia.value ? [
+    {
+      title: 'Media & Watermark Options',
+      target: '[data-tour="qs-advanced-btn"]',
+      message: 'Open Advanced Options to configure proxy files and watermarks for your media.',
     },
-  },
+    {
+      title: 'Video & Watermark Settings',
+      target: '[data-tour="qs-video-options"]',
+      message: isPremiumActive.value
+        ? 'For video, create a browser stream and downloadable proxy files. Pro watermarks support custom placement, text layers, opacity, tiling, and per-recipient copies.'
+        : 'For video, create a browser stream and downloadable proxy files. Images and video support a basic bottom-right watermark; upgrade to Pro for full customization.',
+      beforeShow: () => {
+        const btn = document.querySelector<HTMLElement>('[data-tour="qs-advanced-btn"]')
+        const panel = document.querySelector('[data-tour="qs-advanced-panel"]')
+        if (btn && !panel) {
+          qsAdvancedOpenedByTour = true
+          btn.click()
+        } else {
+          qsAdvancedOpenedByTour = false
+        }
+      },
+      cleanup: () => {
+        if (!qsAdvancedOpenedByTour) return
+        qsAdvancedOpenedByTour = false
+        const btn = document.querySelector<HTMLElement>('[data-tour="qs-advanced-btn"]')
+        const panel = document.querySelector('[data-tour="qs-advanced-panel"]')
+        if (btn && panel) btn.click()
+      },
+    },
+  ] : []),
   {
+    title: 'Upload & Share',
     target: '[data-tour="qs-footer"]',
-    message: 'Use Upload & Share when ready. If the button is disabled, check the message beside it. Once the upload finishes, you can copy or open the link.',
+    message: 'Click Upload & Share when ready. If the button is disabled, check the note beside it. Once finished, you can copy or open the link.',
     placement: 'top',
   },
 ])

@@ -8,7 +8,7 @@
       </div>
       <button class="btn btn-primary" data-tour="teams-new" @click="openCreate()">New team</button>
     </div>
-    <p class="text-xs text-muted">
+    <p class="text-xs text-muted" data-tour="teams-intro">
       A team is a group of clients. Invite a team to a link and everyone in it gets access in one step.
     </p>
 
@@ -125,12 +125,27 @@ import FlowModal from '../../ui/FlowModal.vue'
 import FlowField from '../../ui/FlowField.vue'
 import FlowEmpty from '../../ui/FlowEmpty.vue'
 import { avatarStyle, initials, normalizeHex, randomPastel } from './accessUi'
+import { useContextTour } from '../../composables/useContextTour'
+import type { TourStep } from '../../composables/useTourManager'
 
 const props = defineProps<{
   apiFetch: (url: string, opts?: any) => Promise<any>
 }>()
 
 const emit = defineEmits<{ (e: 'updated'): void }>()
+
+const teamsTourSteps: TourStep[] = [
+  {
+    title: 'Organize Clients into Teams',
+    target: '[data-tour="teams-intro"]',
+    message: 'Group clients who collaborate together—like an agency or marketing team—so you can invite everyone in one click.',
+  },
+  {
+    title: 'Create a Team',
+    target: '[data-tour="teams-new"]',
+    message: 'Click New team to name a group, pick a color badge, and add existing client accounts as members.',
+  },
+]
 
 const groups = ref<Group[]>([])
 const allUsers = ref<ExistingUser[]>([])
@@ -150,6 +165,8 @@ const deleteOpen = ref(false)
 const deleting = ref(false)
 const deleteError = ref<string | null>(null)
 const groupToDelete = ref<Group | null>(null)
+
+useContextTour('manage-teams', 'manageTeamsTourDone', () => !loading.value && !formOpen.value && !deleteOpen.value, () => teamsTourSteps)
 
 const filteredGroups = computed(() => {
   const q = search.value.toLowerCase()

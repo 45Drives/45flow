@@ -988,41 +988,70 @@ async function deleteProject() {
 const tourShowDemoLinks = ref(false)
 const dashboardTourReady = ref(false)
 
-useContextTour('dashboard', 'dashboardTourDone', () => dashboardTourReady.value, (): TourStep[] => activeProject.value ? [
-	{
-		target: '[data-tour="action-cards"]',
-		message: 'Choose Create Link to share files already on the server or collect client uploads. Choose Add Files to copy files from this computer into the project.',
-	},
-	...(!isWeb ? [{
-		target: '[data-tour="quick-share-hint"]',
-		message: 'To upload and share in one step, drop files from your computer onto this window to open Quick Share.',
-	}] : []),
-	{
-		target: '[data-tour="manage-links"]',
-		message: 'Find links for this project here. Open a link to copy it, check activity, or change its settings.',
-	},
-	{
-		target: '[data-tour="manage-users"]',
-		message: 'Use Client Access to manage the people, teams, and roles you can invite to links.',
-	},
-] : [
-	{
-		target: '[data-tour="flow-logo"]',
-		message: 'Start in Projects. Each project points to a folder on your server and keeps its share links together.',
-	},
-	...(isPremiumActive.value && !isWeb && window.matchMedia('(min-width: 768px)').matches ? [{
-		target: '[data-tour="connection-switcher"]',
-		message: 'Switch the active server here before opening or creating a project on another connected server.',
-	}] : []),
-	{
-		target: '[data-tour="project-list"]',
-		message: 'Open a project to add files, create review or upload links, and manage client access.',
-	},
-	{
-		target: '[data-tour="new-project"]',
-		message: 'Choose New Project to pick or create the server folder for a new job.',
-	},
-])
+useContextTour(
+	'projects',
+	'projectsTourDone',
+	() => dashboardTourReady.value && !activeProject.value,
+	(): TourStep[] => [
+		{
+			title: 'Welcome to Projects',
+			target: '[data-tour="flow-logo"]',
+			message: 'Each project maps to a folder on your server and keeps its share links organized together.',
+		},
+		...(isPremiumActive.value && !isWeb && window.matchMedia('(min-width: 768px)').matches ? [{
+			title: 'Switch Connected Servers',
+			target: '[data-tour="connection-switcher"]',
+			message: 'Switch the active server here before opening or creating a project on another connected server.',
+		}] : []),
+		{
+			title: 'Alerts, Logs, Settings & Themes',
+			target: '[data-tour="header-utilities"]',
+			message: 'Check notifications, open the Activity Log, adjust Settings (including tour controls), or switch themes anytime from the top bar.',
+		},
+		{
+			title: 'Your Projects',
+			target: '[data-tour="project-list"]',
+			message: 'Open a project to add files, create review or upload links, and manage client access. Use card actions to edit, disable, or archive a project.',
+		},
+		{
+			title: 'Create a New Project',
+			target: '[data-tour="new-project"]',
+			message: 'Choose + New Project to pick or create the server folder for a new job.',
+		},
+	],
+	{ waitForModals: true },
+)
+
+useContextTour(
+	'project-detail',
+	'projectDetailTourDone',
+	() => dashboardTourReady.value && !!activeProject.value,
+	(): TourStep[] => [
+		{
+			title: 'Create Links or Add Files',
+			target: '[data-tour="action-cards"]',
+			message: 'Choose Create Link to share files already on the server or collect client uploads. Choose Add Files to copy files from this computer into this project.',
+		},
+		{
+			title: 'Quick Share (Drag & Drop)',
+			target: '[data-tour="quick-share-hint"]',
+			message: 'To upload and share in one step, drop files from your computer anywhere onto this window to open Quick Share.',
+		},
+		{
+			title: 'Manage Project Links',
+			target: '[data-tour="manage-links"]',
+			message: 'Find links for this project here. Open Details on any link to copy it, review client feedback, inspect versions, or update its settings.',
+			beforeShow: () => { tourShowDemoLinks.value = true },
+			cleanup: () => { tourShowDemoLinks.value = false },
+		},
+		{
+			title: 'Client Access',
+			target: '[data-tour="manage-users"]',
+			message: 'Use Client Access to manage client accounts, organize teams, and customize permission roles for invite-only links.',
+		},
+	],
+	{ waitForModals: true },
+)
 
 // ── Lifecycle ──
 onMounted(async () => {

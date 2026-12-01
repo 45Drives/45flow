@@ -399,27 +399,46 @@ import TeamsPanel from '../access/TeamsPanel.vue'
 import RolesPanel from '../access/RolesPanel.vue'
 import { avatarStyle, initials, normalizeHex, pickLinkRoleId, randomPastel, usernameFromName } from '../access/accessUi'
 
-const usersTourSteps = (inviting: boolean): TourStep[] => [
+const manageUsersTourSteps: TourStep[] = [
 	{
+		title: 'Client Access',
 		target: '[data-tour="users-modal-header"]',
-		message: inviting
-			? 'Choose who can open this invite-only link, and assign each person or team a role.'
-			: 'Use Client Access to manage client accounts, group clients into teams, and set what each role can do.',
+		message: 'Use Client Access to manage external client accounts, group clients into teams, and configure what each role can do.',
 	},
 	{
+		title: 'Find & Manage Clients',
 		target: '[data-tour="users-modal-list"]',
-		message: inviting
-			? 'Find the clients you want to invite, select them, and choose their roles. Select any teams below.'
-			: 'Find client accounts by name, username, email, company, or tag.',
+		message: 'Search client accounts by name, username, email, company, or tag. You can edit accounts or assign each client a default role.',
 	},
 	{
+		title: 'Add a Client Account',
 		target: '[data-tour="users-modal-create"]',
-		message: 'Use Add client to create an account with a temporary password. Share the password securely.',
+		message: 'Use Add client to create an account with a temporary password, then share the credentials securely.',
 	},
-	...(inviting ? [{
+]
+
+const inviteUsersTourSteps: TourStep[] = [
+	{
+		title: 'Invite Clients & Teams',
+		target: '[data-tour="users-modal-header"]',
+		message: 'Choose who can open this invite-only link and assign each person or team a role. You can also manage teams or roles from the top right.',
+	},
+	{
+		title: 'Select Clients & Roles',
+		target: '[data-tour="users-modal-list"]',
+		message: 'Search and select the clients you want to invite, then choose each person’s permission role on this link.',
+	},
+	{
+		title: 'Invite Teams',
+		target: '[data-tour="users-modal-groups"]',
+		message: 'Select any team here to invite all of its members with one role in a single step.',
+	},
+	{
+		title: 'Apply Invitations',
 		target: '[data-tour="users-modal-actions"]',
-		message: 'Use Add selected to link to apply the selected clients, teams, and roles to this link.',
-	}] : []),
+		message: 'Click Add selected to link to apply the selected clients, teams, and roles to this link.',
+		placement: 'top',
+	},
 ]
 
 const props = defineProps<{
@@ -437,8 +456,11 @@ const emit = defineEmits<{
 }>()
 
 useContextTour('manage-users', 'manageUsersTourDone',
-	() => props.modelValue && (linkMode.value || activeTab.value === 'clients'),
-	() => usersTourSteps(linkMode.value))
+	() => props.modelValue && !linkMode.value && activeTab.value === 'clients',
+	() => manageUsersTourSteps)
+useContextTour('invite-users', 'inviteUsersTourDone',
+	() => props.modelValue && linkMode.value,
+	() => inviteUsersTourSteps)
 
 // UI state
 type AccessTab = 'clients' | 'teams' | 'roles'

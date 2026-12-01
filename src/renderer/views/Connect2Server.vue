@@ -252,16 +252,19 @@ let portsWereOpen = false
 
 const connectTourSteps: TourStep[] = [
 	{
+		title: 'Sign In to Your Server',
 		target: '[data-tour="connect-auth"]',
-		message: 'Sign in with your media server account. If the server still needs first-time setup, use an account with sudo or root access.',
+		message: 'Enter your media server username and password. For first-time server setup, sign in with an account that has sudo or root access.',
 	},
 	{
+		title: 'Choose a Media Server',
 		target: '[data-tour="connect-server-selection"]',
-		message: 'Choose a discovered server or enter its address if it isn’t listed.',
+		message: 'Pick a discovered server on your network, or enter its IP address or hostname manually if it isn’t listed.',
 	},
 	{
+		title: 'Custom Ports (Optional)',
 		target: '[data-tour="connect-ports"]',
-		message: 'Leave custom ports blank unless your server uses non-default SSH, Setup API, or HTTPS ports.',
+		message: 'Leave custom ports blank unless your server uses non-default SSH (22), Setup API (9095), or HTTPS (443) ports.',
 		beforeShow: () => {
 			portsWereOpen = portsDetailsRef.value?.open ?? false
 			if (portsDetailsRef.value) portsDetailsRef.value.open = true
@@ -271,8 +274,15 @@ const connectTourSteps: TourStep[] = [
 		},
 	},
 	{
+		title: 'Connect',
 		target: '[data-tour="connect-submit"]',
-		message: 'Click Sign In to open your projects or continue server setup if anything is still required.',
+		message: 'Click Sign In to open your projects, or complete first-time setup if the server still needs configuration.',
+	},
+	{
+		title: 'Sharing Outside Your Network',
+		target: '[data-tour="connect-port-forwarding"]',
+		message: 'Need to send links to clients over the internet? Open the port-forwarding guide here anytime.',
+		placement: 'top',
 	},
 ]
 
@@ -1170,7 +1180,7 @@ async function connectToServer() {
 }
 
 // ─── Auto-login from saved session on mount ─────────────────────
-useContextTour('connect', 'connectTourDone', () => !isWeb && !anyBusy.value && !showPortFwdModal.value, () => connectTourSteps)
+useContextTour('connect', 'connectTourDone', () => !isWeb && !anyBusy.value && !showPortFwdModal.value, () => connectTourSteps, { waitForModals: true })
 
 onMounted(async () => {
     // Browser mode: the cookie outlives a reload, so resume instead of asking again.

@@ -1569,30 +1569,54 @@ function goBack() {
 }
 
 // ── Guided Tour ──
-const createLinkTourSteps: TourStep[] = [
+const createLinkTourSteps = computed<TourStep[]>(() => [
 	{
+		title: 'Review, Upload, or Both',
 		target: '[data-tour="create-link-capabilities"]',
-		message: 'Use one link for review, client uploads, or both. Check the Project picker if the link belongs to a different project.',
+		message: 'Use one link to share files for review, collect client uploads, or both. Switch projects in the top right if needed.',
 	},
 	{
+		title: 'Files to Share',
 		target: '[data-tour="create-link-share-files"]',
-		message: 'Select files for your client to review or download. Check a folder to include its contents.',
+		message: 'Select files for your client to review or download. Check a folder to include its contents, or leave this empty for an upload-only link.',
 	},
 	{
+		title: 'Client Uploads',
 		target: '[data-tour="create-link-upload-dest"]',
-		message: 'To receive files, turn on “Let client upload to” and choose a destination. Leave Files to share empty for an upload-only link.',
+		message: 'To receive files, turn on “Let client upload to” and choose a server folder. 45Flow creates the folder if it doesn’t exist yet.',
 	},
 	{
+		title: 'Expiry, Network & Access',
 		target: '[data-tour="create-link-options"]',
-		message: 'Set when the link expires, where it works (local network or internet), and who can open it. For invited access, add the clients or teams before generating.',
+		message: 'Set when the link expires, whether it works on your local network or the internet, and who can open it. For invite-only links, add clients or teams before generating.',
 	},
+	...(opts.shareEnabled.value && hasMediaSelected.value ? [{
+		title: 'Media & Watermark Options',
+		target: '[data-tour="create-link-media-options"]',
+		message: isPremiumActive.value
+			? 'Configure downloadable proxy qualities and customize image, text, or per-recipient watermarks for your selected media.'
+			: 'Configure downloadable proxy qualities and enable a watermark for your selected media.',
+	}] : []),
+	...(opts.uploadEnabled.value && isPremiumActive.value ? [{
+		title: 'Upload File Requirements',
+		target: '[data-tour="create-link-upload-spec"]',
+		message: 'Optionally enforce allowed file formats, sizes, or media specs on incoming client uploads.',
+	}] : []),
+	...(!egress.isOff('smtp') ? [{
+		title: 'Email the Link',
+		target: '[data-tour="link-email-composer"]',
+		message: 'Add email recipients here to send the link straight from 45Flow once it’s created, or leave it off to share the link yourself.',
+	}] : []),
 	{
+		title: 'Generate Your Link',
 		target: '[data-tour="create-link-generate-btn"]',
-		message: 'Generate the link when it’s ready. Copy it to share yourself, or add email recipients above to send it from 45Flow.',
+		message: !egress.isOff('smtp')
+			? 'Generate the link when ready. Copy it to share yourself, or send it directly if you added email recipients above.'
+			: 'Generate the link when ready, then copy it to share with your client.',
 		placement: 'top',
 	},
-]
-useContextTour('create-link', 'createLinkTourDone', () => !initializing.value, () => createLinkTourSteps)
+])
+useContextTour('create-link', 'createLinkTourDone', () => !initializing.value, () => createLinkTourSteps.value, { waitForModals: true })
 
 onMounted(async () => {
 	try {

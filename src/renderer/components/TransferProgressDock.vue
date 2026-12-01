@@ -244,19 +244,22 @@ onBeforeUnmount(() => {
 
 const transferDockTourSteps: TourStep[] = [
 	{
+		title: 'Transfers Tab',
 		target: '[data-tour="transfer-dock-tab"]',
-		message: 'Open Transfers to check background work without leaving the current screen. The badge counts active transfers.',
-		placement: 'bottom',
+		message: 'Open or collapse Transfers anytime without leaving your current screen. The badge shows how many uploads or transcodes are active.',
+		placement: 'left',
 	},
 	{
+		title: 'Manage Active & Finished Work',
 		target: '[data-tour="transfer-dock-header"]',
-		message: 'Use Clear finished to remove completed items, or Close to collapse the panel without stopping transfers.',
-		placement: 'bottom',
+		message: 'Use Clear finished to tidy completed jobs, or Close to tuck the panel away while work continues in the background.',
+		placement: 'left',
 	},
 	{
+		title: 'Live Transfer & Media Progress',
 		target: '[data-tour="transfer-dock-body"]',
-		message: 'Check the progress of uploads and media processing here. Expand a group to see its files and available actions.',
-		placement: 'bottom',
+		message: 'Track uploads, browser streams, proxy transcodes, and watermarks grouped by project or link. Cancel or dismiss individual items here.',
+		placement: 'left',
 	},
 ]
 

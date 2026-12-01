@@ -13,7 +13,7 @@ vi.mock('@floating-ui/dom', () => ({
 
 let app
 let host
-let done, skip, unavailable
+let done, skip, disable, unavailable
 let steps
 const position = { x: 8, y: 12, placement: 'bottom' }
 const visible = () => document.querySelectorAll('[data-flow-tour]').length === 2
@@ -40,11 +40,12 @@ beforeEach(() => {
   computePosition.mockReset().mockResolvedValue(position)
   done = vi.fn()
   skip = vi.fn()
+  disable = vi.fn()
   unavailable = vi.fn()
   host = document.createElement('div')
   document.body.append(host)
   app = createApp({ render: () => h(GuidedTour, {
-    active: true, steps: steps.value, onDone: done, onSkip: skip, onUnavailable: unavailable,
+    active: true, steps: steps.value, onDone: done, onSkip: skip, onDisable: disable, onUnavailable: unavailable,
   }) })
 })
 
@@ -115,5 +116,58 @@ describe('GuidedTour', () => {
     await vi.advanceTimersByTimeAsync(30)
     expect(cleanup).toHaveBeenCalledOnce()
     expect(visible()).toBe(false)
+  })
+
+  it('supports keyboard ArrowRight/ArrowLeft, ignores backdrop clicks, and emits disable', async () => {
+    target('first')
+    target('second')
+    mount([
+      { title: 'Step One', target: '#first', message: 'First' },
+      { title: 'Step Two', target: '#second', message: 'Second' },
+    ])
+    await vi.advanceTimersByTimeAsync(30)
+
+    const dialog = document.querySelector('[role="dialog"]')
+    expect(dialog?.getAttribute('aria-modal')).toBe('true')
+    expect(dialog?.textContent).toContain('Step One')
+    expect(dialog?.textContent).toContain('1 / 2')
+
+    // Clicking the backdrop must not accidentally advance the tour
+    document.querySelector('.tour-overlay')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await vi.advanceTimersByTimeAsync(30)
+    expect(dialog?.textContent).toContain('Step One')
+
+    // ArrowRight advances, ArrowLeft goes back
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))
+    await vi.advanceTimersByTimeAsync(30)
+    expect(dialog?.textContent).toContain('Step Two')
+    expect(dialog?.textContent).toContain('2 / 2')
+
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }))
+    await vi.advanceTimersByTimeAsync(30)
+    expect(dialog?.textContent).toContain('Step One')
+
+    button("Don't show tours").click()
+    expect(disable).toHaveBeenCalledOnce()
+    expect(skip).not.toHaveBeenCalled()
+  })
+
+  it('awaits async beforeShow and adjusts the displayed step count when a step is skipped', async () => {
+    let reveal
+    const beforeShow = vi.fn(() => new Promise(r => { reveal = r }))
+    target('present')
+    mount([
+      { target: '#missing', message: 'Missing' },
+      { target: '#present', message: 'Present', placement: 'left', beforeShow },
+    ])
+    await vi.advanceTimersByTimeAsync(2050)
+    expect(beforeShow).toHaveBeenCalledOnce()
+    expect(visible()).toBe(false)
+
+    computePosition.mockResolvedValueOnce({ x: 8, y: 12, placement: 'left' })
+    reveal()
+    await vi.advanceTimersByTimeAsync(30)
+    expect(visible()).toBe(true)
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain('1 / 1')
   })
 })

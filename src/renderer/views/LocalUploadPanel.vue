@@ -310,22 +310,32 @@ const { activeProject: rawActiveProject } = useActiveProject()
 const { enabled: _clientTranscodeOn, hwAccel: _clientHwAccelOn } = useClientTranscode()
 const _isWebView = window.electron?.isWeb === true
 const activeProject = computed(() => rawActiveProject.value)
-const localUploadTourSteps: TourStep[] = [
+const localUploadTourSteps = computed<TourStep[]>(() => [
 	{
+		title: 'Choose Files to Upload',
 		target: '[data-tour="upload-files"]',
-		message: 'Drop files here, or use Choose Files or Choose Folder to build the upload list.',
+		message: 'Drop files anywhere on this screen, or use Choose Files or Choose Folder to build your upload list.',
 	},
 	{
+		title: 'Destination Folder',
 		target: '[data-tour="upload-destination"]',
-		message: 'Check the destination before uploading. The current project’s folder is the default when you start inside a project. Use Browse to choose another folder.',
+		message: 'Uploads go into the current project folder by default. Type a subfolder path or click Browse… to pick or create one.',
 	},
+	...(hasMediaSelected.value ? [{
+		title: 'Media & Watermark Options',
+		target: '[data-tour="upload-advanced-video"]',
+		message: _isWebView
+			? 'Choose downloadable proxy qualities or watermarks for your selected media. Videos are processed by the server after upload.'
+			: 'Choose downloadable proxy qualities or watermarks for your selected media. You can enable local hardware transcoding in Settings → Performance.',
+	}] : []),
 	{
+		title: 'Start Uploading',
 		target: '[data-tour="upload-action-bar"]',
-		message: 'Click Upload to start copying files to the server. Check progress here or in Transfers if you leave this screen.',
+		message: 'Click Upload to begin copying files to the server. You can navigate away and monitor progress anytime in the Transfers Dock.',
 		placement: 'top',
 	},
-]
-useContextTour('local-upload', 'localUploadTourDone', () => phase.value === 'select', () => localUploadTourSteps)
+])
+useContextTour('local-upload', 'localUploadTourDone', () => phase.value === 'select', () => localUploadTourSteps.value, { waitForModals: true })
 
 onMounted(async () => {
 	if (activeProject.value?.root_dir && !destFolderRel.value) {

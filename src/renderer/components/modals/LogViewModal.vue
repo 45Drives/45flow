@@ -411,20 +411,27 @@ function getServerApiFetch() {
   return apiFetch;
 }
 
-const logsTourSteps: TourStep[] = [
+const logsTourSteps = computed<TourStep[]>(() => [
 	{
+		title: 'Activity & Log Viewer',
 		target: '[data-tour="logs-modal-header"]',
-		message: 'Open Log Viewer to investigate an issue. Use Refresh to pull in recent events.',
+		message: isWeb
+			? 'Inspect recent browser or server events when troubleshooting. Use Refresh to load the latest entries, or Download to export browser logs.'
+			: 'Inspect recent app or server events when troubleshooting. Use Refresh to load the latest entries.',
 	},
 	{
+		title: 'Switch Log Sources',
 		target: '[data-tour="logs-modal-body"]',
-		message: 'Switch between events from this app and the server audit log. If more than one server is listed, select the one you want to inspect.',
+		message: isWeb
+			? 'Switch between Browser Logs from this tab and the connected server’s audit log.'
+			: 'Switch between Client Logs from this computer and the server audit log. When multiple servers are connected, pick which server to inspect.',
 	},
 	{
+		title: 'Search & Filter Events',
 		target: '[data-tour="logs-modal-filters"]',
-		message: 'Search or filter by level to narrow the results. Open a row below to see the event details.',
+		message: 'Search by text or filter by severity level to narrow down events. Click any row below to inspect its full details.',
 	},
-]
+])
 
 type LogSource = 'client' | 'server';
 
@@ -893,5 +900,5 @@ function close() {
 }
 
 onMounted(refresh);
-useContextTour('view-logs', 'viewLogsTourDone', () => true, () => logsTourSteps);
+useContextTour('view-logs', 'viewLogsTourDone', () => true, () => logsTourSteps.value);
 </script>

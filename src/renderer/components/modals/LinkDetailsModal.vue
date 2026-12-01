@@ -890,44 +890,79 @@ const { enabled: clientTranscodeEnabled } = useClientTranscode()
 
 const linkDetailsTourSteps = computed<TourStep[]>(() => [
 	{
+		title: 'Manage This Link',
 		target: '[data-tour="link-details-header"]',
 		message: isPremiumActive.value
-			? 'Use Edit to change the live link, or Comments to find, organize, and export feedback.'
-			: 'Use Edit to change the live link without creating a new one.',
+			? 'Use Edit to update the live link without changing its URL, or Comments to review, organize, and export client feedback.'
+			: 'Use Edit to update this live link without changing its URL.',
 	},
 	{
+		title: 'Status, Access & Copy Link',
 		target: '[data-tour="link-details-meta"]',
-		message: 'Check the link’s status, access, and expiry before using Copy link to share its address.',
+		message: 'Check the link’s status, access level, and expiry, then use Copy link to share its address.',
 	},
 	{
+		title: 'Overview & Email Invites',
 		target: '#ld-tab-overview',
-		message: 'Use Overview to check invitations, upload settings, and notes for this link.',
+		message: 'Check invited clients and teams, send email invitations, and review upload settings and notes.',
 	},
 	{
+		title: 'Shared & Uploaded Files',
 		target: '[data-tour="link-details-files"]',
-		message: 'Use Files to see what’s shared or uploaded, and whether media processing is still in progress.',
+		message: 'Inspect shared or uploaded files and check whether video or watermark processing is still running.',
+	},
+	...(hasShareCapability.value ? [{
+		title: 'Client Review Status',
+		target: '#ld-tab-review',
+		message: 'Track client approvals, change requests, and review status across the files on this link.',
+	}] : []),
+	{
+		title: 'Activity History',
+		target: '[data-tour="link-details-activity"]',
+		message: 'See views, downloads, and uploads on this link. Search or filter to find a specific event.',
 	},
 	{
-		target: '[data-tour="link-details-activity"]',
-		message: 'Use Activity to check what happened on this link. Search or filter to find a specific event.',
+		title: 'File Versions',
+		target: '#ld-tab-versions',
+		message: isPremiumActive.value
+			? 'Inspect file versions, restore or fork a version, compare two versions side by side, or manage extra proxy and stream files.'
+			: 'Inspect file versions, restore or fork a version, or manage extra proxy and stream files.',
 	},
 ])
 
-const linkDetailsEditTourSteps: TourStep[] = [
+const linkDetailsEditTourSteps = computed<TourStep[]>(() => [
 	{
+		title: 'Link Type & Details',
 		target: '#ld-edit-tab-details',
-		message: 'In Details, choose whether the link supports review, uploads, or both. That determines which file and upload tabs are available.',
+		message: 'Choose whether this link supports review, client uploads, or both, and adjust its name, expiry, or network.',
 	},
 	{
+		title: 'Access & Permissions',
 		target: '#ld-edit-tab-access',
-		message: 'Use Access to change who can open the link. A red dot on any tab means something needs attention before you can save.',
+		message: 'Change who can open the link. A red dot on any tab means something needs attention before you can save.',
+	},
+	...(draftShareEnabled.value ? [{
+		title: 'Shared Files',
+		target: '#ld-edit-tab-files',
+		message: 'Add or remove the files shared on this link.',
+	}] : []),
+	...(draftUploadEnabled.value ? [{
+		title: 'Upload Settings',
+		target: '#ld-edit-tab-uploads',
+		message: 'Change the client upload folder, auto-processing options, and upload file requirements.',
+	}] : []),
+	{
+		title: 'Playback & Watermarks',
+		target: '#ld-edit-tab-playback',
+		message: 'Adjust proxy qualities, watermarks, and playback options for media on this link.',
 	},
 	{
+		title: 'Save Changes',
 		target: '[data-tour="link-details-save"]',
-		message: 'Save & close applies changes to the live link. Use Cancel to leave it unchanged.',
+		message: 'Save & close applies your updates to the live link. Use Cancel to leave it unchanged.',
 		placement: 'top',
 	},
-]
+])
 
 const props = defineProps<{
   modelValue: boolean
@@ -944,7 +979,7 @@ const emit = defineEmits<{
 useContextTour('link-details', 'linkDetailsTourDone',
 	() => props.modelValue && !!props.link && !editMode.value && !commentsModalOpen.value, () => linkDetailsTourSteps.value)
 useContextTour('link-details-edit', 'linkDetailsEditTourDone',
-	() => props.modelValue && !!props.link && editMode.value && !accessModalOpen.value, () => linkDetailsEditTourSteps)
+	() => props.modelValue && !!props.link && editMode.value && !accessModalOpen.value, () => linkDetailsEditTourSteps.value)
 
 const transfer = useTransferProgress()
 const { checkExternalAddressReady } = useExternalAddressReadiness()

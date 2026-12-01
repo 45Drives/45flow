@@ -559,17 +559,39 @@
                                 <SettingRow label="Disable guided tours" description="Turn off all onboarding walkthroughs and first-time guides.">
                                     <FlowSwitch v-model="toursDisabled" label="Disable guided tours" />
                                 </SettingRow>
-                                <SettingRow label="Re-enable guided tours" description="Reset onboarding walkthroughs so they show again on each page.">
+                                <SettingRow label="Reset all guided tours" description="Re-enable all tours so each walkthrough shows again the next time you visit that screen.">
                                     <button
                                         class="btn btn-secondary text-sm px-3 py-1"
                                         type="button"
-                                        :disabled="busy || !anyOnboardingDone"
+                                        :disabled="busy || (!anyOnboardingDone && !toursDisabled)"
                                         @click="handleResetOnboarding"
                                     >
                                         Reset Tours
                                     </button>
                                 </SettingRow>
                             </div>
+
+                            <p class="settings-subhead">Walkthroughs by screen</p>
+                            <p class="text-xs text-muted mb-2">Replay any individual guide the next time you open that screen, or start the Settings guide immediately.</p>
+                            <ul class="flow-list" aria-label="Guided tours by screen">
+                                <li v-for="tour in visibleTourCatalog" :key="tour.flag" class="flow-list__row">
+                                    <div class="min-w-0 flex-1">
+                                        <p class="flow-list__title">{{ tour.label }}</p>
+                                        <p class="flow-list__meta">{{ tour.description }}</p>
+                                    </div>
+                                    <FlowChip size="sm" :tone="onboarding[tour.flag] ? 'muted' : 'info'">
+                                        {{ onboarding[tour.flag] ? 'Completed' : 'Ready' }}
+                                    </FlowChip>
+                                    <button
+                                        type="button"
+                                        class="btn btn-secondary btn-xs shrink-0"
+                                        :disabled="busy || (!onboarding[tour.flag] && !toursDisabled && tour.flag !== 'settingsTourDone')"
+                                        @click="replayTour(tour.flag)"
+                                    >
+                                        {{ tour.flag === 'settingsTourDone' ? 'Show now' : 'Replay' }}
+                                    </button>
+                                </li>
+                            </ul>
                         </template>
 
                         <!-- ═══ Go Pro / Upgrade ══════════════════════════════ -->
@@ -1304,7 +1326,7 @@ import { disableNotifications, enableNotifications, notificationPermission, noti
 import { useFeedbackNotifications } from "../../composables/useFeedbackNotifications";
 import { pushNotification, Notification } from '@45drives/houston-common-ui';
 import PathInput from "../PathInput.vue";
-import { useOnboarding } from "../../composables/useOnboarding";
+import { useOnboarding, TOUR_CATALOG, type OnboardingFlag } from "../../composables/useOnboarding";
 import SetupSettingsPanel from '../setup/SetupSettingsPanel.vue';
 import { setupSections, serverSetupKey, useSetupReplay, type SetupSection } from '../../composables/useSetupStatus';
 import { loadProjectWatermarks } from '../../composables/projectWatermarks';
@@ -1362,7 +1384,7 @@ const emit = defineEmits<{
 const { apiFetch, baseUrl, meta } = useApi();
 // Optional outbound calls an admin turned off; sections that rely on one say so.
 const egress = useEgressSwitches(apiFetch);
-const { onboarding, resetAll: resetOnboarding, markDone } = useOnboarding();
+const { onboarding, resetAll: resetOnboarding, resetFlag: resetOnboardingFlag } = useOnboarding();
 const { hour12 } = useTimeFormat();
 const { enabled: _tcEnabled, preset: _tcPreset, hwAccel: _tcHwAccel, setEnabled: commitTranscodeEnabled, setPreset: commitTranscodePreset, setHwAccel: commitHwAccel } = useClientTranscode();
 const { linkListDefault } = useLinkListDefault();
@@ -1432,20 +1454,26 @@ onMounted(async () => {
 
 const settingsTourSteps = computed<TourStep[]>(() => [
 	{
+		title: 'Server & App Settings',
 		target: '[data-tour="settings-modal-header"]',
-		message: 'Set defaults for new links and manage sharing addresses, app preferences, and server settings.',
+		message: 'Configure defaults for new links, public sharing addresses, app preferences, notifications, and server administration.',
 	},
 	{
+		title: 'Find Settings Quickly',
 		target: '[data-tour="settings-modal-nav"]',
-        message: 'Use Find a setting or choose a page from the sidebar. Under Sharing, New link defaults applies to future links. Help & tours is where you can reset or turn off tours.',
+		message: 'Use Find a setting or pick a category from the sidebar. Sharing → New link defaults applies to future links, and Help & tours lets you replay or turn off walkthroughs.',
+		placement: 'right',
 	},
-    ...(adminSession.value ? [{
+    ...(adminSession.value && !navQuery.value ? [{
+		title: 'File Browsing Default',
         target: '[data-tour="settings-file-browsing"]',
-        message: 'On supported servers, File browsing sets whether .45flow is shown by default. Override that default when creating or editing a project.',
+        message: 'On supported servers, File browsing sets whether .45flow folders are shown by default. You can override this per project.',
+		placement: 'right' as const,
     }] : []),
 	{
+		title: 'Saving Changes',
 		target: '[data-tour="settings-modal-page"]',
-		message: 'Changes that need saving bring up a Save changes button at the bottom.',
+		message: 'Sections with editable settings show a Save changes button at the bottom when you make updates.',
 	},
 ])
 
@@ -1620,17 +1648,39 @@ const filteredNavGroups = computed(() => {
         .filter(g => g.items.length);
 });
 
-useContextTour('settings', 'settingsTourDone', () => !props.deferTour, () => settingsTourSteps.value)
+const settingsTourSuppressed = ref(!!props.initialSection && props.initialSection !== 'sharing');
+useContextTour('settings', 'settingsTourDone', () => !props.deferTour && !settingsTourSuppressed.value, () => settingsTourSteps.value)
+
+const visibleTourCatalog = computed(() =>
+    TOUR_CATALOG.filter(t => !(isWeb && t.flag === 'connectTourDone'))
+);
 
 const anyOnboardingDone = computed(() =>
     Object.values(onboarding.value).some(v => v === true)
 );
 
 function handleResetOnboarding() {
+    settingsTourSuppressed.value = true;
+    toursDisabled.value = false;
     resetOnboarding();
     pushNotification(
-        new Notification('Tours Reset', 'First-time guided tours have been re-enabled.', 'success', 5000)
+        new Notification('Tours Reset', 'Guided tours are enabled again and will show as you visit each screen.', 'success', 5000)
     );
+}
+
+function replayTour(flag: OnboardingFlag) {
+    toursDisabled.value = false;
+    if (flag === 'settingsTourDone') {
+        settingsTourSuppressed.value = false;
+        navQuery.value = '';
+    }
+    resetOnboardingFlag(flag);
+    if (flag !== 'settingsTourDone') {
+        const entry = TOUR_CATALOG.find(t => t.flag === flag);
+        pushNotification(
+            new Notification('Tour Ready', `${entry?.label || 'That'} walkthrough will show next time you open that screen.`, 'info', 4000)
+        );
+    }
 }
 
 function openUserGuide() {

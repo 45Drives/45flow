@@ -54,4 +54,18 @@ describe('tour manager skip', () => {
     await expect(manager.finishTour()).rejects.toThrow('storage error')
     expect(manager.activeTour.value?.id).toBe('next')
   })
+
+  it('cancels active and queued tours immediately when tours are disabled', async () => {
+    const { useTourPreferences } = await import('./useTourPreferences')
+    const { toursDisabled } = useTourPreferences()
+
+    manager.requestTour('active', [], vi.fn())
+    manager.requestTour('queued', [], vi.fn())
+    expect(manager.activeTour.value?.id).toBe('active')
+
+    manager.disableAllTours()
+    expect(toursDisabled.value).toBe(true)
+    expect(manager.activeTour.value).toBeNull()
+    expect(manager.requestTour('later', [], vi.fn())).toBe(false)
+  })
 })

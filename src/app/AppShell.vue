@@ -41,36 +41,38 @@
         <span v-else-if="isTrialExpired && route.name !== 'server-selection' && activeConnection?.status === 'connected'" class="flow-chip flow-chip--danger whitespace-nowrap">
           Trial Expired
         </span>
-        <NotificationBell v-if="hasActiveSession && route.name !== 'server-selection'" @open-settings="openSettingsAt" />
-        <button
-          v-if="hasActiveSession && route.name !== 'server-selection'"
-          class="p-1.5 rounded-md hover:bg-black/10 dark:hover:bg-white/10 transition-colors"
-          title="Activity Log"
-          aria-label="Activity Log"
-          data-tour="view-logs"
-          @click="showLogs = true"
-        >
-          <ClipboardDocumentListIcon class="w-5 h-5 text-default" />
-        </button>
-        <button
-          v-if="hasActiveSession && route.name !== 'server-selection'"
-          class="p-1.5 rounded-md hover:bg-black/10 dark:hover:bg-white/10 transition-colors"
-          title="Settings"
-          aria-label="Settings"
-          data-tour="settings"
-          @click="openSettingsAt()"
-        >
-          <Cog6ToothIcon class="w-5 h-5 text-default" />
-        </button>
-        <GlobalMenu />
-        <button
-          class="theme-icon-btn"
-          :class="darkMode ? 'theme-icon-btn--sun' : 'theme-icon-btn--moon'"
-          :title="darkMode ? 'Switch to light mode' : 'Switch to dark mode'"
-          @click="toggleDarkMode()"
-        >
-          <component :is="darkMode ? SunIcon : MoonIcon" class="w-6 h-6" />
-        </button>
+        <div class="inline-flex items-center gap-1 sm:gap-2" data-tour="header-utilities">
+          <NotificationBell v-if="hasActiveSession && route.name !== 'server-selection'" @open-settings="openSettingsAt" />
+          <button
+            v-if="hasActiveSession && route.name !== 'server-selection'"
+            class="p-1.5 rounded-md hover:bg-black/10 dark:hover:bg-white/10 transition-colors"
+            title="Activity Log"
+            aria-label="Activity Log"
+            data-tour="view-logs"
+            @click="showLogs = true"
+          >
+            <ClipboardDocumentListIcon class="w-5 h-5 text-default" />
+          </button>
+          <button
+            v-if="hasActiveSession && route.name !== 'server-selection'"
+            class="p-1.5 rounded-md hover:bg-black/10 dark:hover:bg-white/10 transition-colors"
+            title="Settings"
+            aria-label="Settings"
+            data-tour="settings"
+            @click="openSettingsAt()"
+          >
+            <Cog6ToothIcon class="w-5 h-5 text-default" />
+          </button>
+          <GlobalMenu />
+          <button
+            class="theme-icon-btn"
+            :class="darkMode ? 'theme-icon-btn--sun' : 'theme-icon-btn--moon'"
+            :title="darkMode ? 'Switch to light mode' : 'Switch to dark mode'"
+            @click="toggleDarkMode()"
+          >
+            <component :is="darkMode ? SunIcon : MoonIcon" class="w-6 h-6" />
+          </button>
+        </div>
       </div>
     </header>
 
@@ -94,7 +96,7 @@
     <TransferProgressDock v-if="!hideTransfers && !setupBlocked && setupProjectsConfigured !== false" />
     <GuidedTour v-if="activeTour && (!setupBlocked || (route.name === 'server-selection' && activeTour.id === 'connect'))"
       :key="activeTour.id" :steps="activeTour.steps" :active="true"
-      @done="finishTour" @skip="skipTour" @unavailable="cancelTour(activeTour.id)" />
+      @done="finishTour" @skip="skipTour" @disable="disableAllTours" @unavailable="cancelTour(activeTour.id)" />
   </div>
 </template>
 
@@ -136,9 +138,7 @@ import { initNotificationCenter } from '../renderer/composables/useNotificationC
 import { useTourManager } from '../renderer/composables/useTourManager'
 import flowLogo from '../../assets/logos/45Flow-w.png'
 
-/** Flip to true to re-enable the guided tour */
-
-const { activeTour, finishTour, skipTour, cancelTour } = useTourManager()
+const { activeTour, finishTour, skipTour, cancelTour, disableAllTours } = useTourManager()
 
 // Initialize multi-server connection management
 const { activeConnection, credentialStorageNotice } = useConnections()

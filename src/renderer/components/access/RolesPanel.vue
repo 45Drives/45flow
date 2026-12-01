@@ -100,16 +100,19 @@ const emit = defineEmits<{ (e: 'updated'): void }>()
 
 const rolesTourSteps: TourStep[] = [
   {
+    title: 'Client Permission Roles',
     target: '[data-tour="roles-modal-intro"]',
-    message: 'Assign a role when inviting a client or team. It controls what they can do on that link.',
+    message: 'Assign a role whenever you invite a client or team. Each role controls what they can do on that link.',
   },
   {
+    title: 'Compare Role Permissions',
     target: '[data-tour="roles-modal-list"]',
-    message: 'Compare the permissions before choosing a role. Built-in roles can be edited but not deleted.',
+    message: 'Compare View, Comment, Download, and Upload permissions before choosing a role. Built-in roles can be edited but not deleted.',
   },
   {
+    title: 'Create a Custom Role',
     target: '[data-tour="roles-modal-create"]',
-    message: 'Use New role when you need a custom combination of View, Comment, Download, and Upload.',
+    message: 'Use New role when you need a custom combination of permissions for your workflow.',
   },
 ]
 

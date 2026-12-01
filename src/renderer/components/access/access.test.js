@@ -5,9 +5,9 @@ import TeamsPanel from './TeamsPanel.vue'
 import LinkAccessList from './LinkAccessList.vue'
 import { initials, normalizeHex, pickLinkRoleId, usernameFromName } from './accessUi'
 
-vi.mock('../../composables/useTourManager', () => ({ useTourManager: () => ({ requestTour: vi.fn() }) }))
+vi.mock('../../composables/useTourManager', () => ({ useTourManager: () => ({ requestTour: vi.fn(), cancelTour: vi.fn() }) }))
 vi.mock('../../composables/useOnboarding', () => ({
-  useOnboarding: () => ({ onboarding: { value: { manageRolesTourDone: true } }, markDone: vi.fn() }),
+  useOnboarding: () => ({ onboarding: { value: { manageRolesTourDone: true, manageTeamsTourDone: true } }, markDone: vi.fn() }),
 }))
 
 const apps = []
