@@ -18,17 +18,17 @@
             <div class="flow-group px-3 py-3 mb-3 text-sm">
                 <p class="font-medium">{{ review.period }} · Staff group: {{ review.group || 'Unavailable' }}</p>
                 <p v-if="!review.groupExists">The staff group does not exist.</p>
-                <p v-else>Members: {{ review.members.length ? review.members.join(', ') : 'None' }}</p>
+                <p v-else>Members: {{ review.members?.length ? review.members.join(', ') : 'None' }}</p>
                 <p v-if="review.review">
                     Review recorded {{ formatDate(review.review.reviewedAt) }} by {{ reviewerName(review.review.reviewedBy) }}.
                 </p>
                 <p v-else>No review has been recorded for this quarter.</p>
                 <p class="text-muted">
-                    Legacy unassigned records: {{ review.legacyUnassigned.projects }} projects and
-                    {{ review.legacyUnassigned.links }} links.
+                    Legacy unassigned records: {{ review.legacyUnassigned?.projects ?? 0 }} projects and
+                    {{ review.legacyUnassigned?.links ?? 0 }} links.
                 </p>
             </div>
-            <div v-for="account in review.accounts" :key="account.staffAccountId || account.username" class="flow-group px-3 py-3 mb-2 text-sm">
+            <div v-for="account in (review.accounts || [])" :key="account.staffAccountId || account.username" class="flow-group px-3 py-3 mb-2 text-sm">
                 <div class="flex flex-wrap items-start justify-between gap-2">
                     <div class="min-w-0">
                         <p class="font-medium break-all">{{ account.username }}<span v-if="account.member"> · Staff member</span><span v-else-if="account.removedFromSystem"> · No longer a local account</span></p>
@@ -61,7 +61,7 @@
                     Stable identity is unavailable. Review this account's host identity before relying on staff attribution.
                 </p>
             </div>
-            <FlowNotice v-if="review.accounts.length === 0" tone="info" size="sm">No local accounts are available for review.</FlowNotice>
+            <FlowNotice v-if="(review.accounts || []).length === 0" tone="info" size="sm">No local accounts are available for review.</FlowNotice>
             <div class="flex flex-wrap gap-2 mt-3">
                 <FlowButton :disabled="reviewLoading || actionBusy !== ''" :loading="actionBusy === 'review'"
                     @click="recordReview">
@@ -167,7 +167,7 @@ const actionBusy = ref('')
 const transferTargets = ref<Record<string, string>>({})
 const assignmentTargets = ref<Record<string, string>>({})
 
-const currentStaffAccounts = computed(() => review.value?.accounts.filter(account =>
+const currentStaffAccounts = computed(() => review.value?.accounts?.filter(account =>
     account.member && account.staffAccountId) || [])
 
 function formatDate(timestamp: number) {
@@ -175,7 +175,7 @@ function formatDate(timestamp: number) {
 }
 
 function reviewerName(staffAccountId: string) {
-    return review.value?.accounts.find(account => account.staffAccountId === staffAccountId)?.username || staffAccountId
+    return review.value?.accounts?.find(account => account.staffAccountId === staffAccountId)?.username || staffAccountId
 }
 
 function ownershipLabel(item: Item) {
