@@ -373,7 +373,7 @@ import fs from 'fs';
 import net from 'net';
 import { Server } from './types';
 import { getOS } from './utils';
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'crypto';
 import { getAgentSocket, getKeyDir, ensureKeyPair, regeneratePemKeyPair } from './crossPlatformSsh';
 import { connectWithKey, connectWithPassword, setupSshKey } from './setupSsh'; 
 import { server, unwrap, IPCRouter } from '@45drives/houston-common-lib';
@@ -398,7 +398,7 @@ installNodeTlsBlocklist();
 // ── Client install ID (must be initialized early for SSH key comments) ──
 const idFile = path.join(app.getPath('userData'), 'client-id.txt');
 let installId = fs.existsSync(idFile) ? fs.readFileSync(idFile, 'utf-8').trim() : '';
-if (!installId) { installId = uuidv4(); fs.writeFileSync(idFile, installId, 'utf-8'); }
+if (!installId) { installId = randomUUID(); fs.writeFileSync(idFile, installId, 'utf-8'); }
 const clientIdent = { installId };
 
 // Unique SSH key comment for this client (prevents multi-client key conflicts)

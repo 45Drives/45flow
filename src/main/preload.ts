@@ -3,7 +3,7 @@ import { contextBridge, ipcRenderer, IpcRendererEvent, webUtils } from 'electron
 import type { SecureTokenApi } from '../shared/secureTokens'
 import type { HttpUploadOpts, HttpUploadProgress, HttpUploadResult } from '../shared/chunkedUpload'
 
-const genId = () => Math.random().toString(36).slice(2)
+const genId = () => crypto.randomUUID()
 
 /** ===== Shared Types ===== */
 export type UploadResult = { ok?: boolean; path?: string; error?: string }

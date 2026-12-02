@@ -90,6 +90,9 @@
     "!**/.yarn/**",
     "!**/node_modules/*/test/**",
     "!**/node_modules/*/.git/**",
+    "!**/node_modules/cpu-features/**",
+    "!**/node_modules/nan/**",
+    "!**/node_modules/ssh2/lib/protocol/crypto/build/**",
     "!**/node_modules/@rollup/**",
     "!**/node_modules/rollup/**",
     "!**/node_modules/webpack/**",
@@ -140,6 +143,7 @@
     }
   ],
   "asar": true,
+  "npmRebuild": false,
   "asarUnpack": [
     "**/*.node",
     "**/*.dylib"

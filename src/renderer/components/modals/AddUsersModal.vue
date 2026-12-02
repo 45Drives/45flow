@@ -585,9 +585,13 @@ watch([tempPassword, tempPasswordConfirm], () => {
 
 function generateTempPassword() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"
+  // Reject bytes past the largest multiple of chars.length so every character is equally likely.
+  const limit = 256 - (256 % chars.length)
   let out = ""
-  for (let i = 0; i < 8; i++) {
-    out += chars[Math.floor(Math.random() * chars.length)]
+  while (out.length < 12) {
+    for (const byte of crypto.getRandomValues(new Uint8Array(16))) {
+      if (byte < limit && out.length < 12) out += chars[byte % chars.length]
+    }
   }
   tempPassword.value = out
   tempPasswordConfirm.value = out
