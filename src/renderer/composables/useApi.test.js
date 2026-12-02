@@ -34,6 +34,24 @@ afterEach(() => {
     mocks.updateConnection.mockReset()
 })
 
+it('returns an authenticated event stream without JSON parsing and keeps caller cancellation wired', async () => {
+    let request
+    const response = new Response('event: comment.updated\ndata: {}\n\n', {
+        headers: { 'Content-Type': 'text/event-stream' },
+    })
+    vi.stubGlobal('fetch', vi.fn(async (_url, init) => { request = init; return response }))
+    const controller = new AbortController()
+    const result = await useApi('test-connection').apiFetch('/api/token/review/events', {
+        parse: 'stream', signal: controller.signal, credentials: 'include',
+    })
+    expect(result).toBe(response)
+    expect(request.headers.get('Authorization')).toBe('Bearer session')
+    expect(request.credentials).toBe('include')
+    expect(request.signal.aborted).toBe(false)
+    controller.abort()
+    expect(request.signal.aborted).toBe(true)
+})
+
 describe('missing malware scanner guidance', () => {
     it('keeps the actionable scanner-unavailable message for a 503 without exposing other server details', async () => {
         vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({

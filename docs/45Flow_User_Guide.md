@@ -1830,7 +1830,7 @@ Showing two videos at once uses about twice the data of one. Choose **Data Saver
 **Working with comments:**
 
 - Comments are grouped by file. Replies sit under the comment they answer.
-- Click **Resolve** or **Reopen**. Resolved comments show **Resolved at *date and time***.
+- Click **Resolve** or **Reopen**. Resolved comments show **Resolved at *date and time***. Changes sync between an open review panel and the public link without a manual refresh; reconnecting refreshes changes missed while offline.
 - Pick a **category** from the menu on each comment. Click **Manage…** next to the Category filter to add, rename and colour categories (suggestions include *Bug / Issue*, *Feedback*, *Question*, *Follow-up*, *Review* and *Approved*), then **Save Categories**.
 - Tick several comments (or the box at the top to select everything shown) to **Resolve**, **Reopen** or **Set category…** in one step.
 - **View drawing** opens the frame with the reviewer's drawing on top, plus the comment's author, timecode, version and frame number.
@@ -1929,6 +1929,8 @@ Every protected page also has a **Staff sign in** link. Staff (server accounts) 
 
 On an upload link, the client sees **Upload files**. They click **Choose files** or **Choose folder** (or drag and drop), then **Start Upload**. **Parallel Uploads** sends several files at once (faster, but uses more of their connection). **Upload History** lists what they've sent. Uploads continue until they finish or are cancelled.
 
+Each file shows bytes sent, average upload speed, elapsed time and estimated time remaining, including while a large file's chunk is still transferring. The bottom summary combines active upload speeds and measures overall progress by bytes, not file count. Malware scanning is shown separately and does not count toward the completed file's average upload speed.
+
 If the link has [file requirements](#file-requirements-for-uploads-pro), a **"This link checks your files"** box lists the rules before they upload.
 
 ![Client upload page](images/upload-link-external-view-v4.png)
@@ -1948,6 +1950,8 @@ When a link has files to review, the share page shows the **45Flow player**.
 - **Files in this share** (left) — Click a file to open it. Version selection is available when a file has more than one version.
 - **Viewer** (centre) — Video, image, PDF, audio or document preview, with **Compare versions** *(Pro server)* and **Annotate** (where drawing is available).
 - **Right panel** — **Comments** and, on links with an approver, **Approval**. Drag the divider to resize it.
+
+Use the **Comments** placement selector above the video to choose **Beside video** or **Below video**. The choice carries between the single player and **Compare versions** while the page stays open.
 
 On a phone, the panels stack and the comments open from a **Comments** button.
 

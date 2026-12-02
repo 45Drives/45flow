@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { createApp, nextTick } from 'vue'
+import { createApp, h, nextTick, reactive } from 'vue'
 import CommentsReviewModal from './CommentsReviewModal.vue'
 
 const mocks = vi.hoisted(() => ({ apiFetch: vi.fn(), notify: vi.fn() }))
@@ -38,6 +38,7 @@ it('shows the server resolution timestamp and clears it on reopening', async () 
     }
     return { ok: true, comments: [comment], stats: { total: 1, resolved: 0, unresolved: 1 } }
   })
+
   host = document.createElement('div')
   document.body.appendChild(host)
   app = createApp(CommentsReviewModal, { modelValue: true, link: { id: 1, token: 'review-token' } })
@@ -55,4 +56,61 @@ it('shows the server resolution timestamp and clears it on reopening', async () 
   await flush()
   expect(document.querySelector('.crm-body').parentElement.textContent).not.toContain('Resolved at')
   expect(button().textContent.trim()).toBe('Resolve')
+})
+
+it('consumes public-link resolution events while open and stops on close', async () => {
+  const comment = {
+    id: 7, file_id: 1, parent_id: null, body: 'Adjust the audio',
+    file_name: 'review.mp4', created_at: '2026-11-13 10:00:00',
+    resolved: false, resolved_at: null, resolved_by: null,
+  }
+  let saved = { ...comment }
+  let stream, signal, finishSnapshot
+  let delaySnapshot = false
+  mocks.apiFetch.mockImplementation(async (url, init) => {
+    if (url.endsWith('/events')) {
+      signal = init.signal
+      return { body: new ReadableStream({ start(controller) { stream = controller } }) }
+    }
+    const snapshot = { ok: true, comments: [{ ...saved }], stats: {
+      total: 1, resolved: Number(saved.resolved), unresolved: Number(!saved.resolved),
+    } }
+    if (delaySnapshot) return new Promise(resolve => { finishSnapshot = () => resolve(snapshot) })
+    return snapshot
+  })
+  const state = reactive({ modelValue: true, link: { id: 1, token: 'review-token' } })
+  host = document.createElement('div')
+  document.body.appendChild(host)
+  app = createApp({ render: () => h(CommentsReviewModal, state) })
+  app.mount(host)
+  await flush()
+  expect(stream).toBeDefined()
+  const send = patch => {
+    stream.enqueue(new TextEncoder().encode(`event: comment.updated\ndata: ${JSON.stringify({
+      file_id: '1', comment: patch,
+    })}\n\n`))
+  }
+  saved = { ...saved, resolved: true, resolved_at: '2026-11-13 12:34:00' }
+  // The actual token SSE shape; partial updates must preserve app-only file metadata.
+  send({ id: 7, resolved: true, resolved_at: saved.resolved_at, resolved_by: null })
+  await flush()
+  expect(document.querySelector('.crm-body').parentElement.textContent).toContain('Resolved at')
+  expect(document.body.textContent).toContain('review.mp4')
+  // Duplicate/echo events must not count the same resolution twice.
+  send({ id: 7, resolved: true, resolved_at: saved.resolved_at, resolved_by: null })
+  await flush()
+  expect([...document.querySelectorAll('dt')].find(el => el.textContent === 'Resolved').nextElementSibling.textContent).toBe('1')
+  delaySnapshot = true
+  ;[...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'Refresh').click()
+  await flush()
+  saved = { ...saved, resolved: false, resolved_at: null }
+  send({ id: 7, resolved: false, resolved_at: null, resolved_by: null })
+  await flush()
+  finishSnapshot()
+  await flush()
+  expect(document.querySelector('.crm-body').parentElement.textContent).not.toContain('Resolved at')
+  expect([...document.querySelectorAll('dt')].find(el => el.textContent === 'Resolved').nextElementSibling.textContent).toBe('0')
+  state.modelValue = false
+  await flush()
+  expect(signal.aborted).toBe(true)
 })

@@ -8,7 +8,7 @@
             Export…
           </button>
           <button type="button" class="btn btn-secondary flex items-center gap-2 whitespace-nowrap"
-            :disabled="loading" @click="loadComments">
+            :disabled="loading" @click="loadComments()">
             <ArrowPathIcon class="w-4 h-4" :class="{ 'animate-spin': loading }" aria-hidden="true" />
             {{ loading ? 'Refreshing…' : 'Refresh' }}
           </button>
@@ -27,7 +27,7 @@
 
       <div v-else-if="error && !comments.length" class="flex-1 flex flex-col items-center justify-center gap-3 p-6">
         <FlowNotice tone="danger" title="Couldn't load comments" class="max-w-md">{{ error }}</FlowNotice>
-        <button type="button" class="btn btn-secondary" @click="loadComments">Try again</button>
+        <button type="button" class="btn btn-secondary" @click="loadComments()">Try again</button>
       </div>
 
       <div v-else-if="!comments.length" class="flex-1 flex items-center justify-center p-6">
@@ -302,8 +302,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useApi } from '../../composables/useApi'
+import { subscribeCommentEvents } from '../../composables/commentEvents'
 import { useTimeFormat } from '../../composables/useTimeFormat'
 import type { LinkItem } from '../../typings/electron'
 import type { CommentExport, CommentStats } from '../../types/comments'
@@ -339,7 +340,7 @@ const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void
 }>()
 
-const { apiFetch } = useApi()
+const { apiFetch, connection } = useApi()
 const { getCategoriesForLink } = useCommentCategories()
 
 // LinkItem.token is optional; fall back to parsing it out of the share URL.
@@ -766,10 +767,15 @@ async function loadCategories() {
   }
 }
 
-async function loadComments() {
+let loadGeneration = 0
+let resolutionRevision = 0
+const liveResolutions = new Map<number, { revision: number; comment: CommentExport }>()
+
+async function loadComments(background = false) {
   if (!props.link?.id) return
-  
-  loading.value = true
+  const generation = ++loadGeneration
+  const revision = resolutionRevision
+  if (!background) loading.value = true
   error.value = null
   
   // Load categories alongside comments
@@ -777,6 +783,7 @@ async function loadComments() {
   
   try {
     const response = await apiFetch(`/api/links/${props.link.id}/comments`)
+    if (generation !== loadGeneration) return
     
     if (!response.ok) {
       throw new Error(response.error || 'Failed to load comments')
@@ -789,14 +796,18 @@ async function loadComments() {
       unresolved: 0,
       withAnnotations: 0,
     }
+    for (const update of liveResolutions.values()) {
+      if (update.revision > revision) applyResolvedLocally(update.comment)
+    }
     
     // Clear selections when reloading
-    selectedCommentIds.value = new Set()
+    if (!background) selectedCommentIds.value = new Set()
   } catch (err: any) {
+    if (generation !== loadGeneration) return
     error.value = err?.message || String(err)
     console.error('[CommentsReview] Load error:', err)
   } finally {
-    loading.value = false
+    if (generation === loadGeneration) loading.value = false
   }
 }
 
@@ -1132,7 +1143,25 @@ watch(() => props.link?.id, (id, prev) => {
   stats.value = null
   error.value = null
   selectedCommentIds.value = new Set()
+  if (props.modelValue) loadComments()
 })
+
+watch(
+  () => [props.modelValue, props.link?.id, linkToken.value, connection?.value?.connectionId, connection?.value?.token],
+  (_value, _old, onCleanup) => {
+    liveResolutions.clear()
+    if (!props.modelValue || !props.link?.id || !linkToken.value) return
+    const stop = subscribeCommentEvents(apiFetch, linkToken.value, comment => {
+      if (typeof comment.resolved !== 'boolean') return
+      liveResolutions.set(comment.id, { revision: ++resolutionRevision, comment })
+      applyResolvedLocally(comment)
+    }, () => { void loadComments(true) })
+    onCleanup(stop)
+  },
+  { immediate: true },
+)
+
+onBeforeUnmount(() => { loadGeneration++ })
 
 onMounted(() => {
   if (props.modelValue) {

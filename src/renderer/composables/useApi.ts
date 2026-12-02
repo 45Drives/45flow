@@ -24,7 +24,7 @@ type ApiInit = RequestInit & {
     timeoutMs?: number
     retry?: number
     retryDelayMs?: number
-    parse?: 'json' | 'text' | 'auto' | 'blob'
+    parse?: 'json' | 'text' | 'auto' | 'blob' | 'stream'
     suppressAuthRedirect?: boolean
     _isReauth?: boolean
     /** Opt in only for admin APIs with explicit, useful operational error messages. */
@@ -273,7 +273,8 @@ function createApiClient(
                 if (shouldLogApiInfo(method)) {
                     window.appLog?.info('api.request', { url, method, attempt, connectionId: conn.connectionId })
                 }
-                const res = await fetch(url, { ...init, method, headers, signal: ctrl.signal })
+                const signal = init.signal ? AbortSignal.any([ctrl.signal, init.signal]) : ctrl.signal
+                const res = await fetch(url, { ...init, method, headers, signal })
                 if (shouldLogApiInfo(method)) {
                     window.appLog?.info('api.response', { url, status: res.status, connectionId: conn.connectionId })
                 }
@@ -358,6 +359,8 @@ function createApiClient(
                 }
 
                 clearTimeout(timer)
+
+                if (parseMode === 'stream') return res
                 
                 // Handle blob parsing separately
                 if (parseMode === 'blob') {
