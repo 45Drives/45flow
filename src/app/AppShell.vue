@@ -91,6 +91,7 @@
     <SettingsModal v-if="showSettings" :initial-section="settingsSection" @close="showSettings = false" />
     <LogViewModal v-if="showLogs" @close="showLogs = false" />
     <GlobalModalConfirm />
+    <UpgradeReadinessModal v-if="upgradeReviewVisible" />
     <NotificationView />
     <SessionIdlePrompt v-if="isWeb" />
     <UpdateBanner v-if="!isWeb" />
@@ -135,6 +136,9 @@ import NotificationBell from '../renderer/components/NotificationBell.vue'
 const QuickShareOverlay = defineAsyncComponent(() => import('../renderer/components/QuickShareOverlay.vue').then(m => m.default))
 const SettingsModal = defineAsyncComponent(() => import('../renderer/components/modals/SettingsModal.vue').then(m => m.default))
 const LogViewModal = defineAsyncComponent(() => import('../renderer/components/modals/LogViewModal.vue').then(m => m.default))
+const UpgradeReadinessModal = defineAsyncComponent(() => import('../renderer/components/modals/UpgradeReadinessModal.vue').then(m => m.default))
+import { useUpgradeReadiness } from '../renderer/composables/useUpgradeReadiness'
+const { visible: upgradeReviewVisible } = useUpgradeReadiness()
 import { initNotificationCenter } from '../renderer/composables/useNotificationCenter'
 import { useTourManager } from '../renderer/composables/useTourManager'
 import flowLogo from '../../assets/logos/45Flow-w.png'

@@ -31,7 +31,7 @@ const OUTCOME_TEXT: Record<string, { text: string; tone: NoipTone }> = {
   unrecognized_response: { text: 'No-IP sent a reply 45Flow didn\'t recognise, so updates are paused. Save again to retry.', tone: 'danger' },
   provider_fatal_error: { text: 'No-IP had a problem on its side. 45Flow will try again in 30 minutes.', tone: 'warning' },
   network_error: { text: "Couldn't reach No-IP. 45Flow will try again at the next check.", tone: 'warning' },
-  egress_disabled: { text: 'No-IP updates are turned off under Scanning & privacy.', tone: 'warning' },
+  egress_disabled: { text: 'No-IP updates are turned off under Outbound connections.', tone: 'warning' },
 }
 
 const SKIP_TEXT: Record<string, string> = {

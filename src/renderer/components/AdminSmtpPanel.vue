@@ -108,10 +108,13 @@
                 </li>
             </ul>
 
-            <div class="flex flex-wrap items-center gap-2 mt-4">
-                <FlowButton variant="primary" :disabled="!canSave" :loading="saving" loading-text="Saving…" @click="save">
+            <SettingsSaveBar :dirty="dirty" :busy="busy" :error="error">
+                <FlowButton variant="success" :disabled="!canSave" :loading="saving" loading-text="Saving…" @click="save">
                     Save email settings
                 </FlowButton>
+                <template v-if="saved && !dirty" #status>Email settings saved.</template>
+            </SettingsSaveBar>
+            <div class="flex flex-wrap items-center gap-2 mt-4">
                 <FlowButton v-if="status?.configured" variant="danger" :disabled="busy || loading" @click="requestDelete">
                     Delete saved settings
                 </FlowButton>
@@ -164,6 +167,7 @@ import FlowNotice from '../ui/FlowNotice.vue'
 import ConfirmDeleteModal from './modals/ConfirmDeleteModal.vue'
 import { emailReasonHelp } from '../utils/emailStatus'
 import { smtpProviderHints } from '../utils/smtpProviders'
+import SettingsSaveBar from './SettingsSaveBar.vue'
 
 const props = defineProps<{ connectionId: string }>()
 // Pin requests to the connection on which this keyed panel was opened, same
@@ -204,6 +208,13 @@ function emptyForm() {
 }
 const form = ref(emptyForm())
 const showPassword = ref(false)
+const dirty = computed(() => loaded.value && (
+    form.value.host.trim() !== (status.value?.host || '')
+    || form.value.port !== (status.value?.port ?? null)
+    || form.value.tlsMode !== (status.value?.tlsMode || 'starttls')
+    || form.value.fromAddress.trim() !== (status.value?.fromAddress || '')
+    || !!form.value.username || !!form.value.password
+))
 
 // This panel is remounted (via :key="connectionId" in SettingsModal) whenever
 // the active connection changes, same as AdminNetworksPanel, so a connection
@@ -302,7 +313,7 @@ async function sendTest() {
         const code = typeof e === 'object' && e !== null && 'code' in e ? (e as any).code : undefined
         const text = statusCode(e) === 404 ? "This server can't send test emails yet. Update 45Flow on the server."
             : code === 'smtp_not_configured' || message(e) === 'smtp_not_configured' ? 'Save the email settings first.'
-            : code === 'smtp_disabled' ? 'Email is turned off in Settings → Scanning & privacy. Turn it on to send a test.'
+            : code === 'smtp_disabled' ? 'Email is turned off in Settings → Outbound connections. Turn it on to send a test.'
                 : `Couldn't send the test email: ${message(e)}`
         testResult.value = { sent: false, text, reply: null }
     } finally {

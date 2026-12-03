@@ -33,7 +33,9 @@
           :inert="busy || undefined" @browse-ready="browserReady = $event" />
         <p v-if="!wizard && changed && status?.storageRoot?.configured" class="text-xs text-muted break-all">Current storage: <code>{{ status.storageRoot.path }}</code></p>
         <p v-if="wizard" class="text-xs text-muted">Choose Next to continue. Changes are reviewed before saving; existing files are not moved.</p>
-        <FlowButton v-else variant="primary" :disabled="!canContinue || !changed" @click="review">Save storage location</FlowButton>
+        <SettingsSaveBar v-else :dirty="browserReady && changed" :busy="busy || restarting" :error="error">
+          <FlowButton variant="primary" :disabled="!canContinue || !changed" @click="review">Review storage change</FlowButton>
+        </SettingsSaveBar>
       </template>
     </template>
     <FlowModal v-model="confirming" title="Change storage location?" :busy="busy" size="lg">
@@ -65,6 +67,7 @@ import FlowNotice from '../../ui/FlowNotice.vue'
 import FlowModal from '../../ui/FlowModal.vue'
 import FlowField from '../../ui/FlowField.vue'
 import FolderPicker from '../FolderPicker.vue'
+import SettingsSaveBar from '../SettingsSaveBar.vue'
 
 type Candidate = { path: string; fstype: string; source: string; size: number | string; avail: number | string; network?: boolean; zfsDataset?: string }
 const props = defineProps<{ apiFetch: ReturnType<typeof useApi>['apiFetch']; status: SetupStatus | null; persistenceKey?: string; wizard?: boolean }>()

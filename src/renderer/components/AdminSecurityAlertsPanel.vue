@@ -1,5 +1,5 @@
 <template>
-    <section aria-label="Security alert emails" class="mt-6">
+    <section aria-label="Security alert emails">
         <p class="flow-subhead">Security alert emails</p>
         <p v-if="loading && !loaded" class="text-sm text-muted py-2" role="status">Loading security alert settings…</p>
         <FlowNotice v-else-if="unsupported" tone="info" size="sm">
@@ -29,11 +29,11 @@
                     {{ pending }} security alert {{ pending === 1 ? 'email is' : 'emails are' }} waiting for mail-server acceptance.
                 </p>
             </div>
-            <div v-if="loaded" class="flex flex-wrap items-center gap-2 mt-3">
-                <FlowButton variant="primary" :disabled="!dirty || saving" :loading="saving"
+            <SettingsSaveBar v-if="loaded" :dirty="dirty" :busy="saving" :error="error">
+                <FlowButton variant="success" :disabled="!dirty || saving" :loading="saving"
                     loading-text="Saving…" @click="save">Save security alerts</FlowButton>
-                <span v-if="saved && !dirty" class="text-sm text-muted" role="status">Security alert recipients saved.</span>
-            </div>
+                <template v-if="saved && !dirty" #status>Security alert recipients saved.</template>
+            </SettingsSaveBar>
         </template>
     </section>
 </template>
@@ -44,6 +44,7 @@ import { useApi } from '../composables/useApi'
 import FlowButton from '../ui/FlowButton.vue'
 import FlowField from '../ui/FlowField.vue'
 import FlowNotice from '../ui/FlowNotice.vue'
+import SettingsSaveBar from './SettingsSaveBar.vue'
 
 const props = defineProps<{ connectionId: string }>()
 const { apiFetch } = useApi(props.connectionId)

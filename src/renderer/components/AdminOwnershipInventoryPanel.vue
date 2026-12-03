@@ -44,7 +44,9 @@
                 <div v-if="account.staffAccountId && account.ownedProjects + account.ownedLinks > 0" class="mt-3 flex flex-wrap items-end gap-2">
                     <label class="flex flex-col gap-1 text-xs">
                         Transfer ownership to
-                        <select v-model="transferTargets[account.staffAccountId]" class="input-textlike min-w-48 px-2 py-1.5 text-sm"
+                        <select :value="transferTargets[account.staffAccountId] ?? ''"
+                            @change="transferTargets[account.staffAccountId] = ($event.target as HTMLSelectElement).value"
+                            class="input-textlike min-w-48 px-2 py-1.5 text-sm"
                             :aria-label="`Transfer ownership from ${account.username} to`">
                             <option value="">Select a current staff member</option>
                             <option v-for="target in transferTargetsFor(account)" :key="target.staffAccountId || target.username" :value="target.staffAccountId || ''">
@@ -93,7 +95,9 @@
                 <div v-if="item.ownership === 'unassigned' && review?.members.length" class="mt-2 flex flex-wrap items-end gap-2">
                     <label class="flex flex-col gap-1 text-xs">
                         Assign to
-                        <select v-model="assignmentTargets[`${kind}:${item.id}`]" class="input-textlike min-w-48 px-2 py-1.5 text-sm"
+                        <select :value="assignmentTargets[`${kind}:${item.id}`] ?? ''"
+                            @change="assignmentTargets[`${kind}:${item.id}`] = ($event.target as HTMLSelectElement).value"
+                            class="input-textlike min-w-48 px-2 py-1.5 text-sm"
                             :aria-label="`Assign ${kind} ${item.id} to staff member`">
                             <option value="">Select a current staff member</option>
                             <option v-for="target in currentStaffAccounts" :key="target.staffAccountId || target.username" :value="target.staffAccountId || ''">

@@ -7,22 +7,33 @@
                 <div class="settings-layout flex flex-1 min-h-0">
                     <!-- Sidebar nav -->
                     <nav class="settings-nav" aria-label="Settings sections" data-tour="settings-modal-nav">
-                        <div class="relative px-3 pb-2">
+                        <div class="settings-nav-search relative px-3 pb-2">
                             <MagnifyingGlassIcon class="w-4 h-4 absolute left-5 top-1/2 -translate-y-[calc(50%+0.25rem)] opacity-60" aria-hidden="true" />
                             <input v-model.trim="navQuery" type="search" aria-label="Find a setting"
                                 class="input-textlike w-full pl-8 pr-2 py-1.5 text-xs" placeholder="Find a setting" />
                         </div>
-                        <template v-for="group in filteredNavGroups" :key="group.label">
-                            <p class="settings-nav-group-label">{{ group.label }}</p>
+                        <div class="px-3 pb-2 md:hidden">
+                            <label for="settings-section" class="sr-only">Settings page</label>
+                            <select id="settings-section" :value="activeSection" class="input-textlike w-full text-sm"
+                                @change="selectSection(($event.target as HTMLSelectElement).value as Section, $event)">
+                                <optgroup v-for="group in filteredNavGroups" :key="group.label" :label="group.label">
+                                    <option v-for="item in group.items" :key="item.key" :value="item.key">{{ item.label }}</option>
+                                </optgroup>
+                            </select>
+                        </div>
+                        <details v-for="group in filteredNavGroups" :key="group.label" class="hidden md:block"
+                            :open="!!navQuery || !!expandedNavGroups[group.label]"
+                            @toggle="rememberNavGroup(group.label, $event)">
+                            <summary class="settings-nav-group-label cursor-pointer">{{ group.label }}</summary>
                             <button v-for="item in group.items" :key="item.key" type="button"
                                 class="settings-nav-btn" :class="{ 'settings-nav-btn-active': activeSection === item.key }"
                                 :data-tour="item.key === 'fileBrowsing' ? 'settings-file-browsing' : undefined"
                                 :aria-current="activeSection === item.key ? 'page' : undefined"
-                                @click="activeSection = item.key">
+                                @click="selectSection(item.key)">
                                 <component :is="item.icon" class="settings-nav-icon" aria-hidden="true" />
                                 <span class="truncate">{{ item.label }}</span>
                             </button>
-                        </template>
+                        </details>
                         <p v-if="!filteredNavGroups.length" class="px-4 py-2 text-xs text-muted">No settings match “{{ navQuery }}”.</p>
                     </nav>
 
@@ -32,7 +43,11 @@
                         <header class="settings-page-head" data-tour="settings-modal-page">
                             <h3 class="settings-page-title">{{ currentMeta.label }}</h3>
                             <p class="settings-page-desc">{{ currentMeta.description }}</p>
+                            <p v-if="currentMeta.saveHint" class="text-xs text-muted mt-2">{{ currentMeta.saveHint }}</p>
                         </header>
+                        <UpdatesSettingsPanel v-if="activeSection === 'updates' && activeConnection"
+                            :key="activeConnection.connectionId" :connection-id="activeConnection.connectionId"
+                            @open-section="selectSection" />
                         <AdminNetworksPanel v-if="activeSection === 'adminNetworks' && adminSession && activeConnection"
                             :key="activeConnection.connectionId" :connection-id="activeConnection.connectionId" />
                         <SetupSettingsPanel v-if="setupSection && adminSession && activeConnection"
@@ -43,19 +58,19 @@
                             title="Email is off">{{ EGRESS_OFF_TEXT.smtp }}</FlowNotice>
                         <AdminSmtpPanel v-if="activeSection === 'adminMail' && adminSession && activeConnection"
                             :key="activeConnection.connectionId" :connection-id="activeConnection.connectionId" />
-                        <AdminStaffAlertsPanel v-if="activeSection === 'adminMail' && adminSession && activeConnection"
+                        <AdminStaffAlertsPanel v-if="activeSection === 'staffAlerts' && adminSession && activeConnection"
                             :key="`staff-${activeConnection.connectionId}`" :connection-id="activeConnection.connectionId" />
-                        <AdminSecurityAlertsPanel v-if="activeSection === 'adminMail' && adminSession && activeConnection"
+                        <AdminSecurityAlertsPanel v-if="activeSection === 'securityAlerts' && adminSession && activeConnection"
                             :key="`security-${activeConnection.connectionId}`" :connection-id="activeConnection.connectionId" />
-                        <EmailProblemsPanel v-if="activeSection === 'adminMail' && adminSession && activeConnection"
+                        <EmailProblemsPanel v-if="activeSection === 'mailProblems' && adminSession && activeConnection"
                             :key="`problems-${activeConnection.connectionId}`" :connection-id="activeConnection.connectionId" />
 
                         <AdminScannerPanel v-if="activeSection === 'adminSecurity' && adminSession && activeConnection"
                             :key="`scanner-${activeConnection.connectionId}`" :connection-id="activeConnection.connectionId" />
-                        <AdminEgressPanel v-if="activeSection === 'adminSecurity' && adminSession && activeConnection"
-                            :key="`egress-${activeConnection.connectionId}`" :connection-id="activeConnection.connectionId" class="mt-6"
+                        <AdminEgressPanel v-if="activeSection === 'outbound' && adminSession && activeConnection"
+                            :key="`egress-${activeConnection.connectionId}`" :connection-id="activeConnection.connectionId"
                             @changed="egress.load" />
-                        <AdminOwnershipInventoryPanel v-if="activeSection === 'adminSecurity' && adminSession && activeConnection"
+                        <AdminOwnershipInventoryPanel v-if="activeSection === 'ownership' && adminSession && activeConnection"
                             :key="`ownership-${activeConnection.connectionId}`" :connection-id="activeConnection.connectionId" />
                         <template v-if="activeSection === 'staffMfa' && activeConnection">
                             <AdminStaffMfaPanel v-if="adminSession"
@@ -1286,6 +1301,7 @@
                         <BrandingSettingsPanel v-if="activeSection === 'branding'" :branding="branding" />
 
                     </div>
+                <div ref="settingsFooter" class="shrink-0"></div>
                 <!-- Footer: only when there is something to save -->
                 <footer v-if="showSaveBar" class="settings-footer flow-modal__footer border-default">
                     <div class="min-w-0 text-sm" aria-live="polite">
@@ -1312,6 +1328,8 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { provideSettingsForms } from '../../composables/useSettingsForms';
+import UpdatesSettingsPanel from '../UpdatesSettingsPanel.vue';
 import SettingRow from "../SettingRow";
 import BrandingSettingsPanel from "../BrandingSettingsPanel.vue";
 import { useBrandingSettings } from "../../composables/useBrandingSettings";
@@ -1361,7 +1379,7 @@ import FlowChip from '../../ui/FlowChip.vue';
 import { useExternalAddressReadiness, describeExternalAddressNotReady, type ExternalAddressReadiness } from '../../composables/useExternalAddressReadiness';
 import type { Component } from 'vue';
 import {
-    AdjustmentsHorizontalIcon, BugAntIcon, EnvelopeIcon, FilmIcon, FolderIcon, GlobeAltIcon, LinkIcon, LockClosedIcon, MagnifyingGlassIcon,
+    AdjustmentsHorizontalIcon, ArrowPathIcon, BugAntIcon, EnvelopeIcon, FilmIcon, FolderIcon, GlobeAltIcon, LinkIcon, LockClosedIcon, MagnifyingGlassIcon,
     QuestionMarkCircleIcon, ServerIcon, ShieldCheckIcon, SignalIcon, SparklesIcon, SwatchIcon, WrenchScrewdriverIcon,
 } from '@heroicons/vue/24/outline';
 
@@ -1371,6 +1389,8 @@ const props = withDefaults(defineProps<{
 }>(), {
     initialSection: undefined,
 });
+const settingsForms = provideSettingsForms();
+const settingsFooter = settingsForms.footer;
 
 const emit = defineEmits<{
     (e: "close"): void;
@@ -1478,6 +1498,8 @@ const settingsTourSteps = computed<TourStep[]>(() => [
         target: '[data-tour="settings-file-browsing"]',
         message: 'On supported servers, File browsing sets whether .45flow folders are shown by default. You can override this per project.',
 		placement: 'right' as const,
+        beforeShow: () => revealNavItemForTour('fileBrowsing'),
+        cleanup: restoreNavGroupAfterTour,
     }] : []),
 	{
 		title: 'Saving Changes',
@@ -1487,7 +1509,7 @@ const settingsTourSteps = computed<TourStep[]>(() => [
 ])
 
 // ── Section navigation ──────────────────────────────────────────────────
-type Section = SetupSection | 'sharing' | 'publicSharing' | 'app' | 'performance' | 'maintenance' | 'help' | 'certificate' | 'linkOptions' | 'branding' | 'health' | 'upgrade' | 'adminNetworks' | 'adminMail' | 'adminSecurity' | 'staffMfa' | 'fileBrowsing';
+type Section = SetupSection | 'sharing' | 'publicSharing' | 'app' | 'performance' | 'maintenance' | 'help' | 'certificate' | 'linkOptions' | 'branding' | 'health' | 'upgrade' | 'adminNetworks' | 'adminMail' | 'adminSecurity' | 'staffMfa' | 'fileBrowsing' | 'updates' | 'staffAlerts' | 'securityAlerts' | 'mailProblems' | 'outbound' | 'ownership';
 
 type SectionMeta = {
     label: string
@@ -1539,10 +1561,10 @@ const SECTION_META: Record<Section, SectionMeta> = {
         saveHint: 'Changes show on client pages after saving.',
     },
     app: {
-        label: 'Preferences', icon: AdjustmentsHorizontalIcon, savable: true,
+        label: 'Preferences', icon: AdjustmentsHorizontalIcon,
         description: 'How 45Flow looks and behaves on this computer.',
         keywords: 'time format 12 24 hour link list view notifications feedback comments replies reopened bell',
-        saveHint: 'Time format and link list view apply right away.',
+        saveHint: 'Preferences and notification choices apply immediately. No Save button is needed.',
     },
     performance: {
         label: 'Video processing', icon: FilmIcon, savable: true,
@@ -1569,11 +1591,41 @@ const SECTION_META: Record<Section, SectionMeta> = {
         label: 'Email (SMTP)', icon: EnvelopeIcon,
         description: 'The mail server 45Flow uses to send share invitations.',
         keywords: 'smtp email mail invitation invite send server relay',
+        saveHint: 'Use the bottom bar to save email settings. Sending a test or deleting settings takes effect immediately.',
     },
     adminSecurity: {
-        label: 'Scanning & privacy', icon: BugAntIcon,
-        description: 'What the malware scanner does and everything this server sends over the internet.',
-        keywords: 'clamav malware virus scan freshclam signatures security telemetry egress outbound privacy license heartbeat public ip port check updates',
+        label: 'Scanner status', icon: BugAntIcon,
+        description: 'Check malware scanner health, signatures and recent scan activity.',
+        keywords: 'clamav malware virus scan freshclam signatures antivirus diagnostics scanning privacy',
+    },
+    updates: {
+        label: 'Updates', icon: ArrowPathIcon,
+        description: 'Check for client and server updates, then review the available update before installing.',
+        keywords: 'version software release check download install upgrade broadcaster client desktop web',
+    },
+    staffAlerts: {
+        label: 'Staff alerts', icon: EnvelopeIcon, description: 'Choose who receives review decisions, downloads and feedback emails.',
+        keywords: 'email mail notifications recipients feedback comments replies',
+        saveHint: 'Use the bottom bar to save staff alert recipients and event choices.',
+    },
+    securityAlerts: {
+        label: 'Security alerts', icon: ShieldCheckIcon, description: 'Choose recipients for server security alert emails.',
+        keywords: 'email mail notifications recipients security',
+        saveHint: 'Use the bottom bar to save security alert recipients.',
+    },
+    mailProblems: {
+        label: 'Email delivery', icon: EnvelopeIcon, description: 'Inspect failed or queued emails and retry delivery.',
+        keywords: 'mail email smtp problems failures queue retry invitations',
+    },
+    outbound: {
+        label: 'Outbound connections', icon: GlobeAltIcon, description: 'Control optional connections this server makes over the internet.',
+        keywords: 'privacy telemetry egress public ip port check update checks license heartbeat scanning',
+        saveHint: 'Switches save immediately. Turning off a connection does not require Save.',
+    },
+    ownership: {
+        label: 'Content ownership', icon: ShieldCheckIcon, description: 'Review and reassign staff ownership of projects, links and backups.',
+        keywords: 'owner orphan staff account project link backup transfer inventory',
+        saveHint: 'Each reassignment or review is applied with its own action.',
     },
     staffMfa: {
         label: 'Two-step sign-in', icon: LockClosedIcon,
@@ -1613,6 +1665,26 @@ const navGroups = computed(() => {
                 item('publicSharing'),
                 item('certificate'),
                 ...(isPremiumActive.value ? [item('branding')] : []),
+                ...(adminSession.value ? [item('watermarks')] : []),
+            ],
+        },
+        {
+            label: 'People & access',
+            items: [
+                item('staffMfa'),
+                ...(adminSession.value ? [item('staff'), item('adminNetworks'), item('ownership')] : []),
+            ],
+        },
+        ...(adminSession.value ? [{
+            label: 'Email & alerts',
+            items: [item('adminMail'), item('staffAlerts'), item('securityAlerts'), item('mailProblems')],
+        }] : []),
+        {
+            label: 'Server',
+            items: [
+                item('updates'), item('health'),
+                ...(adminSession.value ? [item('storage'), item('fileBrowsing'), item('uploads'), item('adminSecurity'), item('outbound')] : []),
+                item('maintenance'),
             ],
         },
         {
@@ -1620,16 +1692,6 @@ const navGroups = computed(() => {
             items: [
                 item('app'),
                 ...(!isWeb ? [item('performance')] : []),
-            ],
-        },
-        {
-            label: 'Server',
-            items: [
-                item('staffMfa'),
-                item('health'),
-                item('maintenance'),
-                ...(adminSession.value ? setupSections.map(section => item(section.key)) : []),
-                ...(adminSession.value ? [item('fileBrowsing'), item('adminNetworks'), item('adminMail'), item('adminSecurity')] : []),
             ],
         },
         {
@@ -1643,6 +1705,29 @@ const navGroups = computed(() => {
 });
 
 const navQuery = ref('');
+const expandedNavGroups = ref<Record<string, boolean>>({});
+watch(() => navGroups.value.find(group => group.items.some(item => item.key === activeSection.value))?.label, label => {
+    if (label) expandedNavGroups.value[label] = true;
+}, { immediate: true });
+
+function rememberNavGroup(label: string, event: Event) {
+    if (!navQuery.value) expandedNavGroups.value[label] = (event.target as HTMLDetailsElement).open;
+}
+
+let tourOpenedNavGroup: string | undefined;
+async function revealNavItemForTour(key: Section) {
+    const label = navGroups.value.find(group => group.items.some(item => item.key === key))?.label;
+    if (!label || expandedNavGroups.value[label]) return;
+    tourOpenedNavGroup = label;
+    expandedNavGroups.value[label] = true;
+    await nextTick();
+}
+
+function restoreNavGroupAfterTour() {
+    if (tourOpenedNavGroup) expandedNavGroups.value[tourOpenedNavGroup] = false;
+    tourOpenedNavGroup = undefined;
+}
+
 const filteredNavGroups = computed(() => {
     const q = navQuery.value.toLowerCase();
     if (!q) return navGroups.value;
@@ -1651,7 +1736,7 @@ const filteredNavGroups = computed(() => {
             ...g,
             items: g.items.filter(i => {
                 const m = SECTION_META[i.key];
-                return `${m.label} ${m.description} ${m.keywords}`.toLowerCase().includes(q);
+                return `${g.label} ${m.label} ${m.description} ${m.keywords}`.toLowerCase().includes(q);
             }),
         }))
         .filter(g => g.items.length);
@@ -2710,12 +2795,28 @@ const transcodeDirty = computed(() => {
         || hwAccelEnabled.value !== hwExpected;
 });
 const isDirty = computed(() => coreDirty.value || brandingDirty.value || transcodeDirty.value);
-const showSaveBar = computed(() => isDirty.value || !!saveError.value || saveOk.value
-    || (!!currentMeta.value.savable && !(activeSection.value === 'performance' && isWeb)));
+const showSaveBar = computed(() => !!currentMeta.value.savable && !(activeSection.value === 'performance' && isWeb));
 
 function confirmDiscard() {
-    if (!isDirty.value || busy.value) return true;
+    const formStates = [...settingsForms.guards].map(guard => guard());
+    if (busy.value || formStates.includes('busy')) return false;
+    if (!isDirty.value && !formStates.includes('dirty')) return true;
     return window.confirm('You have unsaved changes. Close Settings and lose them?');
+}
+
+async function selectSection(section: Section, event?: Event) {
+    if (section === activeSection.value) return;
+    const formStates = [...settingsForms.guards].map(guard => guard());
+    if (busy.value || formStates.includes('busy')
+        || ((isDirty.value || formStates.includes('dirty')) && !window.confirm('Discard unsaved changes before changing pages?'))) {
+        if (event?.target instanceof HTMLSelectElement) event.target.value = activeSection.value;
+        return;
+    }
+    if (isDirty.value) {
+        await discardChanges();
+        if (isDirty.value) return;
+    }
+    activeSection.value = section;
 }
 
 async function discardChanges() {
@@ -3122,7 +3223,6 @@ async function save() {
             projectRoot: (projectRoot.value || "").trim() || null,
             forceProjectRoot: !!forceProjectRoot.value,
         });
-        emit("close")
     } catch (e: any) {
         appLog.error('settings.save_failed', { error: e?.message });
         saveError.value = e?.message || "Failed to save settings.";
@@ -3217,6 +3317,8 @@ onMounted(() => {
 }
 .settings-footer {
     justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
     background: var(--flow-surface-sunken);
 }
 
@@ -3229,13 +3331,20 @@ onMounted(() => {
     border-right: 1px solid var(--flow-line);
     background: var(--flow-surface-sunken);
 }
+.settings-nav-search {
+    position: sticky;
+    top: -0.9rem;
+    padding-top: 0.5rem;
+    z-index: 1;
+    background: var(--flow-surface-sunken);
+}
 @media (max-width: 767px) {
     .settings-layout {
         flex-direction: column;
     }
     .settings-nav {
         width: 100%;
-        max-height: 11rem;
+        max-height: none;
         padding: 0.5rem 0;
         border-right: none;
         border-bottom: 1px solid var(--flow-line);
@@ -3329,31 +3438,4 @@ onMounted(() => {
 }
 
 /* Two-option picker (e.g. Local Network / Internet) */
-.settings-segmented {
-    display: inline-flex;
-    padding: 2px;
-    border: 1px solid var(--flow-line);
-    border-radius: var(--flow-radius-md);
-    background: var(--flow-surface-sunken);
-}
-.settings-segmented > button {
-    padding: 0.3rem 0.75rem;
-    font-size: 0.8125rem;
-    font-weight: 500;
-    color: var(--ui-subtle-text);
-    border-radius: calc(var(--flow-radius-md) - 2px);
-    white-space: nowrap;
-}
-.settings-segmented > button:hover {
-    color: inherit;
-}
-.settings-segmented > button.is-on {
-    color: white;
-    font-weight: 600;
-    background: var(--btn-primary-fill);
-}
-.settings-segmented > button:focus-visible {
-    outline: 2px solid var(--ui-ring);
-    outline-offset: 1px;
-}
 </style>

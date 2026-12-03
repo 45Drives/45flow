@@ -5,7 +5,8 @@ import SettingsModal from '../modals/SettingsModal.vue'
 import settingsSource from '../modals/SettingsModal.vue?raw'
 import { serverSetupKey, useSetupReplay } from '../../composables/useSetupStatus'
 
-const mocks = vi.hoisted(() => ({ apiFetch: vi.fn(), connection: null }))
+const mocks = vi.hoisted(() => ({ apiFetch: vi.fn(), connection: null, tourSteps: null }))
+vi.mock('../../composables/useContextTour', () => ({ useContextTour: (_id, _flag, _available, steps) => { mocks.tourSteps = steps } }))
 vi.mock('../../composables/useApi', () => ({ useApi: () => ({ apiFetch: mocks.apiFetch, baseUrl: ref('https://server.example'), meta: ref({}) }) }))
 vi.mock('../../composables/useConnections', () => ({ useConnections: () => ({ activeConnection: mocks.connection, connections: ref([]), updateConnection: vi.fn() }) }))
 vi.mock('../../composables/useThemeFromAlias', () => ({ useThemeFromAlias: () => ({ setCustomThemeColors: vi.fn(), setCustomThemeEnabled: vi.fn() }) }))
@@ -13,6 +14,7 @@ vi.mock('@45drives/houston-common-ui', () => ({ pushNotification: vi.fn(), Notif
 vi.mock('./SetupSettingsPanel.vue', () => ({ default: { props: ['section'], template: '<div :data-settings-panel="section">Shared setup controls</div>' } }))
 vi.mock('../AdminStaffMfaPanel.vue', () => ({ default: { template: '<div data-settings-panel="staff-mfa">Staff sign-in policy</div>' } }))
 vi.mock('../StaffMfaRecovery.vue', () => ({ default: { template: '<div data-settings-panel="recovery-codes">Your recovery codes</div>' } }))
+vi.mock('../AdminLoginLockoutsPanel.vue', () => ({ default: { template: '<div>Login lockouts</div>' } }))
 vi.mock('../../ui/FlowModal.vue', () => ({
   default: { setup(_, { slots }) { return () => h('div', [slots.default?.(), slots.footer?.()]) } },
 }))
@@ -26,6 +28,78 @@ afterEach(() => {
   vi.useRealTimers()
 })
 describe('revisiting skipped setup from Settings', () => {
+  it('preserves manually expanded and collapsed groups across navigation and search', async () => {
+    vi.useFakeTimers()
+    const token = `header.${btoa(JSON.stringify({ amr: ['pam'], exp: Date.now() / 1000 + 600 }))}.signature`
+    mocks.connection = ref({ connectionId: 'server-one', token })
+    mocks.apiFetch.mockReset().mockImplementation(async url => url === '/api/admin/mail/staff-alerts'
+      ? { emails: [], max: 20 } : {})
+    window.electron = { isWeb: true }
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp(SettingsModal, { initialSection: 'staffMfa' })
+    app.mount(host)
+    for (let i = 0; i < 12; i++) { await Promise.resolve(); await nextTick() }
+    const group = label => [...host.querySelectorAll('.settings-nav details')]
+      .find(item => item.querySelector('summary').textContent === label)
+    const toggle = async (label, open) => {
+      group(label).open = open
+      group(label).dispatchEvent(new Event('toggle'))
+      await nextTick()
+    }
+    const navigate = async label => {
+      [...host.querySelectorAll('.settings-nav-btn')].find(item => item.textContent.trim() === label).click()
+      for (let i = 0; i < 12; i++) { await Promise.resolve(); await nextTick() }
+    }
+    expect(host.querySelectorAll('.settings-nav details[open]')).toHaveLength(1)
+    await toggle('Sharing', true)
+    await toggle('Email & alerts', true)
+    await navigate('Staff alerts')
+    expect(group('People & access').open).toBe(true)
+    expect(group('Sharing').open).toBe(true)
+    expect(group('Email & alerts').open).toBe(true)
+    await toggle('Sharing', false)
+    await navigate('Preferences')
+    expect(group('Sharing').open).toBe(false)
+    expect(group('People & access').open).toBe(true)
+    expect(group('Email & alerts').open).toBe(true)
+    expect(group('This app').open).toBe(true)
+    const search = host.querySelector('input[type="search"]')
+    search.value = 'sharing'
+    search.dispatchEvent(new Event('input'))
+    await nextTick()
+    expect(group('Sharing').open).toBe(true)
+    group('Sharing').dispatchEvent(new Event('toggle'))
+    search.value = ''
+    search.dispatchEvent(new Event('input'))
+    await nextTick()
+    expect(group('Sharing').open).toBe(false)
+    expect(group('People & access').open).toBe(true)
+    expect(group('Email & alerts').open).toBe(true)
+  })
+
+  it('opens a collapsed sidebar group for the tour step that points inside it, then restores it', async () => {
+    const token = `header.${btoa(JSON.stringify({ amr: ['pam'], exp: Date.now() / 1000 + 600 }))}.signature`
+    mocks.connection = ref({ connectionId: 'server-one', token })
+    mocks.apiFetch.mockReset().mockResolvedValue({})
+    window.electron = { isWeb: true }
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp(SettingsModal, { initialSection: 'staffMfa' })
+    app.mount(host)
+    for (let i = 0; i < 12; i++) { await Promise.resolve(); await nextTick() }
+    const server = () => [...host.querySelectorAll('.settings-nav details')]
+      .find(item => item.querySelector('summary').textContent === 'Server')
+    const step = mocks.tourSteps().find(item => item.target === '[data-tour="settings-file-browsing"]')
+    expect(server().open).toBe(false)
+    await step.beforeShow()
+    expect(server().open).toBe(true)
+    expect(server().contains(host.querySelector('[data-tour="settings-file-browsing"]'))).toBe(true)
+    step.cleanup()
+    await nextTick()
+    expect(server().open).toBe(false)
+  })
+
   it('keeps content beside the sidebar when shared flex utilities load last', async () => {
     mocks.connection = ref({ connectionId: 'server-one', token: '' })
     const { descriptor } = parse(settingsSource)
@@ -38,17 +112,17 @@ describe('revisiting skipped setup from Settings', () => {
     layoutStyles = document.createElement('style')
     layoutStyles.textContent = `${style.code}\n.flex-col { flex-direction: column; }`
     document.head.appendChild(layoutStyles)
-    mocks.apiFetch.mockReset().mockResolvedValue({})
+    mocks.apiFetch.mockReset().mockResolvedValue({ showFlowFolderDefault: false })
     window.electron = { isWeb: true }
     host = document.createElement('div')
     document.body.appendChild(host)
-    app = createApp(SettingsModal, { initialSection: 'app' })
+    app = createApp(SettingsModal, { initialSection: 'fileBrowsing' })
     app.mount(host)
-    await nextTick()
+    for (let i = 0; i < 12; i++) { await Promise.resolve(); await nextTick() }
 
     const content = host.querySelector('.settings-content')
     expect(getComputedStyle(content.parentElement.parentElement).flexDirection).toBe('row')
-    expect(content.querySelector('.settings-page-title').textContent).toBe('Preferences')
+    expect(content.querySelector('.settings-page-title').textContent).toBe('File browsing')
     const nav = host.querySelector('.settings-nav')
     const main = content.parentElement
     expect(main.parentElement).toBe(nav.parentElement)
@@ -119,7 +193,7 @@ describe('revisiting skipped setup from Settings', () => {
     expect(!!host.querySelector('[data-settings-panel="staff-mfa"]')).toBe(admin)
     expect(host.querySelector('.settings-page-title').textContent).toBe('Two-step sign-in')
     if (admin) {
-      const scanning = [...host.querySelectorAll('.settings-nav-btn')].find(item => item.textContent.trim() === 'Scanning & privacy')
+      const scanning = [...host.querySelectorAll('.settings-nav-btn')].find(item => item.textContent.trim() === 'Scanner status')
       scanning.click()
       await nextTick()
       expect(host.querySelector('[data-settings-panel="staff-mfa"]')).toBeNull()
@@ -195,5 +269,45 @@ describe('revisiting skipped setup from Settings', () => {
     preferences.click()
     await nextTick()
     expect(host.textContent).not.toContain('Default server folder')
+    expect(host.querySelector('footer')).toBeNull()
+    expect(host.textContent).toContain('No Save button is needed')
+  })
+
+  it('pins a nested form save bar and protects its draft when changing pages', async () => {
+    vi.useFakeTimers()
+    const token = `header.${btoa(JSON.stringify({ amr: ['pam'], exp: Date.now() / 1000 + 600 }))}.signature`
+    mocks.connection = ref({ connectionId: 'server-one', token })
+    mocks.apiFetch.mockImplementation(async url => url === '/api/admin/mail/staff-alerts'
+      ? { emails: ['staff@example.test'], max: 20 } : { showFlowFolderDefault: false })
+    window.electron = { isWeb: true }
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp(SettingsModal, { initialSection: 'staffAlerts' })
+    app.mount(host)
+    for (let i = 0; i < 15; i++) { await Promise.resolve(); await nextTick() }
+    const content = host.querySelector('.settings-content')
+    const save = [...host.querySelectorAll('footer button')].find(item => item.textContent.trim() === 'Save staff alerts')
+    expect(save).toBeDefined()
+    expect(content.contains(save)).toBe(false)
+    expect(host.querySelectorAll('.settings-nav details[open]')).toHaveLength(1)
+    expect(content.querySelector('input[type="password"]')).toBeNull()
+    const draft = content.querySelector('textarea')
+    draft.value = 'changed@example.test'
+    draft.dispatchEvent(new Event('input', { bubbles: true }))
+    await nextTick()
+    expect(save.disabled).toBe(false)
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const preferences = [...host.querySelectorAll('.settings-nav-btn')].find(item => item.textContent.trim() === 'Preferences')
+    preferences.click()
+    await nextTick()
+    expect(confirm).toHaveBeenCalledOnce()
+    expect(host.querySelector('.settings-page-title').textContent).toBe('Staff alerts')
+    expect(draft.value).toBe('changed@example.test')
+    confirm.mockReturnValue(true)
+    preferences.click()
+    await nextTick()
+    expect(host.querySelector('.settings-page-title').textContent).toBe('Preferences')
+    expect(host.querySelector('footer')).toBeNull()
+    confirm.mockRestore()
   })
 })

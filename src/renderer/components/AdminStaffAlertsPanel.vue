@@ -1,5 +1,5 @@
 <template>
-    <section aria-label="Staff alerts" class="mt-6">
+    <section aria-label="Staff alerts">
         <p class="flow-subhead">Staff alerts</p>
         <p v-if="loading && !loaded" class="text-sm text-muted py-2" role="status">Loading staff alerts…</p>
         <FlowNotice v-else-if="unsupported" tone="info" size="sm">
@@ -35,14 +35,14 @@
                     </div>
                 </fieldset>
             </div>
-            <div v-if="loaded" class="flex flex-wrap items-center gap-2 mt-3">
-                <FlowButton variant="primary" :disabled="!dirty || saving" :loading="saving" loading-text="Saving…" @click="save">
+            <SettingsSaveBar v-if="loaded" :dirty="dirty" :busy="saving" :error="error">
+                <FlowButton variant="success" :disabled="!dirty || saving" :loading="saving" loading-text="Saving…" @click="save">
                     Save staff alerts
                 </FlowButton>
-                <span v-if="!dirty && saved" class="text-sm text-muted" role="status">
+                <template v-if="!dirty && saved" #status>
                     {{ emails.length ? `Saved. ${emails.length === 1 ? '1 address' : `${emails.length} addresses`} will get alerts.` : 'Saved. Staff alerts are off.' }}
-                </span>
-            </div>
+                </template>
+            </SettingsSaveBar>
         </template>
     </section>
 </template>
@@ -53,6 +53,7 @@ import { useApi } from '../composables/useApi'
 import FlowButton from '../ui/FlowButton.vue'
 import FlowField from '../ui/FlowField.vue'
 import FlowNotice from '../ui/FlowNotice.vue'
+import SettingsSaveBar from './SettingsSaveBar.vue'
 
 const props = defineProps<{ connectionId: string }>()
 const { apiFetch } = useApi(props.connectionId)

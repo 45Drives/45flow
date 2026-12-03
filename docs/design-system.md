@@ -95,6 +95,12 @@ Props: `label`, `id` (generated if omitted), `help`, `error`, `required`, `optio
 
 In Settings, the save bar belongs inside the content column, not the modal's full-width footer slot. Keep it outside the scrolling content so actions stay visible and the sidebar keeps its height when changing sections.
 
+Settings uses task groups (Sharing, People & access, Email & alerts, Server, This app, Help), with only the active group expanded initially. Opening a page expands its group without closing other groups; groups close only when the user collapses them. Search temporarily expands matching groups and preserves their previous state when cleared. Search includes page descriptions and keywords; on small screens a page selector replaces the rail. Updates is under Server and covers both the desktop client and Broadcaster; the web client is updated with the server.
+
+Each editable page has one fixed bottom save bar. Nested settings forms use `SettingsSaveBar.vue`, which moves their actions into the Settings content-column footer and registers unsaved/busy guards. It stays inline when used outside Settings, such as in setup. Leaving an edited page asks before discarding; saving keeps Settings open. Preferences and outbound switches apply immediately and say so, with no redundant Save button. Explicit operations (tests, scans, membership changes and security confirmations) stay beside their controls; storage changes keep their review/confirmation flow.
+
+Keep independent forms on separate pages rather than stacking unrelated Save buttons. Email transport, staff alerts, security alerts and email delivery are separate pages, as are scanner status, outbound connections and content ownership. Notification history must retain actionable notifications' callbacks so dismissing a toast does not remove access to its update review.
+
 For a yes/no question use `ConfirmDeleteModal` (built on FlowModal).
 
 ## Notice
@@ -134,6 +140,8 @@ Tones: `neutral`, `info`, `success`, `warning`, `danger`, `muted`. `size="sm"`, 
 ```
 
 An on/off toggle (headless UI `Switch`). `label` is the accessible name only; put the visible label beside it, usually in a settings row. Use a switch for a setting that takes effect as a yes/no. For a choice between two named options (Local Network / Internet, 24-hour / 12-hour), use buttons with `role="radio"` instead so both options are visible.
+
+The shared `.settings-segmented` class in `components.css` styles these named choices, including choices inside nested Settings panels. Apply `.is-on` to the checked radio button. For a confirmation checkbox rather than a setting switch, use a native checkbox with `.input-checkbox` to get the theme-matched checked, disabled and focus states.
 
 ## Lists, avatars and tabs
 

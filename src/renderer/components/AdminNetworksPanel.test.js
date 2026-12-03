@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createApp, nextTick } from 'vue'
+import { createApp, h, nextTick } from 'vue'
+import { provideSettingsForms } from '../composables/useSettingsForms'
 import AdminNetworksPanel from './AdminNetworksPanel.vue'
 import { isAdminSession } from '../composables/adminSession'
 
@@ -64,6 +65,42 @@ describe('admin session UX hint', () => {
 })
 
 describe('Admin Networks settings UI/API', () => {
+    it('applies from the shared Settings save bar and guards unsaved edits', async () => {
+        mocks.apiFetch.mockResolvedValueOnce(policy())
+        let forms
+        const footer = document.createElement('div')
+        document.body.appendChild(footer)
+        host = document.createElement('div')
+        document.body.appendChild(host)
+        app = createApp({
+            setup() {
+                forms = provideSettingsForms()
+                forms.footer.value = footer
+                return () => h(AdminNetworksPanel, { connectionId: 'server-one' })
+            },
+        })
+        app.mount(host)
+        await flush()
+        const apply = [...footer.querySelectorAll('button')].find(el => el.textContent.includes('Apply admin networks'))
+        expect(apply).toBeTruthy()
+        expect(button('Apply')).toBeUndefined()
+        const guard = () => [...forms.guards].map(fn => fn()).find(Boolean) ?? null
+        expect(guard()).toBeNull()
+        const textarea = host.querySelector('textarea')
+        textarea.value = '192.168.0.0/16\n10.0.0.0/8'
+        textarea.dispatchEvent(new Event('input'))
+        await flush()
+        expect(guard()).toBe('dirty')
+        textarea.value = ' 192.168.0.0/16 \n'
+        textarea.dispatchEvent(new Event('input'))
+        await flush()
+        expect(guard()).toBeNull()
+        app.unmount()
+        app = undefined
+        expect(forms.guards.size).toBe(0)
+        footer.remove()
+    })
+
     it.each(['0.0.0.0/0', '::/0', '192.168.1.1/0', '2001:db8::1/0'])(
         'shows legacy %s for removal and prevents applying it even after acknowledgment', async cidr => {
             mocks.apiFetch.mockResolvedValueOnce(policy([cidr, '10.0.0.0/8']))

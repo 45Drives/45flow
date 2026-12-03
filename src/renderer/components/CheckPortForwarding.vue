@@ -121,7 +121,7 @@ const checking = ref(false);
 const status = ref<null | "enabled" | "disabled" | "error">(null);
 const message = ref("");
 const lastResponse = ref<VerifyForwardingResponse | null>(null);
-// The server's own check can be switched off in Settings → Scanning & privacy.
+// The server's own check can be switched off in Settings → Outbound connections.
 const checksServer = computed(() => !!props.apiFetch && props.endpoint === "/api/forwarding/check");
 const egress = props.apiFetch ? useEgressSwitches(props.apiFetch) : null;
 const turnedOffByServer = ref(false);

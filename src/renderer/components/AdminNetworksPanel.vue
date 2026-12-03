@@ -78,11 +78,16 @@
             <button type="button" class="btn btn-ghost" :disabled="saving || loading" @click="load">
                 Reload admin networks
             </button>
-            <button v-if="loaded" type="button" class="btn btn-primary"
-                :disabled="!canApply" @click="save">
+        </div>
+        <SettingsSaveBar v-if="loaded" :dirty="dirty" :busy="saving || confirming">
+            <template #status>
+                {{ saving ? 'Applying…' : !dirty ? 'Changes apply to this server.'
+                    : canApply ? 'Ready to apply.' : 'Check the proposed networks and confirm the warning before applying.' }}
+            </template>
+            <button type="button" class="btn btn-primary" :disabled="!canApply" @click="save">
                 {{ saving ? 'Applying…' : 'Apply admin networks' }}
             </button>
-        </div>
+        </SettingsSaveBar>
         <FlowNotice v-if="pending" tone="warning" title="Temporary policy active" live>
             Confirm before {{ new Date(pending.expiresAt).toLocaleTimeString() }}.
             Without confirmation the server restores the previous policy, even if you close this panel.
@@ -101,6 +106,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useApi } from '../composables/useApi'
 import FlowNotice from '../ui/FlowNotice.vue'
+import SettingsSaveBar from './SettingsSaveBar.vue'
 
 const props = defineProps<{ connectionId: string }>()
 const isWeb = window.electron?.isWeb === true
@@ -141,6 +147,9 @@ const defaultNetworks = [
     ['fc00::/7', 'IPv6 unique-local addresses'],
     ['fe80::/10', 'IPv6 link-local addresses'],
 ]
+const savedText = ref('')
+const normalize = (value: string) => value.split(/\r?\n/).map(line => line.trim()).filter(Boolean).join('\n')
+const dirty = computed(() => loaded.value && !pending.value && normalize(text.value) !== normalize(savedText.value))
 const hasGlobalRange = computed(() => text.value.split(/\r?\n/).some(line => /\/0+$/.test(line.trim())))
 const canCheck = computed(() => loaded.value && safety.value?.available && !saving.value
     && !loading.value && !pending.value && !hasGlobalRange.value)
@@ -240,6 +249,7 @@ async function load() {
             throw new Error('Unexpected admin network response from server.')
         }
         text.value = data.cidrs.join('\n')
+        savedText.value = text.value
         safety.value = readSafety(data.safety)
         pending.value = readPending(data.pending)
         loaded.value = true
@@ -301,6 +311,7 @@ async function confirmPolicy() {
                     throw new Error('Unexpected policy confirmation response; reload to verify the effective policy.')
                 }
                 text.value = data.cidrs.join('\n')
+                savedText.value = text.value
                 pending.value = null
                 saved.value = true
                 break

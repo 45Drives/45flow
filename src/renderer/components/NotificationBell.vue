@@ -70,19 +70,25 @@
           <div
             v-for="item in history"
             :key="item.id"
-            class="px-4 py-2.5 hover:bg-well/50 transition-colors cursor-pointer"
-            @click="toggleExpand(item.id)"
+            class="px-4 py-2.5"
           >
-            <div class="flex items-start gap-2">
+            <button type="button" class="flex items-start gap-2 text-left w-full rounded focus-visible:outline focus-visible:outline-2"
+              :aria-expanded="expandedId === item.id" @click="toggleExpand(item.id)">
               <span class="mt-0.5 w-2 h-2 rounded-full shrink-0" :class="levelDot(item.level)"></span>
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center justify-between gap-2">
+              <span class="min-w-0 flex-1">
+                <span class="flex items-center justify-between gap-2">
                   <span class="text-xs font-medium text-default truncate">{{ item.title }}</span>
                   <span class="text-[10px] text-muted whitespace-nowrap">{{ timeAgo(item.timestamp) }}</span>
-                </div>
-                <p class="text-xs text-muted mt-0.5" :class="expandedId === item.id ? '' : 'truncate'">{{ item.body }}</p>
-              </div>
+                </span>
+                <span class="block text-xs text-muted mt-0.5" :class="expandedId === item.id ? '' : 'truncate'">{{ item.body }}</span>
+              </span>
+            </button>
+            <div v-if="item.actions?.length" class="flex flex-wrap gap-2 mt-2 pl-4">
+              <FlowButton v-for="action in item.actions" :key="action.key" size="xs"
+                :disabled="action.processing || runningAction !== null" :loading="action.processing"
+                @click="runAction(action)">{{ action.label }}</FlowButton>
             </div>
+            <FlowNotice v-if="actionError?.id === item.id" tone="danger" size="sm" class="mt-2" live>{{ actionError.message }}</FlowNotice>
           </div>
         </div>
       </div>
@@ -93,7 +99,7 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import { BellIcon } from '@heroicons/vue/24/outline'
-import { useNotificationCenter } from '../composables/useNotificationCenter'
+import { useNotificationCenter, type NotificationHistoryItem } from '../composables/useNotificationCenter'
 import { useFeedbackNotifications } from '../composables/useFeedbackNotifications'
 import FlowButton from '../ui/FlowButton.vue'
 import FlowNotice from '../ui/FlowNotice.vue'
@@ -113,6 +119,27 @@ function openSettings() {
 }
 const bellRef = ref<HTMLElement | null>(null)
 const expandedId = ref<symbol | null>(null)
+const runningAction = ref<symbol | null>(null)
+const actionError = ref<{ id: symbol; message: string } | null>(null)
+
+async function runAction(action: NotificationHistoryItem['actions'][number]) {
+  if (runningAction.value || action.processing) return
+  runningAction.value = action.key
+  actionError.value = null
+  bellOpen.value = false
+  try {
+    await action.callback()
+  } catch (cause) {
+    const item = history.value.find(item => item.actions?.some(entry => entry.key === action.key))
+    const message = cause instanceof Error ? cause.message : 'Could not open this notification. Try again.'
+    if (item) actionError.value = { id: item.id, message }
+    bellOpen.value = true
+    window.appLog?.warn('notification.action.failed', { message })
+  } finally {
+    action.processing = false
+    runningAction.value = null
+  }
+}
 
 function toggleExpand(id: symbol) {
   expandedId.value = expandedId.value === id ? null : id

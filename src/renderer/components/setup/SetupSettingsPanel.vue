@@ -58,9 +58,12 @@
         <FlowNotice v-if="!requireScan" tone="warning" size="sm">Uploads without scanning may contain malware. Only allow this if you have another way to check files.</FlowNotice>
         <div class="flex flex-wrap gap-2">
           <FlowButton v-if="!status.malwareScan?.scannerAvailable" :disabled="busy" @click="install">{{ busy ? 'Working…' : 'Install scanner' }}</FlowButton>
-          <FlowButton variant="primary" :disabled="busy || status.malwareScan?.locked" @click="saveUploads">{{ requireScan ? 'Save scanning policy' : 'Allow uploads without scanning' }}</FlowButton>
           <FlowButton :disabled="busy" @click="refresh">Check scanner</FlowButton>
         </div>
+        <SettingsSaveBar :dirty="requireScan !== !!status.malwareScan?.required" :busy="busy" :error="error">
+          <FlowButton :variant="requireScan ? 'success' : 'danger'" :disabled="busy || status.malwareScan?.locked || requireScan === !!status.malwareScan?.required"
+            @click="saveUploads">{{ requireScan ? 'Save scanning policy' : 'Allow uploads without scanning' }}</FlowButton>
+        </SettingsSaveBar>
       </template>
       <template v-else-if="section === 'watermarks'">
         <p class="text-sm text-muted">Project images come from each project's .45flow/watermarks folder. Optionally add a shared folder inside the storage root. Built-in images remain available.</p>
@@ -72,7 +75,9 @@
           <p class="text-sm break-all mb-2">{{ globalDir || 'No folder selected' }}</p>
           <FolderPicker v-model="globalDir" :api-fetch="apiFetch" :base="status.storageRoot?.path" :start-dir="status.storageRoot?.path" :auto-detect-roots="false" hide-project-controls compact />
         </FlowField>
-        <FlowButton variant="primary" :disabled="busy || (globalEnabled && !globalDir)" @click="saveWatermarks">Save watermarks</FlowButton>
+        <SettingsSaveBar :dirty="watermarksDirty" :busy="busy" :error="error">
+          <FlowButton variant="success" :disabled="busy || !watermarksDirty || (globalEnabled && !globalDir)" @click="saveWatermarks">Save watermarks</FlowButton>
+        </SettingsSaveBar>
       </template>
       <p v-if="section === 'staff'" class="sr-only" role="status" aria-live="polite">{{ saved }}</p>
       <FlowNotice v-else-if="saved" tone="success" size="sm" live>{{ saved }}</FlowNotice>
@@ -92,6 +97,7 @@ import FlowButton from '../../ui/FlowButton.vue'
 import FlowNotice from '../../ui/FlowNotice.vue'
 import FlowField from '../../ui/FlowField.vue'
 import FlowSwitch from '../../ui/FlowSwitch.vue'
+import SettingsSaveBar from '../SettingsSaveBar.vue'
 
 const props = defineProps<{ section: SetupSection; connectionId?: string; initialStatus?: SetupStatus; wizard?: boolean }>()
 const emit = defineEmits<{ refreshed: [status: SetupStatus]; restarting: [value: boolean]; 'can-continue': [value: boolean] }>()
@@ -113,6 +119,8 @@ const saved = ref('')
 const requireScan = ref(true)
 const globalEnabled = ref(false)
 const globalDir = ref('')
+const watermarksDirty = computed(() => !!status.value && (globalEnabled.value !== !!status.value.watermarks?.globalEnabled
+  || globalDir.value !== (status.value.watermarks?.globalDir || '')))
 function updated(data: SetupStatus) { status.value = data; emit('refreshed', data) }
 async function refresh(includeStatus = !props.initialStatus) {
   refreshing.value = true

@@ -43,6 +43,34 @@
   justify-content: center;
 }
 
+.settings-segmented {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--flow-line);
+  border-radius: var(--flow-radius-md);
+  background: var(--flow-surface-sunken);
+}
+.settings-segmented > button {
+  padding: 0.3rem 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--ui-subtle-text);
+  border-radius: calc(var(--flow-radius-md) - 2px);
+  white-space: nowrap;
+}
+.settings-segmented > button:hover {
+  color: inherit;
+}
+.settings-segmented > button.is-on {
+  color: white;
+  font-weight: 600;
+  background: var(--btn-primary-fill);
+}
+.settings-segmented > button:focus-visible {
+  outline: 2px solid var(--ui-ring);
+  outline-offset: 1px;
+}
+
 /* =====================
    Status dots and tinted containers
    (text-flow-*, bg-flow-*, border-flow-* are Tailwind colours in tailwind.config.cjs)

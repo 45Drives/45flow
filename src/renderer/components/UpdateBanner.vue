@@ -1,10 +1,14 @@
 <template>
   <teleport to="body">
-    <div
+    <component
       v-if="isVisible"
-      class="fixed right-4 bottom-4 z-banner w-[560px] max-w-[calc(100vw-1.5rem)] rounded-xl border border-default bg-default shadow-2xl p-6 text-left"
+      :is="detailsMode ? FlowModal : 'div'"
+      v-bind="detailsMode ? { modelValue: true, title, size: 'lg', busy } : {
+        class: 'fixed right-4 bottom-4 z-banner w-[560px] max-w-[calc(100vw-1.5rem)] rounded-xl border border-default bg-default shadow-2xl p-6 text-left'
+      }"
+      @close="dismiss"
     >
-      <div class="text-xl font-semibold text-default">{{ title }}</div>
+      <div v-if="!detailsMode" class="text-xl font-semibold text-default">{{ title }}</div>
       <div 
         class="text-base leading-relaxed text-default mt-2 break-words"
         :class="{ 'whitespace-pre-wrap font-mono text-sm': state === 'manual' }"
@@ -55,27 +59,21 @@
           Dismiss
         </button>
       </div>
-    </div>
+    </component>
   </teleport>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { useLicenseStatus } from '../composables/useLicenseStatus'
-
-type UpdateBannerState = 'idle' | 'checking' | 'available' | 'none' | 'downloading' | 'downloaded' | 'installing' | 'manual' | 'error'
+import { useClientUpdates, type ClientUpdateState } from '../composables/useClientUpdates'
+import FlowModal from '../ui/FlowModal.vue'
 
 const { isUpdateEligible } = useLicenseStatus()
 
-const enabled = ref(false)
-const busy = ref(false)
-const state = ref<UpdateBannerState>('idle')
-const latestVersion = ref<string>('')
-const progressPercent = ref(0)
-const errorMessage = ref('')
+const { enabled, busy, state, latestVersion, progressPercent, errorMessage, dismissed, detailsMode, check, isVisible } = useClientUpdates()
 let hideTimer: ReturnType<typeof setTimeout> | null = null
 
-const isVisible = computed(() => enabled.value && state.value !== 'idle')
 const canCheckNow = computed(() => isUpdateEligible.value && ['none', 'error'].includes(state.value))
 
 const title = computed(() => {
@@ -117,17 +115,23 @@ function clearHideTimer() {
 function scheduleAutoHide(ms = 5000) {
   clearHideTimer()
   hideTimer = setTimeout(() => {
-    state.value = 'idle'
+    dismissed.value = true
+    detailsMode.value = false
   }, ms)
 }
 
-function setState(next: UpdateBannerState) {
+function setState(next: ClientUpdateState) {
   clearHideTimer()
+  dismissed.value = false
   state.value = next
   if (next === 'none') scheduleAutoHide(4500)
 }
 
 async function checkNow() {
+  if (busy.value || ['downloading', 'downloaded', 'installing', 'manual'].includes(state.value)) {
+    dismissed.value = false
+    return
+  }
   if (!isUpdateEligible.value) {
     errorMessage.value = 'App updates require an active 45Flow license. Activate or renew in Settings → Go Pro.'
     setState('error')
@@ -196,7 +200,9 @@ async function installNow() {
 }
 
 function dismiss() {
-  setState('idle')
+  clearHideTimer()
+  dismissed.value = true
+  detailsMode.value = false
 }
 
 const onChecking = () => setState('checking')
@@ -228,11 +234,18 @@ onMounted(async () => {
   try {
     const isDev = await ipc.invoke<boolean>('is-dev')
     enabled.value = !isDev
-  } catch {
+  } catch (cause) {
     enabled.value = false
+    errorMessage.value = toUserFriendlyError(cause)
+    setState('error')
+    window.appLog?.warn('client-updater.unavailable', { message: errorMessage.value })
   }
 
   if (!enabled.value) return
+  check.value = async () => {
+    detailsMode.value = true
+    await checkNow()
+  }
 
   ipc.on('update:checking', onChecking)
   ipc.on('update:available', onAvailable)
@@ -243,6 +256,8 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  check.value = null
+  enabled.value = false
   clearHideTimer()
   const ipc = window.electron?.ipcRenderer
   ipc?.removeListener?.('update:checking', onChecking as any)

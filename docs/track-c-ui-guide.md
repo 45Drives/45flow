@@ -102,7 +102,7 @@ For C2, the approver's **Approve this version / Request changes** actions, comme
 
 ### Feedback notifications and resolution emails (2026-11-16)
 
-- **Settings → Email (SMTP) → Staff alerts** keeps the server-wide recipient
+- **Settings → Email & alerts → Staff alerts** keeps the server-wide recipient
   list and adds individual switches for new comments, replies, reopened
   feedback, review decisions and first downloads. New feedback email switches
   start off; existing decision/download subscriptions are preserved.
@@ -218,7 +218,7 @@ Build on these instead of starting new ones.
 | Invite by email (lists earlier invitations for the link, with the reason a send failed) | App: Link Details → Overview | `src/renderer/components/EmailInvitationPanel.vue` |
 | "Email this link" (optional) after a link is made | App: Create link result, QuickShare last step | `EmailInvitationPanel.vue` with `compact` |
 | Email (SMTP) settings, required From address, Send test email | App: Settings → Email (SMTP) | `src/renderer/components/AdminSmtpPanel.vue` |
-| Staff alert addresses and per-address feedback/decision/download choices | App: Settings → Email (SMTP), under the server settings | `src/renderer/components/AdminStaffAlertsPanel.vue` |
+| Staff alert addresses and per-address feedback/decision/download choices | App: Settings → Email & alerts → Staff alerts | `src/renderer/components/AdminStaffAlertsPanel.vue` |
 | Invited-client resolution email opt-in | App: Link Details → Review | `src/renderer/components/LinkFeedbackNotificationsPanel.vue` |
 | Persistent selected-server feedback history and preferences | App: Notification bell | `src/renderer/components/NotificationBell.vue` |
 | Review chip per link, sort, "Needs attention" filter | App: Links table and a project's links (Review column) | `src/renderer/views/ManageLinks.vue`, `utils/reviewStatus.ts` (`reviewSummaryView`) |

@@ -78,6 +78,9 @@ describe('quarterly account review', () => {
             throw new Error(`Unexpected request: ${url}`)
         })
         await mount()
+        const select = host.querySelector('select[aria-label="Transfer ownership from alice to"]')
+        expect(select.selectedOptions[0]?.textContent).toBe('Select a current staff member')
+        expect(Array.from(host.querySelectorAll('button')).find(button => button.textContent.includes('Transfer owned resources')).disabled).toBe(true)
         setSelect('Transfer ownership from alice to', 'staff-b')
         await flush()
         Array.from(host.querySelectorAll('button')).find(button => button.textContent.includes('Transfer owned resources')).click()
@@ -111,6 +114,9 @@ describe('quarterly account review', () => {
         })
         await mount()
         expect(host.textContent).toContain('Unassigned legacy record')
+        const select = host.querySelector('select[aria-label="Assign project 1 to staff member"]')
+        expect(select.selectedOptions[0]?.textContent).toBe('Select a current staff member')
+        expect(Array.from(host.querySelectorAll('button')).find(button => button.textContent.includes('Assign ownership')).disabled).toBe(true)
         setSelect('Assign project 1 to staff member', 'staff-b')
         await flush()
         Array.from(host.querySelectorAll('button')).find(button => button.textContent.includes('Assign ownership')).click()
@@ -123,6 +129,8 @@ describe('quarterly account review', () => {
         await flush()
         expect(inventoryCalls).toBeGreaterThanOrEqual(3)
         expect(host.textContent).toContain('Second project')
+        expect(host.querySelector('select[aria-label="Assign project 2 to staff member"]').selectedOptions[0]?.textContent)
+            .toBe('Select a current staff member')
     })
 
     it('shows server incompatibility and request failures', async () => {

@@ -90,4 +90,44 @@ describe('NotificationBell', () => {
     expect(onOpenSettings).toHaveBeenCalledWith('app')
     expect(center.state.bellOpen.value).toBe(false)
   })
+
+  it('reopens an update from its history action after the toast has gone', async () => {
+    let finish
+    const review = vi.fn(() => new Promise(resolve => { finish = resolve }))
+    center.state.history.value = [{ id: Symbol(), title: 'Server update available', body: 'Review upgrade safety',
+      timestamp: Date.now(), level: 'warning', read: true,
+      actions: [{ key: Symbol(), label: 'Review upgrade', callback: review, processing: false }] }]
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp(NotificationBell)
+    app.mount(host)
+    center.state.bellOpen.value = true
+    await nextTick()
+    const action = [...host.querySelectorAll('button')].find(button => button.textContent.trim() === 'Review upgrade')
+    action.click()
+    await nextTick()
+    expect(review).toHaveBeenCalledOnce()
+    expect(center.state.bellOpen.value).toBe(false)
+    finish()
+    await nextTick()
+  })
+
+  it('shows a failed history action and allows retrying', async () => {
+    const callback = vi.fn().mockRejectedValue(new Error('Reconnect to this server'))
+    center.state.history.value = [{ id: Symbol(), title: 'Server update', body: 'Update',
+      timestamp: Date.now(), level: 'warning', read: true,
+      actions: [{ key: Symbol(), label: 'Review upgrade', callback, processing: false }] }]
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp(NotificationBell)
+    app.mount(host)
+    center.state.bellOpen.value = true
+    await nextTick()
+    const action = [...host.querySelectorAll('button')].find(button => button.textContent.trim() === 'Review upgrade')
+    action.click()
+    for (let i = 0; i < 5; i++) await nextTick()
+    expect(host.textContent).toContain('Reconnect to this server')
+    expect(center.state.bellOpen.value).toBe(true)
+    expect(action.disabled).toBe(false)
+  })
 })

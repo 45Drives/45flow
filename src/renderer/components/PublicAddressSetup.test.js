@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
+import { readFileSync } from 'node:fs'
 
 const api = vi.hoisted(() => ({ apiFetch: vi.fn(), readiness: { ready: false, reason: 'missing_hostname' } }))
 vi.mock('../composables/useApi', () => ({ useApi: () => ({ apiFetch: api.apiFetch }) }))
@@ -10,10 +11,11 @@ vi.mock('../composables/useExternalAddressReadiness', async (orig) => ({
 
 import PublicAddressSetup from './PublicAddressSetup.vue'
 import { noipStatusView } from '../utils/noipStatus'
+const sharedStyles = readFileSync('src/renderer/styles/components.css', 'utf8')
 
-let app, host, events
+let app, host, events, style
 async function flush() { for (let i = 0; i < 10; i++) await nextTick(); await new Promise(r => setTimeout(r, 0)) }
-afterEach(() => { app?.unmount(); host?.remove(); api.apiFetch.mockReset(); api.readiness = { ready: false, reason: 'missing_hostname' } })
+afterEach(() => { app?.unmount(); host?.remove(); style?.remove(); api.apiFetch.mockReset(); api.readiness = { ready: false, reason: 'missing_hostname' } })
 
 function mount(props = {}) {
   events = []
@@ -37,6 +39,23 @@ const status = (extra = {}) => ({ ok: true, entitled: true, enabled: false, host
   state: { stopped: false, retryAfterTs: null, lastOutcome: null, lastCode: null, lastIp: null, lastAttemptAt: null, lastSuccessAt: null }, ...extra })
 
 describe('public address setup', () => {
+  it('styles hostname choices without depending on the parent Settings scope', async () => {
+    api.apiFetch.mockResolvedValue(status())
+    style = document.createElement('style')
+    style.textContent = sharedStyles
+    document.head.appendChild(style)
+    mount()
+    await flush()
+    const choices = host.querySelector('[role="radiogroup"]')
+    expect(getComputedStyle(choices).display).toBe('inline-flex')
+    expect(getComputedStyle(button('My own domain')).padding).toBe('0.3rem 0.75rem')
+    expect(button('My own domain').getAttribute('aria-checked')).toBe('true')
+    button('No-IP (Pro)').click()
+    await flush()
+    expect(button('No-IP (Pro)').classList.contains('is-on')).toBe(true)
+    expect(button('My own domain').getAttribute('aria-checked')).toBe('false')
+  })
+
   it('explains the own-domain route with this server\'s IP, and hands the hostname to the address field', async () => {
     api.apiFetch.mockResolvedValue(status())
     mount()

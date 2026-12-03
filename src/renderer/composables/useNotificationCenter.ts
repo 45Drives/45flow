@@ -11,6 +11,7 @@ export interface NotificationHistoryItem {
   level: string
   timestamp: number
   read: boolean
+  actions: Notification['actions']
 }
 
 const MAX_VISIBLE = 3
@@ -42,6 +43,7 @@ export function initNotificationCenter() {
           level: notif.level,
           timestamp: Date.now(),
           read: false,
+          actions: notif.actions,
         })
       }
     }

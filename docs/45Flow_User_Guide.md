@@ -66,7 +66,7 @@ configuration, upgrades and rollback.
 | Two-step sign-in for staff | ✅ | ✅ |
 | Server health, maintenance and storage settings | ✅ | ✅ |
 | Activity and tamper-evident audit log | ✅ | ✅ |
-| Scanning & privacy (outbound calls, quarterly account review) | ✅ | ✅ |
+| Scanner status, outbound connections and content ownership | ✅ | ✅ |
 | HTTPS certificates (Let's Encrypt) | ✅ | ✅ |
 | Server (Broadcaster) update prompts | ✅ | ✅ |
 | Automatic desktop app updates | ❌ | ✅ |
@@ -108,6 +108,7 @@ configuration, upgrades and rollback.
    - [Links Table](#links-table)
    - [Logging Out](#logging-out)
 7. [Settings](#7-settings)
+   - [Updates](#updates)
    - [New Link Defaults](#new-link-defaults)
    - [Share Addresses](#share-addresses)
    - [Internet Sharing](#internet-sharing)
@@ -124,7 +125,9 @@ configuration, upgrades and rollback.
    - [File Browsing](#file-browsing)
    - [Admin Networks](#admin-networks)
    - [Email (SMTP)](#email-smtp)
-   - [Scanning & Privacy](#scanning--privacy)
+   - [Scanner Status](#scanner-status)
+   - [Outbound Connections](#outbound-connections)
+   - [Content Ownership](#content-ownership)
    - [Help & Tours](#help--tours)
    - [Go Pro — License Activation](#go-pro--license-activation)
 8. [Custom Branding (White Label) — Pro Feature](#8-custom-branding-white-label--pro-feature)
@@ -530,7 +533,7 @@ Open **Settings → Share addresses**. The **Set up a public address** steps at 
 | That hostname isn't in this No-IP account | Check the spelling, or create the hostname on noip.com, then save. |
 | No-IP had a problem on its side | Nothing to do. 45Flow tries again in 30 minutes. |
 | Couldn't reach No-IP | Check the server's internet connection. 45Flow tries again at the next check. |
-| No-IP updates are turned off under Scanning & privacy | An admin turned off the No-IP outbound call. Turn it back on under **Settings → Scanning & privacy**. |
+| No-IP updates are turned off under Outbound connections | An admin turned off the No-IP outbound call. Turn it back on under **Settings → Outbound connections**. |
 
 Updates stop after a sign-in, hostname or blocking problem so No-IP doesn't lock your account. Saving the settings again starts them again.
 
@@ -734,14 +737,24 @@ Click **"Log Out"** to sign out and return to the sign-in screen. In a browser t
 
 Click the **Settings** (gear) icon in the top bar. Settings has a **Find a setting** search box and a sidebar grouped into sections:
 
-- **Sharing** — New link defaults, Share addresses, Internet sharing, HTTPS certificate, Branding *(Pro)*
-- **This app** — Preferences, Video processing *(desktop app only)*
-- **Server** — Two-step sign-in, Server health, Maintenance, and for administrators: Storage, Staff users, Upload security, Watermarks, File browsing, Admin networks, Email (SMTP), Scanning & privacy
-- **Help** (or **Pro & help**) — Help & tours, and **Go Pro** when the server is unlicensed or on a trial
+- **Sharing** — New link defaults, Share addresses, Internet sharing, HTTPS certificate, Branding *(Pro)*, and Watermarks *(administrators)*.
+- **People & access** — Two-step sign-in, plus Staff users, Admin networks and Content ownership for administrators.
+- **Email & alerts** *(administrators)* — Email (SMTP), Staff alerts, Security alerts and Email delivery.
+- **Server** — Updates, Server health and Maintenance. Administrators also see Storage, File browsing, Upload security, Scanner status and Outbound connections.
+- **This app** — Preferences and Video processing *(desktop app only)*.
+- **Help** (or **Pro & help**) — Help & tours, and **Go Pro** when the server is unlicensed, on a trial or in legacy mode.
 
 ![Settings](images/settings-v4.png)
 
-Sections that you edit and then save show **Save changes** and **Discard changes** at the bottom, with *"You have unsaved changes"* when something is pending. Closing Settings with unsaved changes asks you to confirm first.
+The group for the current page opens automatically. Groups you open stay open until you close them, including when you move to a page in another group. You can also search by a setting's name or purpose. On smaller screens, choose a page from the selector below search.
+
+Editable forms keep their save button in a fixed bottom bar, with *"You have unsaved changes"* when something is pending. Saving keeps Settings open. Closing Settings or changing pages with unsaved changes asks before discarding them. Preferences and outbound switches apply immediately and do not have a Save button. Explicit actions such as scans, test emails and security confirmations apply when you run them.
+
+### Updates
+
+Open **Server → Updates**. On desktop, **Check for client updates** uses the app's updater; an active Pro license and an installed production build are required. **View client update** reopens a dismissed download, restart prompt or manual-install instructions. In a browser, the web client is delivered by the server: update the server, then reload the page.
+
+Administrators can use **Check for server updates** to check the connected server's package repository without installing anything. If an update is available, choose **Review server upgrade** to review safety checks before installing. Disabled checks and expired update entitlements are shown explicitly. A server-update notification also keeps its **Review upgrade** action in the notification bell after the initial toast disappears.
 
 > **Important:** Link defaults only affect **newly created links**. Existing links keep their settings until you edit them.
 
@@ -957,7 +970,7 @@ When choosing a storage root, choose a filesystem from the dropdown to use the s
 folder browser as project creation, including breadcrumbs, list/grid views,
 typed paths and **New Folder**. Visited listings are reused until you choose
 **Refresh file listing** or create a folder. Selecting or creating a folder does
-not apply a storage change. Choose **Next** during setup, or **Save storage location**
+not apply a storage change. Choose **Next** during setup, or **Review storage change**
 in Settings, to review and confirm a change. Keeping the current location requires
 no confirmation or restart.
 
@@ -1076,17 +1089,17 @@ guarantee access after your IP address, VPN, proxy or firewall changes.
 
 **Delete saved settings** removes the configuration; **Reload** discards unsaved edits.
 
-**Staff alerts** — Addresses (one per line, up to 20) that receive alerts across every link. For each address, choose which events it receives: new comments, replies, reopened feedback, review decisions (approvals, change requests, rejections) and first downloads. New feedback emails start off. Click **Save staff alerts**.
+**Staff alerts** — Open the separate **Email & alerts → Staff alerts** page. Addresses (one per line, up to 20) receive alerts across every link. For each address, choose which events it receives: new comments, replies, reopened feedback, review decisions (approvals, change requests, rejections) and first downloads. New feedback emails start off. Click **Save staff alerts** in the bottom bar.
 
-**Security alert emails** — Separate addresses for security alerts (one per line, up to 20). Leave empty to turn security emails off. Click **Save security alerts**.
+**Security alerts** — Open **Email & alerts → Security alerts** for separate security recipients (one per line, up to 20). Leave empty to turn security emails off. Click **Save security alerts** in the bottom bar.
 
-**Delivery problems** — Emails the mail server refused, couldn't confirm or couldn't send, from every link. Retry them from the link's **Activity** tab. "Sent" means the mail server accepted the email, not that it reached the inbox.
+**Email delivery** — A separate page under **Email & alerts** lists emails the mail server refused, couldn't confirm or couldn't send, from every link. Retry them from the link's **Activity** tab. "Sent" means the mail server accepted the email, not that it reached the inbox.
 
-> **Note:** If outbound email is turned off in [Scanning & Privacy](#scanning--privacy), 45Flow doesn't send any email and says so here.
+> **Note:** If outbound email is turned off in [Outbound connections](#outbound-connections), 45Flow doesn't send any email and says so here.
 
-### Scanning & Privacy
+### Scanner Status
 
-What the malware scanner does, and everything this server sends over the internet. Administrators only.
+Open **Server → Scanner status** to inspect malware scanning. Administrators only. Upload policy and scanner installation remain under **Upload security**.
 
 ![Scanning & privacy](images/settings-scanning-privacy-v4.png)
 
@@ -1094,7 +1107,9 @@ What the malware scanner does, and everything this server sends over the interne
 
 **Last 90 days** — Counts of files scanned, clean, infected, errors and not fully scanned (for example files over 2 GB, which are too large to scan). **Recent files that weren't clean** lists each one with the link it came through and whether it was kept or deleted. **What the scanner checks, and what it can't** explains the limits.
 
-**Outbound calls** — Every call this server makes to the internet: where it goes, what it sends and how often, with a count of recent calls. Each call is written to the audit history.
+### Outbound Connections
+
+Open **Server → Outbound connections**. Every call this server makes to the internet is listed with its destination, what it sends and how often, with a count of recent calls. Each call is written to the audit history. Administrators only.
 
 | Call | Required? |
 |------|-----------|
@@ -1110,7 +1125,9 @@ What the malware scanner does, and everything this server sends over the interne
 
 Use the switch on an optional call to turn it off. Each card explains what stops working if you do.
 
-**Quarterly account review** — Review staff access every quarter. The panel lists every server account with its last successful sign-in and the projects and links it owns. Accounts inactive for 90 days are flagged for review only; they are never disabled automatically. Click **Record quarterly review** when done. **Legacy unassigned records** lists older projects and links with no owner; choose a current staff member under **Assign to** and click **Assign ownership**.
+### Content Ownership
+
+Open **People & access → Content ownership** to review staff access every quarter. The panel lists every server account with its last successful sign-in and the projects and links it owns. Accounts inactive for 90 days are flagged for review only; they are never disabled automatically. Click **Record quarterly review** when done. **Legacy unassigned records** lists older projects and links with no owner; choose a current staff member under **Assign to** and click **Assign ownership**. To hand everything an account owns to someone else, for example before removing that staff user, choose a current staff member under **Transfer ownership to** on the account and click **Transfer owned resources**.
 
 ### Help & Tours
 
@@ -2463,7 +2480,7 @@ A: Click **"Delete"** in the link's action column. A confirmation modal shows a 
 A: When you delete a project, its links are **not deleted** unless you choose to delete them. Kept links appear in the **Links Without a Project** section below your project list. You can move them into another project later from the link edit screen.
 
 **Q: How are uploaded files scanned for security?**  
-A: When a malware scanner is installed and **Require malware scanning for uploads** is on, every uploaded file is checked with ClamAV before it reaches the destination folder. Infected files are deleted. Files over 2 GB are too large to scan fully; they're kept and reported as *not fully scanned*. See [Upload Security](#upload-security) and [Scanning & Privacy](#scanning--privacy).
+A: When a malware scanner is installed and **Require malware scanning for uploads** is on, every uploaded file is checked with ClamAV before it reaches the destination folder. Infected files are deleted. Files over 2 GB are too large to scan fully; they're kept and reported as *not fully scanned*. See [Upload Security](#upload-security) and [Scanner Status](#scanner-status).
 
 **Q: Where are my logs stored?**  
 A: **Client logs** are stored in your local application data directory (shown in the Log Viewer's Client tab). **Server logs** (audit entries) are stored on the server in `/var/lib/45flow/studioShare.db` and `/var/lib/45flow/logs/ops.log`. In a browser, **Browser Logs** are kept for the current tab only. You can view both from the Log Viewer — use the Client/Server tabs to switch.
@@ -2487,7 +2504,7 @@ A: Open **Client Access**, click **Edit** on the client, click **Reset password�
 A: It depends on their role. **editor** can download; the built-in **feedback** and **viewer** roles can't. Change a role's permissions, or make your own, in **Client Access → Roles**. On open and password links, anyone with the link can download.
 
 **Q: How do I get emailed when a client comments, approves or downloads?**  
-A: Set up **Settings → Email (SMTP)**, then add your address under **Staff alerts** and tick the events you want. Feedback also appears in the notification bell without email.
+A: Set up **Settings → Email (SMTP)**, then open the separate **Settings → Staff alerts** page, add your address and tick the events you want. Feedback also appears in the notification bell without email.
 
 **Q: How do I turn on two-step sign-in for staff?**  
 A: Set up your own authenticator first in **Settings → Two-step sign-in → Set up my two-step sign-in**, then turn on the **Staff sign-in policy**. Other staff get 14 days to enroll. See [Two-step Sign-in](#two-step-sign-in).
