@@ -48,7 +48,7 @@ describe('upgrade readiness dialog', () => {
     })
 
     it('shows actionable blockers and the offline checker without enabling install', async () => {
-        const targetVersion = '2.6.1-2bookworm'
+        const targetVersion = '2.6.2-2.el9'
         vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => ({
             schemaVersion: 1, policyVersion: '2.6.1', targetVersion, installMode: 'upgrade',
             checkedAt: new Date().toISOString(), ready: false, checks: [{
@@ -66,8 +66,26 @@ describe('upgrade readiness dialog', () => {
         expect(document.body.textContent).toContain('This account would be locked out.')
         expect(document.body.textContent).toContain('Enroll the approved account')
         expect(document.body.textContent).toContain('Download standalone checker')
+        expect(document.body.querySelector('pre')?.textContent).toBe(
+            `sudo python3 ./upgrade-readiness.py --target-version ${targetVersion} --user YOUR_45FLOW_LOGIN --client-address YOUR_COMPUTER_IP --client-version 1.0.14`,
+        )
         expect([...document.body.querySelectorAll('button')].find(button => button.textContent.includes('Back up and install')).disabled).toBe(true)
         expect(document.querySelector('[role="dialog"]')?.getAttribute('aria-modal')).toBe('true')
+    })
+
+    it('uses a placeholder rather than an invalid or guessed package in the manual command', async () => {
+        const fetch = vi.fn()
+        vi.stubGlobal('fetch', fetch)
+        await useUpgradeReadiness().openUpgradeReview({
+            apiBase: 'https://storage.example.test', token: 'test', serverName: 'Storage', targetVersion: '2.6.2-2 el9',
+        })
+        host = document.createElement('div')
+        document.body.appendChild(host)
+        app = createApp(UpgradeReadinessModal)
+        app.mount(host)
+        await nextTick()
+        expect(document.body.querySelector('pre')?.textContent).toContain('--target-version TARGET_VERSION ')
+        expect(fetch).not.toHaveBeenCalled()
     })
 
     it('renders affected paths, copyable commands, and collapses advisory warnings while blocked', async () => {

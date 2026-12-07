@@ -36,6 +36,11 @@ const acknowledgeWarnings = ref(false)
 const phase = ref<Phase>('review')
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 
+// Match the Broadcaster API's package syntax; the checker decides if the target is supported.
+export function isUpgradePackageVersion(value: unknown): value is string {
+    return typeof value === 'string' && value.length <= 100 && /^\d+\.\d+\.\d+-\d+[A-Za-z0-9.+~]*$/.test(value)
+}
+
 export function isUpgradeReport(value: unknown, target: string): value is UpgradeReport {
     return object(value) && value.schemaVersion === 1 && value.policyVersion === '2.6.1'
         && value.targetVersion === target && ['fresh', 'upgrade'].includes(String(value.installMode))
@@ -88,8 +93,8 @@ async function recheck() {
     error.value = ''
     acknowledgeWarnings.value = false
     try {
-        if (!/^2\.6\.1-\d+[A-Za-z0-9.+~]*$/.test(target.targetVersion)) {
-            throw new Error('The bundled checker supports 2.6.1 package builds only. Obtain the checker for the offered release before updating.')
+        if (!isUpgradePackageVersion(target.targetVersion)) {
+            throw new Error('The server did not provide a valid package build. Find the exact package version before running the standalone checker.')
         }
         const data = await request(target, '/api/admin/broadcaster-upgrade-readiness', { targetVersion: target.targetVersion })
         if (!isUpgradeReport(data, target.targetVersion)) throw new Error('The server did not return a valid readiness report. Run the standalone checker before updating.')

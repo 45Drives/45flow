@@ -37,25 +37,46 @@ describe('per-server upgrade review', () => {
     })
 
     it('requires explicit acknowledgment, resets it on recheck, and pins the exact server/target', async () => {
-        fetchMock.mockResolvedValue(response(report()))
+        const newerTarget = { ...target, targetVersion: '2.6.2-2bookworm' }
+        fetchMock.mockResolvedValue(response({ ...report(), targetVersion: newerTarget.targetVersion }))
         const state = useUpgradeReadiness()
-        await state.openUpgradeReview(target)
+        await state.openUpgradeReview(newerTarget)
+        expect(fetchMock).toHaveBeenCalledWith(`${newerTarget.apiBase}/api/admin/broadcaster-upgrade-readiness`,
+            expect.objectContaining({ body: JSON.stringify({ targetVersion: newerTarget.targetVersion }) }))
         expect(state.canInstall.value).toBe(false)
         state.acknowledgeWarnings.value = true
         expect(state.canInstall.value).toBe(true)
         await state.recheck()
         expect(state.acknowledgeWarnings.value).toBe(false)
         state.acknowledgeWarnings.value = true
-        fetchMock.mockResolvedValueOnce(response({ accepted: true, targetVersion: target.targetVersion }))
+        fetchMock.mockResolvedValueOnce(response({ accepted: true, targetVersion: newerTarget.targetVersion }))
         await state.install()
         const [url, options] = fetchMock.mock.calls.at(-1)
-        expect(url).toBe(`${target.apiBase}/api/admin/broadcaster-update-install`)
-        expect(JSON.parse(options.body)).toEqual({ targetVersion: target.targetVersion, acknowledgeWarnings: true })
+        expect(url).toBe(`${newerTarget.apiBase}/api/admin/broadcaster-update-install`)
+        expect(JSON.parse(options.body)).toEqual({ targetVersion: newerTarget.targetVersion, acknowledgeWarnings: true })
         expect(options.headers.Authorization).toBe('Bearer test-token')
         expect(options.headers['X-45Flow-Client-Version']).toBe('1.0.14')
         expect(state.phase.value).toBe('scheduled')
         expect(state.selection.value.token).toBe('test-token')
         expect(state.canInstall.value).toBe(false)
+    })
+
+    it('lets the server checker report an unsupported target without enabling installation', async () => {
+        const olderTarget = { ...target, targetVersion: '2.6.0-9' }
+        const blocked = {
+            ...report(false), targetVersion: olderTarget.targetVersion, checks: [{
+                code: 'target', status: 'blocked', title: 'Target version',
+                message: 'This checker only certifies package builds of 45Flow 2.6.1 or later.',
+                remedy: 'Pass the exact package version you are upgrading to.',
+            }],
+        }
+        fetchMock.mockResolvedValueOnce(response(blocked))
+        const state = useUpgradeReadiness()
+        await state.openUpgradeReview(olderTarget)
+        expect(state.report.value).toEqual(blocked)
+        state.acknowledgeWarnings.value = true
+        await state.install()
+        expect(fetchMock).toHaveBeenCalledTimes(1)
     })
 
     it('keeps the session and prevents blind retries when acceptance is rejected or lost', async () => {

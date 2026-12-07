@@ -1,5 +1,7 @@
+# Generated from the canonical Broadcaster upgrade checker. Do not edit this copy.
+# Source SHA256: fc52d1c77f8bf28a41a1400ac6ed71c924b729c42f1617b98785c780d52ec729
 #!/usr/bin/python3
-"""Standalone, Python 3.6-compatible preflight for the 2.6.1 upgrade.
+"""Standalone, Python 3.6-compatible preflight for 45Flow server upgrades.
 
 Inspection is read-only. --authorize explicitly snapshots state and records a
 short-lived approval; package scriptlets recheck it before replacing files.
@@ -24,13 +26,17 @@ import sys
 import time
 import uuid
 
+# Identifies the breaking-change check set (introduced in 2.6.1), not the package release.
+# Bump only when the checks change meaning; approvals from another policy are rejected.
 POLICY_VERSION = "2.6.1"
+POLICY_VERSION_PARTS = tuple(int(part) for part in POLICY_VERSION.split("."))
 BASE = "/opt/45drives/houston-broadcaster"
 CONFIG = "/etc/45drives/houston-broadcaster"
 VENDOR_ACCOUNT = "45drives"
 VENDOR_MARKER = "staff-45drives.json"
 APPROVAL_DIR = "/var/lib/houston-broadcaster/upgrade-readiness"
 APPROVAL = APPROVAL_DIR + "/approval.json"
+CONTEXT_CHECKS = ("staff", "other_staff", "network", "client")
 DEFAULT_NETWORKS = ("127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12",
                     "192.168.0.0/16", "100.64.0.0/10", "::1/128", "fc00::/7", "fe80::/10")
 PATH_KEYS = ("ROOT_DIR", "DB_FILE", "SW_DB_FILE", "HB_SECRETS_PATH", "LICENSE_CERT_PATH",
@@ -70,6 +76,14 @@ def summarize_paths(paths, limit=5):
 def release_key(version):
     match = re.fullmatch(r"v?(\d+\.\d+\.\d+)-(\d+)(?:[A-Za-z0-9.+~]*)", version or "")
     return "{}-{}".format(*match.groups()) if match else None
+
+
+def supported_target(version):
+    key = release_key(version)
+    if not key:
+        return False
+    target_version = tuple(int(part) for part in key.split("-")[0].split("."))
+    return target_version >= POLICY_VERSION_PARTS
 
 
 def normalize_nginx(content):
@@ -378,9 +392,10 @@ def check(host, target, context):
             message = str(error) if isinstance(error, ValueError) else "Could not verify this check ({})".format(type(error).__name__)
             add(code, "blocked", title, message, remedy, command)
 
-    if not release_key(target) or not target.lstrip("v").startswith(POLICY_VERSION + "-"):
-        add("target", "blocked", "Checker version", "This checker only certifies {} package builds.".format(POLICY_VERSION),
-            "Obtain the checker bundled with the exact target release; do not reuse an older approval.")
+    if not supported_target(target):
+        add("target", "blocked", "Target version",
+            "This checker only certifies package builds of 45Flow {} or later.".format(POLICY_VERSION),
+            "Pass the exact package version you are upgrading to, e.g. 2.6.2-1.el9.")
     env = {}
     inspect("configuration", "Service configuration", lambda: env.update(host.environment()),
             "Review custom systemd overrides and environment files with your administrator. Keep the current server running; rerun after resolving the reported configuration.")
@@ -467,8 +482,8 @@ def check(host, target, context):
                            ("/etc", "/usr", "/var", "/boot", "/root", "/home", "/opt", "/proc", "/sys", "/dev", "/run", "/tmp"))
                     or os.path.realpath(root) != root or not os.path.isdir(root)):
                 raise CheckIssue(
-                    "The configured storage folder ({}) cannot be used in 2.6.1.".format(root),
-                    "45Flow 2.6.1 cannot use system folders like /home, /var, or /opt for media storage. Have your IT admin move projects into a dedicated storage folder (such as under /mnt or /tank) and update the storage folder in Settings.",
+                    "The configured storage folder ({}) cannot be used in 45Flow 2.6.1 or later.".format(root),
+                    "Since 2.6.1, 45Flow cannot use system folders like /home, /var, or /opt for media storage. Have your IT admin move projects into a dedicated storage folder (such as under /mnt or /tank) and update the storage folder in Settings.",
                 )
             outside = [file for file in projects if not os.path.isabs(file)
                        or os.path.commonpath([root, os.path.realpath(file)]) != root]
@@ -476,7 +491,7 @@ def check(host, target, context):
                 list_cmd = "sudo sqlite3 {} \"SELECT root_dir FROM projects;\"".format(shlex.quote(db_file))
                 raise CheckIssue(
                     "{} existing project(s) are outside your configured storage folder ({}).".format(len(outside), root),
-                    "In 2.6.1, 45Flow can only access projects inside one main storage folder ({}). Either change your storage folder in Settings to a parent folder containing all of these projects, or have your IT admin move or remove old projects you no longer need.".format(root),
+                    "Since 2.6.1, 45Flow can only access projects inside one main storage folder ({}). Either change your storage folder in Settings to a parent folder containing all of these projects, or have your IT admin move or remove old projects you no longer need.".format(root),
                     command=list_cmd,
                     details=summarize_paths(outside),
                 )
@@ -752,7 +767,7 @@ def authorize(host, report, context):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--target-version", required=True, help="Exact package version, e.g. 2.6.1-2.el9")
+    parser.add_argument("--target-version", required=True, help="Exact package version, e.g. 2.6.2-1.el9")
     parser.add_argument("--user", default="")
     parser.add_argument("--client-address", default="")
     parser.add_argument("--client-version", default="")
@@ -771,10 +786,14 @@ def main():
             try:
                 context = read_approval(args.target_version)
             except (OSError, ValueError, KeyError, TypeError, sqlite3.Error) as error:
+                # Without an approval the package cannot know who will sign in, so those checks would
+                # only report confusing "unknown" blockers. They are rechecked during the approval step.
+                report["checks"] = [item for item in report["checks"] if item["code"] not in CONTEXT_CHECKS]
                 report["ready"] = False
                 report["checks"].append(dict(code="approval", status="blocked", title="Upgrade approval",
-                    message=str(error) if isinstance(error, ValueError) else "A current protected approval and verified backup were not found.",
-                    remedy="Download and run the standalone checker with your administrator, client IP and app version. Resolve blockers and review warnings, then repeat with --authorize before retrying this exact package within 30 minutes."))
+                    message=("This update needs a one-time approval from an administrator before it can be installed. "
+                             + (str(error) if isinstance(error, ValueError) else "No approval was found.")),
+                    remedy="Follow the numbered steps printed below, then run the update again."))
             else:
                 report = check(host, args.target_version, context)
         if args.authorize and report["ready"]:
@@ -792,9 +811,12 @@ def main():
                 if item.get("command"):
                     print("  Run: " + item["command"])
             if report.get("backup"):
-                print("Approval valid for 30 minutes. State backup: " + report["backup"])
+                print("Approved. Settings and database backed up to: " + report["backup"])
+                print("Now run the update again within the next 30 minutes.")
             elif report["ready"] and not args.package_check:
-                print("Review warnings, then rerun the same command with --authorize before upgrading.")
+                print("Looks good. Read any WARNING items above, then run this same command again with --authorize added at the end.")
+            elif not args.package_check:
+                print("Not ready yet. Fix each BLOCKED item using its 'Next:' hint, then run this same command again.")
         return 0 if report["ready"] else 1
     except (OSError, ValueError, KeyError, TypeError, sqlite3.Error, subprocess.SubprocessError) as error:
         message = str(error) if isinstance(error, ValueError) else "Verification failed ({})".format(type(error).__name__)

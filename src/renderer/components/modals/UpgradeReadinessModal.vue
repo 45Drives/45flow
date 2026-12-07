@@ -99,7 +99,8 @@
             <details :open="!!error" class="text-sm">
                 <summary class="cursor-pointer font-medium">Manual verification for older or unreachable servers</summary>
                 <div class="mt-3 space-y-3">
-                    <p>Download the standalone checker and copy it to the server (requires Python 3.6+ and root access). Replace <code>YOUR_ADMIN</code> and <code>YOUR_CLIENT_IP</code> with your admin username and IP address.</p>
+                    <p>If your package manager printed numbered upgrade steps, follow those; they use the checker from the package you tried to install.</p>
+                    <p>To check before installing, download the standalone checker and copy it to the server (requires Python 3.6+ and root access). Replace <code>YOUR_45FLOW_LOGIN</code> with your admin login and <code>YOUR_COMPUTER_IP</code> with the client IP as seen by the server. If shown, replace <code>TARGET_VERSION</code> and <code>APP_VERSION</code> with the exact package build and your installed app version.</p>
                     <div class="flex flex-wrap gap-2">
                         <FlowButton variant="secondary" size="sm" @click="downloadChecker">Download standalone checker</FlowButton>
                         <FlowButton variant="ghost" size="sm" @click="downloadGuide">Download preparation guide</FlowButton>
@@ -108,7 +109,7 @@
                         </FlowButton>
                     </div>
                     <pre class="whitespace-pre-wrap break-all rounded-lg bg-default border border-default p-3 text-xs font-mono">{{ manualCommand }}</pre>
-                    <p class="text-muted">After resolving blockers, rerun the same command with <code>--authorize</code> to save a backup and 30-minute approval, then install the exact package with apt or dnf.</p>
+                    <p class="text-muted">If the checker says BLOCKED, follow each <code>Next:</code> hint and check again. Once it says READY, review the warnings and rerun the same command with <code>--authorize</code> to save a backup and approval. Retry the exact package upgrade within 30 minutes.</p>
                 </div>
             </details>
         </div>
@@ -126,7 +127,7 @@ import { computed, ref } from 'vue'
 import FlowModal from '../../ui/FlowModal.vue'
 import FlowNotice from '../../ui/FlowNotice.vue'
 import FlowButton from '../../ui/FlowButton.vue'
-import { useUpgradeReadiness } from '../../composables/useUpgradeReadiness'
+import { isUpgradePackageVersion, useUpgradeReadiness } from '../../composables/useUpgradeReadiness'
 
 const { visible, busy, selection, report, error, notice, phase, acknowledgeWarnings, canInstall,
     clientVersion, recheck, install, checkInstalledVersion, downloadChecker, downloadGuide } = useUpgradeReadiness()
@@ -150,7 +151,7 @@ const statusSubtitle = computed(() => {
 
 const manualCommand = computed(() => {
     const target = selection.value?.targetVersion
-    return `sudo python3 ./upgrade-readiness.py --target-version ${target && /^2\.6\.1-\d+[A-Za-z0-9.+~]*$/.test(target) ? target : '2.6.1-2'} --user YOUR_ADMIN --client-address YOUR_CLIENT_IP --client-version ${clientVersion || '1.0.14'}`
+    return `sudo python3 ./upgrade-readiness.py --target-version ${isUpgradePackageVersion(target) ? target : 'TARGET_VERSION'} --user YOUR_45FLOW_LOGIN --client-address YOUR_COMPUTER_IP --client-version ${clientVersion || 'APP_VERSION'}`
 })
 
 const copiedKey = ref('')

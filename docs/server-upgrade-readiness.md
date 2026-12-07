@@ -2,7 +2,7 @@
 
 The app checks each server connection, not just whether the desktop app was installed or updated. A new app can connect to an old server, and different servers can need different preparation.
 
-The bundled checker supports Broadcaster **2.6.1 package builds**. It runs on Python 3.6+ with the standard library. Readiness is a conservative preflight, not a guarantee against hardware failure, package-manager failure, or every possible filesystem configuration.
+The bundled checker covers Broadcaster package builds from **2.6.1 onward** under the 2.6.1 upgrade policy. It runs on Python 3.6+ with the standard library. Readiness is a conservative preflight, not a guarantee against hardware failure, package-manager failure, or every possible filesystem configuration.
 
 ## Review in 45Flow
 
@@ -16,23 +16,25 @@ A genuine expired-session response still uses normal session recovery/sign-out. 
 
 ## Older servers and manual package upgrades
 
-Older Broadcaster versions have no readiness API. Download the standalone checker from the review dialog, copy it to the server, and run it there. Use the actual administrator account, client source address as seen by the server, and installed app version:
+If your package manager refused the upgrade and printed numbered steps, follow those first. The package saves its own checker to a root-only location (normally `/var/lib/houston-broadcaster/upgrade-readiness/check-upgrade.py`). The printed command uses the exact build it tried to install and can fill in the login and client address from your terminal session. Verify both against the account and computer you use for 45Flow, and replace any uppercase placeholders.
+
+To check before installing on a server that cannot review the target in the app, download the standalone checker from the review dialog, copy it to the server, and run it there. Replace `YOUR_45FLOW_LOGIN`, `YOUR_COMPUTER_IP`, and `APP_VERSION` with your administrator login, client source address as seen by the server, and installed 45Flow app version:
 
 ```sh
-sudo python3 ./upgrade-readiness.py --target-version 2.6.1-2 --user YOUR_ADMIN --client-address YOUR_CLIENT_IP --client-version 1.0.14
+sudo python3 ./upgrade-readiness.py --target-version 2.6.2-2 --user YOUR_45FLOW_LOGIN --client-address YOUR_COMPUTER_IP --client-version APP_VERSION
 ```
 
-Replace the example target with the build you intend to install. A distro suffix such as `2.6.1-2bookworm` or `2.6.1-2.el9` is accepted; approval binds the upstream version and build number, never a different build.
+Replace the example target with the build you intend to install. A distro suffix such as `2.6.2-2bookworm` or `2.6.2-2.el9` is accepted; approval binds the upstream version and build number, never a different build.
 
 Normal inspection does not change application data, access policy, group membership, or configuration. SQLite may maintain its own transient read-lock/WAL sidecar files. `--json` produces a machine-readable report. Exit codes are 0 for ready (warnings may remain), 1 for blockers, and 2 for an inspection/backup error.
 
-Once every blocker is resolved and warnings are reviewed, repeat the same command with `--authorize`:
+If the checker says `BLOCKED`, follow the `Next:` hints and rerun the check. When it says `READY`, review any warnings and repeat the same command with `--authorize`:
 
 ```sh
-sudo python3 ./upgrade-readiness.py --target-version 2.6.1-2 --user YOUR_ADMIN --client-address YOUR_CLIENT_IP --client-version 1.0.14 --authorize
+sudo python3 ./upgrade-readiness.py --target-version 2.6.2-2 --user YOUR_45FLOW_LOGIN --client-address YOUR_COMPUTER_IP --client-version APP_VERSION --authorize
 ```
 
-This explicitly creates a private state backup and a root-owned approval valid for 30 minutes. Then use apt/dnf to install that exact package build. Debian's pre-install hook and RPM's pre-transaction hook independently recheck the new checker and the approval before replacing Broadcaster files. They do not execute the old installed checker, which may be missing or out of date. Reinstalling over retained state is treated as an upgrade. Only genuinely fresh installations skip upgrade approval.
+This explicitly creates a private state backup and a root-owned approval valid for 30 minutes. Retry the upgrade for that exact package build within that window. Debian's pre-install hook and RPM's pre-transaction hook independently recheck the new checker and the approval before replacing Broadcaster files. They do not execute the old installed checker, which may be missing or out of date. Reinstalling over retained state is treated as an upgrade. Only genuinely fresh installations skip upgrade approval.
 
 Do not pass `--authorize` until you understand the warnings. There is no force switch or environment-variable bypass. A failed or unsupported check requires preparation or a supported manual migration, not deleting state until it appears fresh.
 
