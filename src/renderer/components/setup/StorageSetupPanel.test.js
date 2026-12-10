@@ -313,7 +313,7 @@ describe('storage selection and restart', () => {
     host = document.createElement('div')
     document.body.appendChild(host)
     app = createApp(StorageSetupPanel, {
-      apiFetch, wizard: true,
+      apiFetch, wizard: true, username: 'jordankeo',
       status: { ready: false, storageRoot: { configured: false, path: null, pendingPath: '/tank', fstype: null } },
     })
     const panel = app.mount(host)
@@ -324,6 +324,7 @@ describe('storage selection and restart', () => {
     await flush()
     expect(host.textContent).toContain('acltype=off')
     expect(host.textContent).toContain('tank/data')
+    expect(host.textContent).toContain('Password for jordankeo')
     expect(button('Grant access').disabled).toBe(true)
 
     const checkbox = host.querySelector('input[type=checkbox]')

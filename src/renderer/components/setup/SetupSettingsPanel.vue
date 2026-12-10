@@ -7,7 +7,7 @@
     </p>
     <FlowButton v-if="!status && error" @click="refresh">Try again</FlowButton>
     <template v-if="status">
-      <StorageSetupPanel v-if="section === 'storage'" ref="storagePanel" :api-fetch="apiFetch" :status="status" :persistence-key="storageKey" :wizard="wizard"
+      <StorageSetupPanel v-if="section === 'storage'" ref="storagePanel" :api-fetch="apiFetch" :status="status" :persistence-key="storageKey" :wizard="wizard" :username="currentUsername"
         @refreshed="updated" @restarting="emit('restarting', $event)" @can-continue="emit('can-continue', $event)" />
       <template v-else-if="section === 'staff'">
         <FlowNotice :tone="status.adminGroup?.required ? 'info' : 'warning'" size="sm">

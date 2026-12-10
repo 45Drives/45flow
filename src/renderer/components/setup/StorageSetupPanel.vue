@@ -41,11 +41,11 @@
         </SettingsSaveBar>
       </template>
     </template>
-    <FlowModal v-model="grantingAccess" title="Grant 45Flow access?" :busy="grantBusy || grantJobRunning" size="lg">
+    <FlowModal v-model="grantingAccess" title="Allow 45Flow to use this folder?" :busy="grantBusy || grantJobRunning" size="lg">
       <div class="space-y-3">
         <FlowNotice v-if="grantError" tone="danger" size="sm" live>{{ grantError }}</FlowNotice>
         <FlowNotice v-if="grantJobRunning" tone="info" size="sm" live title="Updating folder permissions">
-          Applying <code>houston45</code> access to <code class="break-all">{{ path }}</code>…
+          Giving 45Flow permission to use <code class="break-all">{{ path }}</code>…
           <span v-if="grantProcessed > 0 || grantSkipped > 0">
             {{ (grantProcessed + grantSkipped).toLocaleString() }} items checked
             <template v-if="grantProcessed > 0">({{ grantProcessed.toLocaleString() }} updated)</template>.
@@ -54,28 +54,38 @@
         </FlowNotice>
         <template v-else>
           <p class="text-sm">
-            The <code>houston45</code> service account does not yet have read, write and traversal access to <code class="break-all">{{ path }}</code>.
-            45Flow can add a journaled POSIX ACL entry for <code>houston45</code> without changing file ownership.
+            45Flow does not have permission to open or save files in <code class="break-all">{{ path }}</code> yet.
           </p>
-          <FlowNotice v-if="accessInfo?.needsEnableAcl && accessInfo.zfs" tone="warning" size="sm" title="ZFS POSIX ACLs are turned off">
-            Dataset <code>{{ accessInfo.zfs.dataset }}</code> currently has <code>acltype=off</code>.
-            Enabling <code>acltype=posixacl</code> allows ACL entries to be stored without changing existing file owners or permissions.
+          <FlowNotice tone="info" size="sm" title="What this will do">
+            <ul class="list-disc pl-4 space-y-1">
+              <li>Grant 45Flow's background service (<code>houston45</code>) read and write access to <code class="break-all">{{ path }}</code> and the files inside it.</li>
+              <li>Leave existing file owners, network shares, and other users' permissions unchanged.</li>
+              <li>Save a recovery log on the server so an administrator can review or undo these permission changes later.</li>
+              <li v-if="accessInfo?.unsearchableParents?.length">
+                Allow <code>houston45</code> to traverse parent folder(s) <code class="break-all">{{ accessInfo.unsearchableParents.join(', ') }}</code> without exposing their contents.
+              </li>
+            </ul>
+          </FlowNotice>
+          <FlowNotice v-if="accessInfo?.needsEnableAcl && accessInfo.zfs" tone="warning" size="sm" title="Folder permissions are turned off on this storage pool">
+            Storage dataset <code>{{ accessInfo.zfs.dataset }}</code> currently has extra folder permissions turned off (<code>acltype=off</code>).
+            Turning them on lets 45Flow access your files safely without changing existing file owners or permissions.
             <template v-if="accessInfo.zfs.affectedChildren?.length">
-              Child datasets inheriting the default setting will also switch to POSIX ACLs:
+              Sub-datasets using the default setting will also inherit this:
               <code class="break-all">{{ accessInfo.zfs.affectedChildren.join(', ') }}</code>.
             </template>
           </FlowNotice>
           <label v-if="accessInfo?.needsEnableAcl && accessInfo.zfs" class="flex gap-2 items-start text-sm">
-            <input v-model="grantZfsConfirmed" type="checkbox" :disabled="grantBusy" />
-            <span>Enable POSIX ACLs (<code>acltype=posixacl</code>) on ZFS dataset <code>{{ accessInfo.zfs.dataset }}</code>.</span>
+            <input v-model="grantZfsConfirmed" type="checkbox" class="styled-checkbox mt-0.5" :disabled="grantBusy" />
+            <span>Turn on folder permissions (<code>acltype=posixacl</code>) for storage dataset <code>{{ accessInfo.zfs.dataset }}</code>.</span>
           </label>
-          <FlowField label="Administrator password">
+          <FlowField :label="username ? `Password for ${username}` : 'Your server sign-in password'"
+            :help="username ? `Enter the password you used to sign in as ${username} to confirm this change.` : 'Enter the password you used to sign in to this server to confirm this change.'">
             <template #default="{ id, describedBy }">
               <input :id="id" v-model="grantPassword" :aria-describedby="describedBy" type="password" autocomplete="current-password"
                 :disabled="grantBusy" class="input-textlike w-full px-3 py-2" @keydown.enter.prevent="canSubmitGrant && submitGrantAccess()" />
             </template>
           </FlowField>
-          <FlowField v-if="accessInfo?.mfaRequired" label="Two-step sign-in code">
+          <FlowField v-if="accessInfo?.mfaRequired" label="Two-step sign-in code" help="Enter the 6-digit code from your authenticator app.">
             <template #default="{ id, describedBy }">
               <input :id="id" v-model="grantMfaCode" :aria-describedby="describedBy" type="text" inputmode="numeric" autocomplete="one-time-code"
                 :disabled="grantBusy" class="input-textlike w-full px-3 py-2" @keydown.enter.prevent="canSubmitGrant && submitGrantAccess()" />
@@ -97,7 +107,7 @@
         </ul>
         <p v-if="!group.items.length" class="text-sm text-muted">None.</p>
       </template>
-      <label class="flex gap-2 items-start text-sm mt-4"><input v-model="acknowledged" type="checkbox" />I understand affected projects and links may become unavailable.</label>
+      <label class="flex gap-2 items-start text-sm mt-4"><input v-model="acknowledged" type="checkbox" class="styled-checkbox mt-0.5" />I understand affected projects and links may become unavailable.</label>
       <template #footer>
         <FlowButton variant="dismiss" :disabled="busy" @click="confirming = false">Cancel</FlowButton>
         <FlowButton variant="primary" :disabled="busy || !acknowledged" @click="apply">Confirm storage location</FlowButton>
@@ -130,9 +140,10 @@ type AccessInspection = {
   reason?: string
   message?: string
   mfaRequired?: boolean
+  unsearchableParents?: string[]
   zfs?: { dataset: string; acltype: string; acltypeSource?: string; xattr?: string; affectedChildren?: string[] }
 }
-const props = defineProps<{ apiFetch: ReturnType<typeof useApi>['apiFetch']; status: SetupStatus | null; persistenceKey?: string; wizard?: boolean }>()
+const props = defineProps<{ apiFetch: ReturnType<typeof useApi>['apiFetch']; status: SetupStatus | null; persistenceKey?: string; wizard?: boolean; username?: string }>()
 const emit = defineEmits<{ refreshed: [status: SetupStatus]; restarting: [value: boolean]; 'can-continue': [value: boolean] }>()
 const candidates = ref<Candidate[]>([])
 const path = ref('')

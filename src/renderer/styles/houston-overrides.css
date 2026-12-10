@@ -136,6 +136,7 @@ button,
    Checkbox (theme-matched)
    ===================== */
 .input-checkbox,
+input[type="checkbox"]:not(.sr-only),
 input[type="checkbox"].styled-checkbox {
   appearance: none !important;
   -webkit-appearance: none !important;
@@ -155,6 +156,7 @@ input[type="checkbox"].styled-checkbox {
 }
 
 .input-checkbox:focus-visible,
+input[type="checkbox"]:not(.sr-only):focus-visible,
 input[type="checkbox"].styled-checkbox:focus-visible {
   outline: 2px solid #22c55e;
   outline-offset: 2px;
@@ -164,12 +166,15 @@ input[type="checkbox"].styled-checkbox:focus-visible {
    rule in specificity; without it the theme color loses in dark mode. */
 .input-checkbox:checked,
 .input-checkbox:checked:is(.dark *),
+input[type="checkbox"]:not(.sr-only):checked,
+input[type="checkbox"]:not(.sr-only):checked:is(.dark *),
 input[type="checkbox"].styled-checkbox:checked {
   background-color: var(--btn-primary-bg);
   border-color: var(--btn-primary-border);
 }
 
 .input-checkbox:checked::after,
+input[type="checkbox"]:not(.sr-only):checked::after,
 input[type="checkbox"].styled-checkbox:checked::after {
   content: "";
   position: absolute;
@@ -185,6 +190,7 @@ input[type="checkbox"].styled-checkbox:checked::after {
 }
 
 .input-checkbox:disabled,
+input[type="checkbox"]:not(.sr-only):disabled,
 input[type="checkbox"].styled-checkbox:disabled {
   opacity: 0.6;
   cursor: not-allowed;
