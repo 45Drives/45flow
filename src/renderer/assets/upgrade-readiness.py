@@ -652,10 +652,22 @@ def check(host, target, context, package=False):
             digest = hashlib.sha256(normalize_nginx(content).encode()).hexdigest()
             if digest not in KNOWN_NGINX:
                 raise ValueError("The nginx vhost differs from a supported generated template")
+            certs = {}
             for directive in ("ssl_certificate", "ssl_certificate_key"):
                 match = re.search(r"(?m)^\s*" + directive + r"\s+([^;\s]+)\s*;", content)
-                if not match or not re.fullmatch(r"/[A-Za-z0-9_./-]+", match.group(1)) or not host.exists(match.group(1)):
+                if not match or not re.fullmatch(r"/[A-Za-z0-9_./-]+", match.group(1)):
                     raise ValueError("The existing TLS certificate or key is missing")
+                certs[directive] = match.group(1)
+            default_selfsigned_unbootstrapped = (
+                certs["ssl_certificate"] == "/etc/ssl/selfsigned/houston.crt"
+                and certs["ssl_certificate_key"] == "/etc/ssl/selfsigned/houston.key"
+                and not host.exists(certs["ssl_certificate"])
+                and not host.exists(certs["ssl_certificate_key"])
+            )
+            if not default_selfsigned_unbootstrapped and (
+                not host.exists(certs["ssl_certificate"]) or not host.exists(certs["ssl_certificate_key"])
+            ):
+                raise ValueError("The existing TLS certificate or key is missing")
             for pattern in (r"(?m)^\s*server_name\s+([^;]+);",
                             r"(?m)^\s*listen\s+(?:\[::\]:)?(\d+)\s*;",
                             r"(?m)^\s*listen\s+(?:\[::\]:)?(\d+)\s+ssl\b"):
@@ -672,9 +684,10 @@ def check(host, target, context, package=False):
             redirect = re.search(r"return\s+301\s+https://\$host(?::(\d+))?\$request_uri;", content)
             if not redirect or (redirect.group(1) or "443") != https_port:
                 raise ValueError("The existing HTTPS redirect and listener disagree; review them before upgrading")
+            if default_selfsigned_unbootstrapped:
+                return "Generated nginx configuration verified; the package will generate the default self-signed TLS certificate during installation."
             host.run(["/usr/sbin/nginx", "-t"])
-            cert = re.search(r"(?m)^\s*ssl_certificate\s+([^;\s]+)\s*;", content).group(1)
-            host.run(["/usr/bin/openssl", "x509", "-in", cert, "-noout", "-checkend", "0"])
+            host.run(["/usr/bin/openssl", "x509", "-in", certs["ssl_certificate"], "-noout", "-checkend", "0"])
             return "Generated nginx configuration and its existing TLS certificate/key are valid."
         if mode == "upgrade" and not host.exists("/etc/nginx/conf.d/houston-broadcaster.conf"):
             # Removing 2.5.5 on Debian/Ubuntu deletes the generated vhost; the upgrade leaves nginx alone,
@@ -768,7 +781,7 @@ def create_backup(host, report):
     if host.exists(vhost):
         for directive in ("ssl_certificate", "ssl_certificate_key"):
             match = re.search(r"(?m)^\s*" + directive + r"\s+([^;\s]+)\s*;", host.read(vhost))
-            if match:
+            if match and host.exists(match.group(1)):
                 shutil.copy2(match.group(1), backup + "/" + directive + ".pem")
                 os.chmod(backup + "/" + directive + ".pem", 0o600)
                 manifest[directive] = match.group(1)
