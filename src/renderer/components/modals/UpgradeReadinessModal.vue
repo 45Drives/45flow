@@ -99,7 +99,7 @@
             <details :open="!!error" class="text-sm">
                 <summary class="cursor-pointer font-medium">Manual verification for older or unreachable servers</summary>
                 <div class="mt-3 space-y-3">
-                    <p>If your package manager printed numbered upgrade steps, follow those; they use the checker from the package you tried to install.</p>
+                    <p>Updated server packages check server safety and back up settings automatically during a normal dnf or apt upgrade. No separate approval, app login or client IP is required. Older packages may still print approval steps; follow those until an updated package is available.</p>
                     <p>To check before installing, download the standalone checker and copy it to the server (requires Python 3.6+ and root access). Replace <code>YOUR_45FLOW_LOGIN</code> with your admin login and <code>YOUR_COMPUTER_IP</code> with the client IP as seen by the server. If shown, replace <code>TARGET_VERSION</code> and <code>APP_VERSION</code> with the exact package build and your installed app version.</p>
                     <div class="flex flex-wrap gap-2">
                         <FlowButton variant="secondary" size="sm" @click="downloadChecker">Download standalone checker</FlowButton>
@@ -109,7 +109,7 @@
                         </FlowButton>
                     </div>
                     <pre class="whitespace-pre-wrap break-all rounded-lg bg-default border border-default p-3 text-xs font-mono">{{ manualCommand }}</pre>
-                    <p class="text-muted">If the checker says BLOCKED, follow each <code>Next:</code> hint and check again. Once it says READY, review the warnings and rerun the same command with <code>--authorize</code> to save a backup and approval. Retry the exact package upgrade within 30 minutes.</p>
+                    <p class="text-muted">This optional check also reviews your sign-in account, network and app version. Resolve any server safety issues before updating. You can add <code>--authorize</code> to save an extra backup; updated packages do not require that approval and take a fresh backup before replacing files.</p>
                 </div>
             </details>
         </div>

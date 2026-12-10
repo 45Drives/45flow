@@ -138,6 +138,7 @@ describe('storage selection and restart', () => {
       if (url.endsWith('/candidates')) return { candidates: [{ path: '/srv', fstype: 'ext4', source: '/dev/sda', size: 10e9, avail: 5e9 }] }
       if (url.includes('/dirs?path=%2Fsrv') && !url.includes('45flow-data')) return { path: '/srv', dirs: [{ name: '45flow-data', path: '/srv/45flow-data' }] }
       if (url.includes('/dirs?')) return { path: '/srv/45flow-data', dirs: [] }
+      if (url.includes('/access?')) return { path: '/srv/45flow-data', accessible: true }
       if (url.includes('/impact?')) return { projects: [{ id: 2, name: 'Outside project' }], activeLinks: [{ title: 'Client review' }], transfers: [{ filename: 'Upload.mov' }] }
       if (url.endsWith('/root') && init?.method === 'POST') return { restartPending: true }
       if (url === '/api/setup/status') {
@@ -286,5 +287,89 @@ describe('storage selection and restart', () => {
     app = undefined
     expect(vi.getTimerCount()).toBe(0)
     sessionStorage.removeItem('storage-timeout')
+  })
+  it('pre-selects pendingPath after upgrade and polls async ZFS ACL grant with step-up confirmation', async () => {
+    vi.useFakeTimers()
+    let pollCalls = 0
+    const apiFetch = vi.fn(async (url, init) => {
+      if (url.endsWith('/candidates')) return { candidates: [{ path: '/srv', fstype: 'ext4' }, { path: '/tank', fstype: 'zfs', zfsDataset: 'tank' }] }
+      if (url.includes('/dirs?')) return { path: '/tank', dirs: [] }
+      if (url.includes('/access?') && !init?.method) {
+        return {
+          path: '/tank', accessible: false, canGrant: true, needsEnableAcl: true, mfaRequired: false,
+          zfs: { dataset: 'tank', acltype: 'off', affectedChildren: ['tank/data'] },
+        }
+      }
+      if (url === '/api/admin/storage/access' && init?.method === 'POST') {
+        return { ok: true, status: 'running', jobId: 'job-12345678', path: '/tank', zfsAclEnabled: true, dataset: 'tank', processed: 0, skipped: 0 }
+      }
+      if (url === '/api/admin/storage/access/jobs/job-12345678') {
+        if (++pollCalls === 1) return { ok: true, status: 'running', jobId: 'job-12345678', processed: 512, skipped: 12 }
+        return { ok: true, status: 'completed', jobId: 'job-12345678', processed: 1024, skipped: 12 }
+      }
+      if (url.includes('/impact?')) return { projects: [], activeLinks: [], transfers: [] }
+      throw new Error(url)
+    })
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp(StorageSetupPanel, {
+      apiFetch, wizard: true,
+      status: { ready: false, storageRoot: { configured: false, path: null, pendingPath: '/tank', fstype: null } },
+    })
+    const panel = app.mount(host)
+    await flush()
+    expect(host.querySelector('select').value).toBe('/tank')
+    expect(host.textContent).toContain('needs houston45 access')
+    expect(await panel.prepareContinue()).toBe(false)
+    await flush()
+    expect(host.textContent).toContain('acltype=off')
+    expect(host.textContent).toContain('tank/data')
+    expect(button('Grant access').disabled).toBe(true)
+
+    const checkbox = host.querySelector('input[type=checkbox]')
+    checkbox.checked = true
+    checkbox.dispatchEvent(new Event('change'))
+    const pw = host.querySelector('input[type=password]')
+    pw.value = 'admin-secret'
+    pw.dispatchEvent(new Event('input', { bubbles: true }))
+    await flush()
+    expect(button('Grant access').disabled).toBe(false)
+
+    button('Grant access').click()
+    await flush()
+    expect(apiFetch).toHaveBeenCalledWith('/api/admin/storage/access', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ path: '/tank', enableZfsAcl: true, password: 'admin-secret' }),
+    }))
+    expect(host.textContent).toContain('Updating folder permissions')
+
+    await vi.advanceTimersByTimeAsync(1000)
+    await flush()
+    expect(apiFetch).toHaveBeenCalledWith('/api/admin/storage/access/jobs/job-12345678', { headers: { 'X-Background-Request': '1' } })
+    expect(host.textContent).toContain('512 updated')
+
+    await vi.advanceTimersByTimeAsync(1000)
+    await flush()
+    expect(apiFetch).toHaveBeenCalledWith('/api/admin/storage/impact?path=%2Ftank')
+    expect(host.textContent).toContain('Confirm storage location')
+  })
+  it('shows the server message when storage access cannot be granted automatically', async () => {
+    const apiFetch = vi.fn(async url => {
+      if (url.endsWith('/candidates')) return { candidates: [{ path: '/remote', fstype: 'nfs4', network: true }] }
+      if (url.includes('/dirs?')) return { path: '/remote', dirs: [] }
+      if (url.includes('/access?')) {
+        return { path: '/remote', accessible: false, canGrant: false, reason: 'network_mount', message: '45Flow cannot change permissions on network storage.' }
+      }
+      throw new Error(url)
+    })
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp(StorageSetupPanel, { apiFetch, status: { ready: false } })
+    app.mount(host)
+    await flush()
+    button('Review storage change').click()
+    await flush()
+    expect(host.textContent).toContain('45Flow cannot change permissions on network storage.')
+    expect(button('Grant access')).toBeUndefined()
   })
 })

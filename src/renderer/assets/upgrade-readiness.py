@@ -1,10 +1,11 @@
 # Generated from the canonical Broadcaster upgrade checker. Do not edit this copy.
-# Source SHA256: fc52d1c77f8bf28a41a1400ac6ed71c924b729c42f1617b98785c780d52ec729
+# Source SHA256: 4928d8b719d5546ee158f811e29ab1e740717e2b6e311313f1aae407663dcdfb
 #!/usr/bin/python3
 """Standalone, Python 3.6-compatible preflight for 45Flow server upgrades.
 
-Inspection is read-only. --authorize explicitly snapshots state and records a
-short-lived approval; package scriptlets recheck it before replacing files.
+Inspection is read-only. --authorize explicitly snapshots state for app-driven
+updates. Package scriptlets check server safety and back up state automatically
+before replacing files, without requiring client-specific approval.
 """
 import argparse
 import datetime
@@ -36,7 +37,6 @@ VENDOR_ACCOUNT = "45drives"
 VENDOR_MARKER = "staff-45drives.json"
 APPROVAL_DIR = "/var/lib/houston-broadcaster/upgrade-readiness"
 APPROVAL = APPROVAL_DIR + "/approval.json"
-CONTEXT_CHECKS = ("staff", "other_staff", "network", "client")
 DEFAULT_NETWORKS = ("127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12",
                     "192.168.0.0/16", "100.64.0.0/10", "::1/128", "fc00::/7", "fe80::/10")
 PATH_KEYS = ("ROOT_DIR", "DB_FILE", "SW_DB_FILE", "HB_SECRETS_PATH", "LICENSE_CERT_PATH",
@@ -369,7 +369,7 @@ class Host:
                     raise ValueError("Signing/license state is malformed")
 
 
-def check(host, target, context):
+def check(host, target, context, package=False):
     findings = []
 
     def add(code, status, title, message, remedy="", command="", details=None):
@@ -471,6 +471,8 @@ def check(host, target, context):
             root = settings.get("project_root", "")
 
         def storage():
+            if (not root or root == "/") and not projects:
+                return "No 45Flow storage folder or projects are configured yet; choose a storage folder in 45Flow Server setup when ready."
             if not root or root == "/" or not os.path.isabs(root):
                 raise CheckIssue(
                     "No shared storage folder is set for 45Flow yet.",
@@ -504,15 +506,31 @@ def check(host, target, context):
                     command="sudo sqlite3 {} \"SELECT root_dir FROM projects;\"".format(shlex.quote(db_file)),
                     details=summarize_paths(missing))
             if not any(account.pw_name == "houston45" for account in host.accounts()):
-                return host.future_access(root, existing_projects, bool(env.get("ROOT_DIR")) and env.get("ROOT_DIR") != "/")
+                try:
+                    return host.future_access(root, existing_projects, bool(env.get("ROOT_DIR")) and env.get("ROOT_DIR") != "/")
+                except CheckIssue as issue:
+                    if not package:
+                        raise
+                    add("storage_access", "warning", "Storage access needs setup after updating",
+                        str(issue),
+                        "This will not block the update. After updating, open 45Flow and use Server setup > Storage to grant 45Flow access, or resolve it on the server.",
+                        command=issue.command, details=issue.details)
+                    return "Storage folder ({}) verified; grant houston45 access in 45Flow after updating.".format(root)
             try:
                 host.service_access(list(dict.fromkeys([root] + existing_projects)))
             except (OSError, ValueError, subprocess.SubprocessError):
-                raise CheckIssue(
+                issue = CheckIssue(
                     "The 45Flow service account (houston45) cannot read or write {} or one of its project folders.".format(root),
                     "Have your IT admin grant least-privilege POSIX ACL access to houston45 without changing share ownership (do not use chmod 777), then recheck.",
                     command="sudo setfacl -R -m u:houston45:rwX,d:u:houston45:rwX {}".format(shlex.quote(root)),
                 )
+                if not package:
+                    raise issue
+                add("storage_access", "warning", "Storage access needs setup after updating",
+                    str(issue),
+                    "This will not block the update. After updating, open 45Flow and use Server setup > Storage to grant 45Flow access, or resolve it on the server.",
+                    command=issue.command, details=issue.details)
+                return "Storage folder ({}) verified; grant houston45 access in 45Flow after updating.".format(root)
             return "Storage folder ({}) and {} active project(s) are ready for the update.".format(root, len(existing_projects))
         if configured:
             inspect("storage", "Storage and existing projects", storage,
@@ -520,7 +538,26 @@ def check(host, target, context):
         add("media_backup", "warning", "Verify media backups",
             "This update automatically backs up 45Flow's settings and database, not your video or project media files.",
             "Make sure your media drives are backed up and that existing share links open normally before installing.")
-    if mode == "upgrade":
+    def staff_group():
+        group_name = env.get("ADMIN_GROUP", "houston-broadcaster-admins")
+        if not re.fullmatch(r"[a-z_][a-z0-9_-]*\$?", group_name, flags=re.IGNORECASE):
+            raise ValueError("The configured staff group cannot be migrated")
+        group = host.group(group_name)
+        if not group and group_name != "houston-broadcaster-admins":
+            raise ValueError("The custom staff group does not exist and will not be created by the package")
+        return group_name, group
+
+    if mode == "upgrade" and package:
+        if configured:
+            inspect("staff_policy", "Administrator group configuration", lambda: staff_group() and "Verified.",
+                    "Create the configured custom staff group or correct ADMIN_GROUP before upgrading.")
+        admin_group = env.get("ADMIN_GROUP", "houston-broadcaster-admins")
+        add("access_review", "warning", "Administrator access after updating",
+            "Package upgrades do not require a 45Flow login, client address, app version or advance approval. "
+            "The package provisions its default staff group; existing staff bootstrap rules still apply.",
+            "Keep SSH or console access. After updating, verify staff sign-in from your trusted LAN/VPN. "
+            "If needed, explicitly add approved accounts to {} with usermod -aG; do not broaden network access.".format(admin_group))
+    if mode == "upgrade" and not package:
         def staff():
             username = context.get("user", "")
             if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,31}", username) or username.isdigit():
@@ -529,12 +566,7 @@ def check(host, target, context):
             account = next((entry for entry in accounts if entry.pw_name == username), None)
             if not account or account.pw_shell in NO_LOGIN or account.pw_shell not in host.read("/etc/shells").splitlines():
                 raise ValueError("The selected administrator is not a local account with a login shell")
-            group_name = env.get("ADMIN_GROUP", "houston-broadcaster-admins")
-            if not re.fullmatch(r"[a-z_][a-z0-9_-]*\$?", group_name, flags=re.IGNORECASE):
-                raise ValueError("The configured staff group cannot be migrated")
-            group = host.group(group_name)
-            if not group and group_name != "houston-broadcaster-admins":
-                raise ValueError("The custom staff group does not exist and will not be created by the package")
+            group_name, group = staff_group()
             members = set(group.gr_mem) | {entry.pw_name for entry in accounts if entry.pw_gid == group.gr_gid} if group else set()
 
             def admins():
@@ -696,7 +728,7 @@ def read_approval(target):
     return approval["context"]
 
 
-def authorize(host, report, context):
+def create_backup(host, report):
     protected(APPROVAL_DIR)
     os.makedirs(APPROVAL_DIR, mode=0o700, exist_ok=True)
     if os.stat(APPROVAL_DIR).st_mode & 0o077:
@@ -744,6 +776,11 @@ def authorize(host, report, context):
         json.dump(manifest, handle)
     with open(backup + "/report.json", "x") as handle:
         json.dump(report, handle)
+    return backup
+
+
+def authorize(host, report, context):
+    backup = create_backup(host, report)
     approval = dict(schemaVersion=1, policyVersion=POLICY_VERSION, targetVersion=report["targetVersion"],
                     createdAt=time.time(), context=context, backup=backup)
     temporary = APPROVAL + "." + uuid.uuid4().hex
@@ -774,28 +811,16 @@ def main():
     parser.add_argument("--json", action="store_true")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--authorize", action="store_true", help="Explicitly accept warnings, back up state and approve this target for 30 minutes")
-    modes.add_argument("--package-check", action="store_true", help="Revalidate the root-owned approval before package changes")
+    modes.add_argument("--package-check", action="store_true", help="Check server safety and back up state automatically before package changes")
     args = parser.parse_args()
     if os.geteuid() != 0:
         parser.exit(2, "Run with sudo python3: root is required to verify system configuration and access policy.\n")
     context = dict(user=args.user, clientAddress=args.client_address, clientVersion=args.client_version)
     try:
         host = Host()
-        report = check(host, args.target_version, context)
-        if args.package_check and report["installMode"] != "fresh":
-            try:
-                context = read_approval(args.target_version)
-            except (OSError, ValueError, KeyError, TypeError, sqlite3.Error) as error:
-                # Without an approval the package cannot know who will sign in, so those checks would
-                # only report confusing "unknown" blockers. They are rechecked during the approval step.
-                report["checks"] = [item for item in report["checks"] if item["code"] not in CONTEXT_CHECKS]
-                report["ready"] = False
-                report["checks"].append(dict(code="approval", status="blocked", title="Upgrade approval",
-                    message=("This update needs a one-time approval from an administrator before it can be installed. "
-                             + (str(error) if isinstance(error, ValueError) else "No approval was found.")),
-                    remedy="Follow the numbered steps printed below, then run the update again."))
-            else:
-                report = check(host, args.target_version, context)
+        report = check(host, args.target_version, context, package=args.package_check)
+        if args.package_check and report["ready"] and report["installMode"] != "fresh":
+            report["backup"] = create_backup(host, report)
         if args.authorize and report["ready"]:
             report["backup"] = authorize(host, report, context)
         if args.json:
@@ -811,8 +836,11 @@ def main():
                 if item.get("command"):
                     print("  Run: " + item["command"])
             if report.get("backup"):
-                print("Approved. Settings and database backed up to: " + report["backup"])
-                print("Now run the update again within the next 30 minutes.")
+                print("Settings and database backed up to: " + report["backup"])
+                if args.package_check:
+                    print("Server safety checks passed. Continuing the package update.")
+                else:
+                    print("Approved. Now run the update; the package will take a fresh backup before replacing files.")
             elif report["ready"] and not args.package_check:
                 print("Looks good. Read any WARNING items above, then run this same command again with --authorize added at the end.")
             elif not args.package_check:
@@ -822,7 +850,7 @@ def main():
         message = str(error) if isinstance(error, ValueError) else "Verification failed ({})".format(type(error).__name__)
         report = dict(schemaVersion=1, policyVersion=POLICY_VERSION, targetVersion=args.target_version,
                       ready=False, checks=[dict(code="verification", status="blocked", title="Manual verification required",
-                      message=message, remedy="Run the bundled checker as root with --user, --client-address and --client-version. Resolve every blocker, then rerun with --authorize. Keep the old server running.")])
+                      message=message, remedy="Resolve the reported server or backup failure, then retry the package update. Keep the old server running; do not delete existing state, backups or migration journals.")])
         print(json.dumps(report) if args.json else "Upgrade BLOCKED: " + message, file=sys.stdout if args.json else sys.stderr)
         return 2
 

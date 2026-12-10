@@ -15,6 +15,14 @@ describe('version handshake', () => {
         expect(evaluateCompat(null, { clientVersion: '1.0.12', minServerVersion: null })).toEqual({ ok: true })
     })
 
+    it('keeps legacy servers accessible with the shipped client policy', async () => {
+        expect(await checkServerCompat(async () => json(404, {}))).toEqual({ ok: true })
+        expect(await checkServerCompat(async () => json(200, { version: '2.5.6' }))).toEqual({ ok: true })
+        expect(await checkServerCompat(async () => json(200, { version: '2.6.2', minClientVersion: '999.0.0' }),
+            { clientVersion: '1.0.14' }))
+            .toMatchObject({ ok: false, reason: 'client_update_required' })
+    })
+
     it('blocks a server older than the minimum, or one that predates the handshake', () => {
         const options = { clientVersion: '1.0.12', minServerVersion: '3.0.0' }
         expect(evaluateCompat({ version: '2.6.0' }, options)).toMatchObject({ ok: false, reason: 'server_update_required' })

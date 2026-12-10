@@ -3,7 +3,7 @@ import { BACKGROUND_REQUEST } from '../background-request'
 
 export interface SetupStatus {
   ready: boolean
-  storageRoot?: { configured: boolean; path: string; fstype: string }
+  storageRoot?: { configured: boolean; path: string; pendingPath?: string; fstype: string }
   adminGroup?: { required: boolean; exists: boolean; members: string[]; currentUserIsMember: boolean }
   malwareScan?: { required: boolean; scannerAvailable: boolean; locked: boolean; scanner?: 'clamscan' | 'clamd' | null; definitionsAvailable?: boolean; detail?: string | null }
   shareAddress?: { externalBase: string | null; httpsPort: number }

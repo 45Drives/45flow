@@ -1,6 +1,9 @@
 <template>
   <section class="space-y-3" aria-label="Storage">
     <p class="text-sm text-muted">Choose the main storage location for 45Flow. Project folders are chosen separately and must be inside this location.</p>
+    <FlowNotice v-if="!status?.storageRoot?.configured && status?.storageRoot?.pendingPath" tone="warning" size="sm">
+      Your previous storage folder (<code>{{ status.storageRoot.pendingPath }}</code>) needs <code>houston45</code> access before it can be activated. Choose {{ wizard ? 'Next' : 'Review storage change' }} to grant access and finish setup.
+    </FlowNotice>
     <FlowNotice v-if="error" tone="danger" size="sm" live>{{ error }}</FlowNotice>
     <FlowNotice v-if="restarting" tone="info" live title="Waiting for the server">
       The storage change restarts the server. Keep this window open while it reconnects.
@@ -38,6 +41,53 @@
         </SettingsSaveBar>
       </template>
     </template>
+    <FlowModal v-model="grantingAccess" title="Grant 45Flow access?" :busy="grantBusy || grantJobRunning" size="lg">
+      <div class="space-y-3">
+        <FlowNotice v-if="grantError" tone="danger" size="sm" live>{{ grantError }}</FlowNotice>
+        <FlowNotice v-if="grantJobRunning" tone="info" size="sm" live title="Updating folder permissions">
+          Applying <code>houston45</code> access to <code class="break-all">{{ path }}</code>…
+          <span v-if="grantProcessed > 0 || grantSkipped > 0">
+            {{ (grantProcessed + grantSkipped).toLocaleString() }} items checked
+            <template v-if="grantProcessed > 0">({{ grantProcessed.toLocaleString() }} updated)</template>.
+          </span>
+          Large media libraries can take a few minutes. Keep this window open while it finishes.
+        </FlowNotice>
+        <template v-else>
+          <p class="text-sm">
+            The <code>houston45</code> service account does not yet have read, write and traversal access to <code class="break-all">{{ path }}</code>.
+            45Flow can add a journaled POSIX ACL entry for <code>houston45</code> without changing file ownership.
+          </p>
+          <FlowNotice v-if="accessInfo?.needsEnableAcl && accessInfo.zfs" tone="warning" size="sm" title="ZFS POSIX ACLs are turned off">
+            Dataset <code>{{ accessInfo.zfs.dataset }}</code> currently has <code>acltype=off</code>.
+            Enabling <code>acltype=posixacl</code> allows ACL entries to be stored without changing existing file owners or permissions.
+            <template v-if="accessInfo.zfs.affectedChildren?.length">
+              Child datasets inheriting the default setting will also switch to POSIX ACLs:
+              <code class="break-all">{{ accessInfo.zfs.affectedChildren.join(', ') }}</code>.
+            </template>
+          </FlowNotice>
+          <label v-if="accessInfo?.needsEnableAcl && accessInfo.zfs" class="flex gap-2 items-start text-sm">
+            <input v-model="grantZfsConfirmed" type="checkbox" :disabled="grantBusy" />
+            <span>Enable POSIX ACLs (<code>acltype=posixacl</code>) on ZFS dataset <code>{{ accessInfo.zfs.dataset }}</code>.</span>
+          </label>
+          <FlowField label="Administrator password">
+            <template #default="{ id, describedBy }">
+              <input :id="id" v-model="grantPassword" :aria-describedby="describedBy" type="password" autocomplete="current-password"
+                :disabled="grantBusy" class="input-textlike w-full px-3 py-2" @keydown.enter.prevent="canSubmitGrant && submitGrantAccess()" />
+            </template>
+          </FlowField>
+          <FlowField v-if="accessInfo?.mfaRequired" label="Two-step sign-in code">
+            <template #default="{ id, describedBy }">
+              <input :id="id" v-model="grantMfaCode" :aria-describedby="describedBy" type="text" inputmode="numeric" autocomplete="one-time-code"
+                :disabled="grantBusy" class="input-textlike w-full px-3 py-2" @keydown.enter.prevent="canSubmitGrant && submitGrantAccess()" />
+            </template>
+          </FlowField>
+        </template>
+      </div>
+      <template #footer>
+        <FlowButton variant="dismiss" :disabled="grantBusy || grantJobRunning" @click="grantingAccess = false">Cancel</FlowButton>
+        <FlowButton v-if="!grantJobRunning" variant="primary" :disabled="!canSubmitGrant" @click="submitGrantAccess">Grant access &amp; continue</FlowButton>
+      </template>
+    </FlowModal>
     <FlowModal v-model="confirming" title="Change storage location?" :busy="busy" size="lg">
       <p class="text-sm mb-3">Use <code class="break-all">{{ path }}</code> as the main storage location for 45Flow? The server will restart. Existing files are not moved.</p>
       <template v-for="group in impactGroups" :key="group.label">
@@ -70,6 +120,18 @@ import FolderPicker from '../FolderPicker.vue'
 import SettingsSaveBar from '../SettingsSaveBar.vue'
 
 type Candidate = { path: string; fstype: string; source: string; size: number | string; avail: number | string; network?: boolean; zfsDataset?: string }
+type AccessInspection = {
+  path: string
+  accessible: boolean
+  fstype?: string
+  network?: boolean
+  canGrant?: boolean
+  needsEnableAcl?: boolean
+  reason?: string
+  message?: string
+  mfaRequired?: boolean
+  zfs?: { dataset: string; acltype: string; acltypeSource?: string; xattr?: string; affectedChildren?: string[] }
+}
 const props = defineProps<{ apiFetch: ReturnType<typeof useApi>['apiFetch']; status: SetupStatus | null; persistenceKey?: string; wizard?: boolean }>()
 const emit = defineEmits<{ refreshed: [status: SetupStatus]; restarting: [value: boolean]; 'can-continue': [value: boolean] }>()
 const candidates = ref<Candidate[]>([])
@@ -83,6 +145,17 @@ const error = ref('')
 const restarting = ref(false)
 const confirming = ref(false)
 const acknowledged = ref(false)
+const grantingAccess = ref(false)
+const grantBusy = ref(false)
+const grantJobRunning = ref(false)
+const grantProcessed = ref(0)
+const grantSkipped = ref(0)
+const grantError = ref('')
+const grantPassword = ref('')
+const grantMfaCode = ref('')
+const grantZfsConfirmed = ref(false)
+const accessInfo = ref<AccessInspection | null>(null)
+let grantPollTimer: ReturnType<typeof setTimeout> | undefined
 const impact = ref<{ projects: any[]; activeLinks: any[]; transfers: any[] }>({ projects: [], activeLinks: [], transfers: [] })
 const impactGroups = computed(() => [
   { label: 'Projects outside the new root', items: impact.value.projects },
@@ -91,8 +164,14 @@ const impactGroups = computed(() => [
 ])
 const selectedCandidate = computed(() => candidates.value.find(item => item.path === anchor.value))
 const selectedPath = () => '/' + path.value.replace(/^\/+|\/+$/g, '')
-const changed = computed(() => !props.status?.storageRoot?.configured || selectedPath() !== props.status.storageRoot.path.replace(/\/+$/, ''))
-const canContinue = computed(() => browserReady.value && !!anchor.value && !busy.value && !restarting.value && !confirming.value)
+const changed = computed(() => !props.status?.storageRoot?.configured || selectedPath() !== (props.status.storageRoot.path || '').replace(/\/+$/, ''))
+const canContinue = computed(() => browserReady.value && !!anchor.value && !busy.value && !restarting.value && !confirming.value && !grantingAccess.value)
+const canSubmitGrant = computed(() =>
+  !grantBusy.value
+  && grantPassword.value.length > 0
+  && (!accessInfo.value?.needsEnableAcl || grantZfsConfirmed.value)
+  && (!accessInfo.value?.mfaRequired || grantMfaCode.value.trim().length > 0),
+)
 watch(canContinue, value => emit('can-continue', value), { immediate: true })
 let timer: ReturnType<typeof setTimeout> | undefined
 let disposed = false
@@ -114,7 +193,9 @@ async function loadCandidates() {
     const data = await props.apiFetch('/api/admin/storage/candidates')
     candidates.value = (data.candidates || []).sort((a: Candidate, b: Candidate) => Number(!!b.zfsDataset || b.fstype === 'zfs') - Number(!!a.zfsDataset || a.fstype === 'zfs') || a.path.localeCompare(b.path))
     if (candidates.value.some(item => item.path === anchor.value)) return
-    const current = props.status?.storageRoot?.configured ? props.status.storageRoot.path.replace(/\/+$/, '') : ''
+    const current = props.status?.storageRoot?.configured
+      ? (props.status.storageRoot.path || '').replace(/\/+$/, '')
+      : (props.status?.storageRoot?.pendingPath || '').replace(/\/+$/, '')
     const match = candidates.value.filter(item => current === item.path || current.startsWith(item.path + '/')).sort((a, b) => b.path.length - a.path.length)[0]
     const candidate = match || candidates.value[0]
     if (candidate) browse(candidate.path, match ? current : candidate.path)
@@ -135,14 +216,100 @@ async function prepareContinue() {
   return false
 }
 defineExpose({ prepareContinue })
+async function loadImpactAndConfirm() {
+  const data = await props.apiFetch(`/api/admin/storage/impact?path=${encodeURIComponent(path.value)}`)
+  impact.value = { projects: data.projects || [], activeLinks: data.activeLinks || [], transfers: [...(data.transfers || data.runningTransfers || []), ...(data.runningJobs || [])] }
+  acknowledged.value = false
+  confirming.value = true
+}
+async function inspectStorageAccess(): Promise<AccessInspection | null> {
+  try {
+    return await props.apiFetch(`/api/admin/storage/access?path=${encodeURIComponent(path.value)}`)
+  } catch (e: any) {
+    // Older servers do not expose /api/admin/storage/access; fall back to standard review.
+    if (e?.status === 404) return null
+    throw e
+  }
+}
 async function review() {
   await action(async () => {
     path.value = selectedPath()
-    const data = await props.apiFetch(`/api/admin/storage/impact?path=${encodeURIComponent(path.value)}`)
-    impact.value = { projects: data.projects || [], activeLinks: data.activeLinks || [], transfers: [...(data.transfers || data.runningTransfers || []), ...(data.runningJobs || [])] }
-    acknowledged.value = false
-    confirming.value = true
+    const access = await inspectStorageAccess()
+    if (access && access.accessible === false) {
+      if (!access.canGrant) {
+        error.value = access.message || '45Flow cannot grant access to this folder automatically.'
+        return
+      }
+      accessInfo.value = access
+      grantPassword.value = ''
+      grantMfaCode.value = ''
+      grantZfsConfirmed.value = false
+      grantError.value = ''
+      grantJobRunning.value = false
+      grantProcessed.value = 0
+      grantSkipped.value = 0
+      grantingAccess.value = true
+      return
+    }
+    await loadImpactAndConfirm()
   })
+}
+async function pollGrantJob(jobId: string) {
+  if (disposed || !grantJobRunning.value) return
+  try {
+    const data = await props.apiFetch(`/api/admin/storage/access/jobs/${encodeURIComponent(jobId)}`, { headers: BACKGROUND_REQUEST })
+    if (disposed || !grantJobRunning.value) return
+    grantProcessed.value = Number(data?.processed || 0)
+    grantSkipped.value = Number(data?.skipped || 0)
+    if (data?.status === 'completed') {
+      grantJobRunning.value = false
+      grantingAccess.value = false
+      await action(loadImpactAndConfirm)
+      return
+    }
+    if (data?.status === 'failed') {
+      grantJobRunning.value = false
+      grantError.value = data?.error || 'Could not update folder permissions.'
+      return
+    }
+  } catch (e: any) {
+    if (disposed) return
+    grantJobRunning.value = false
+    grantError.value = e?.message || 'Lost contact while updating folder permissions. Try again.'
+    return
+  }
+  grantPollTimer = setTimeout(() => { void pollGrantJob(jobId) }, 1000)
+}
+async function submitGrantAccess() {
+  if (!canSubmitGrant.value) return
+  grantBusy.value = true
+  grantError.value = ''
+  try {
+    const result = await props.apiFetch('/api/admin/storage/access', {
+      method: 'POST',
+      body: JSON.stringify({
+        path: path.value,
+        enableZfsAcl: Boolean(accessInfo.value?.needsEnableAcl && grantZfsConfirmed.value),
+        password: grantPassword.value,
+        ...(accessInfo.value?.mfaRequired ? { mfaCode: grantMfaCode.value.trim() } : {}),
+      }),
+    })
+    grantPassword.value = ''
+    grantMfaCode.value = ''
+    if (result?.status === 'running' && result?.jobId) {
+      grantProcessed.value = Number(result.processed || 0)
+      grantSkipped.value = Number(result.skipped || 0)
+      grantJobRunning.value = true
+      grantPollTimer = setTimeout(() => { void pollGrantJob(result.jobId) }, 1000)
+      return
+    }
+    grantingAccess.value = false
+    await action(loadImpactAndConfirm)
+  } catch (e: any) {
+    grantError.value = e?.message || 'Could not grant storage access. Try again.'
+  } finally {
+    grantBusy.value = false
+  }
 }
 async function apply() {
   await action(async () => {
@@ -186,5 +353,5 @@ onMounted(() => {
     void checkRestart()
   } else void loadCandidates()
 })
-onBeforeUnmount(() => { disposed = true; if (timer) clearTimeout(timer) })
+onBeforeUnmount(() => { disposed = true; if (timer) clearTimeout(timer); if (grantPollTimer) clearTimeout(grantPollTimer) })
 </script>

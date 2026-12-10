@@ -1,6 +1,6 @@
 # Prepare a Broadcaster upgrade
 
-The app checks each server connection, not just whether the desktop app was installed or updated. A new app can connect to an old server, and different servers can need different preparation.
+The app checks each server connection, not just whether the desktop app was installed or updated. The client does not require Broadcaster 2.6.2 to sign in: older servers remain accessible, though newer features may require a server update. Servers can still enforce their own minimum client version.
 
 The bundled checker covers Broadcaster package builds from **2.6.1 onward** under the 2.6.1 upgrade policy. It runs on Python 3.6+ with the standard library. Readiness is a conservative preflight, not a guarantee against hardware failure, package-manager failure, or every possible filesystem configuration.
 
@@ -16,9 +16,13 @@ A genuine expired-session response still uses normal session recovery/sign-out. 
 
 ## Older servers and manual package upgrades
 
-If your package manager refused the upgrade and printed numbered steps, follow those first. The package saves its own checker to a root-only location (normally `/var/lib/houston-broadcaster/upgrade-readiness/check-upgrade.py`). The printed command uses the exact build it tried to install and can fill in the login and client address from your terminal session. Verify both against the account and computer you use for 45Flow, and replace any uppercase placeholders.
+Updated server packages support a normal `dnf upgrade houston-broadcaster` or `apt install --only-upgrade houston-broadcaster`. Before replacing files, they check server-side migration safety and automatically create a fresh, verified database/configuration backup. There is no separate approval step, 30-minute retry window, required sign-in account, client address or app version for this package-manager path. Keep SSH/console access and verify staff sign-in and trusted-network access after updating.
 
-To check before installing on a server that cannot review the target in the app, download the standalone checker from the review dialog, copy it to the server, and run it there. Replace `YOUR_45FLOW_LOGIN`, `YOUR_COMPUTER_IP`, and `APP_VERSION` with your administrator login, client source address as seen by the server, and installed 45Flow app version:
+Corrupt databases, failed backups, insufficient backup space, unsafe storage access or migrations, and configurations that cannot be preserved still stop the package update. Do not bypass these checks or delete existing state to proceed. The package provisions the default staff group itself; it need not exist before upgrading. Media and full-machine backups remain your responsibility.
+
+Already-published packages keep their embedded approval behavior until a rebuilt release replaces them. If an older package prints approval steps, follow those instructions for that package. Merely replacing the installed checker will not change its embedded pre-transaction hook.
+
+For an optional check that also evaluates a specific administrator's sign-in, network and app compatibility, download the standalone checker from the review dialog, copy it to the server, and run it there. Replace `YOUR_45FLOW_LOGIN`, `YOUR_COMPUTER_IP`, and `APP_VERSION` with your administrator login, client source address as seen by the server, and installed 45Flow app version:
 
 ```sh
 sudo python3 ./upgrade-readiness.py --target-version 2.6.2-2 --user YOUR_45FLOW_LOGIN --client-address YOUR_COMPUTER_IP --client-version APP_VERSION
@@ -34,7 +38,7 @@ If the checker says `BLOCKED`, follow the `Next:` hints and rerun the check. Whe
 sudo python3 ./upgrade-readiness.py --target-version 2.6.2-2 --user YOUR_45FLOW_LOGIN --client-address YOUR_COMPUTER_IP --client-version APP_VERSION --authorize
 ```
 
-This explicitly creates a private state backup and a root-owned approval valid for 30 minutes. Retry the upgrade for that exact package build within that window. Debian's pre-install hook and RPM's pre-transaction hook independently recheck the new checker and the approval before replacing Broadcaster files. They do not execute the old installed checker, which may be missing or out of date. Reinstalling over retained state is treated as an upgrade. Only genuinely fresh installations skip upgrade approval.
+This explicitly creates an additional private state backup and a root-owned approval valid for 30 minutes for older package hooks. Updated Debian pre-install and RPM pre-transaction hooks do not require that approval or a retry window; they rerun server-side checks and create a fresh backup themselves. They do not execute the old installed checker, which may be missing or out of date. Reinstalling over retained state is treated as an upgrade. Only genuinely fresh installations skip upgrade backups.
 
 Do not pass `--authorize` until you understand the warnings. There is no force switch or environment-variable bypass. A failed or unsupported check requires preparation or a supported manual migration, not deleting state until it appears fresh.
 
@@ -70,7 +74,7 @@ Do not use `chmod 777`, recursive ownership changes, or an unrestricted service 
 
 The chosen account must be a local account with a permitted login shell and usable, unexpired PAM password. Verify `sudo chage -l YOUR_ADMIN` and test sign-in before proceeding. MFA, directory-service availability, and custom PAM policies still need operational verification.
 
-The named recovery administrator must already be explicitly enrolled before the checker can approve an upgrade; it does not depend on automatic enrollment succeeding later. Review all staff accounts. If the default staff group is absent, create it explicitly; then add only approved administrators:
+Optional manual/app checks verify the named recovery administrator's enrollment or eligibility for the one-time bootstrap described below. Normal package upgrades do not require naming an administrator, and activation provisions the default staff group. If you want to enroll accounts explicitly before updating, create the group if absent, then add only approved administrators:
 
 ```sh
 sudo groupadd --system houston-broadcaster-admins
@@ -99,7 +103,7 @@ Use the system `/usr/bin/node` at version 22 or newer, not an nvm-only runtime. 
 
 ## Backup, failure and recovery
 
-Authorization prints the private backup directory under `/var/lib/houston-broadcaster/upgrade-readiness/`. It contains SQLite online backups (including committed WAL data), configuration/environment/nginx copies, actual TLS certificate/key copies, signing/license state, a report and a manifest identifying the original database paths. It is not a media backup or a full machine snapshot.
+Automatic package backup and optional authorization print a new private backup directory under `/var/lib/houston-broadcaster/upgrade-readiness/`. It contains SQLite online backups (including committed WAL data), configuration/environment/nginx copies, actual TLS certificate/key copies, signing/license state, a report and a manifest identifying the original database paths. Neither replaces previous backups or migration journals. It is not a media backup or a full machine snapshot.
 
 Keep this directory private and retain the original package and a machine snapshot where possible. Do not attach backups or approvals to support tickets: they can contain credentials and signing keys. Authorization does not stop writes to the running application; take a maintenance-window snapshot immediately before the actual transaction if a precise rollback point is required.
 
