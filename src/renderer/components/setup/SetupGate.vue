@@ -6,6 +6,7 @@
   <FirstRunSetup v-else-if="status && admin" :key="connectionId" :status="status" :connection-id="connectionId" :persistence-key="persistenceKey" @refreshed="status = $event" @complete="complete" />
   <div v-else class="p-6" :class="error || status ? 'max-w-xl mx-auto space-y-4' : 'flex h-full w-full flex-col items-center justify-center gap-4'">
     <FlowNotice v-if="error" tone="danger" title="Could not check server setup">{{ error }}</FlowNotice>
+    <FlowNotice v-else-if="status?.storageUnavailable" tone="warning" title="Storage is unavailable">45Flow's storage folder is missing or not mounted on this server. Ask your administrator to restore it.</FlowNotice>
     <FlowNotice v-else-if="status" tone="info">Server setup is not finished. Ask your administrator.</FlowNotice>
     <p v-else class="flex items-center gap-3 text-sm text-muted" role="status" aria-live="polite">
       <ArrowPathIcon class="h-5 w-5 motion-safe:animate-spin" aria-hidden="true" />

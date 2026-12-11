@@ -1,5 +1,5 @@
 # Generated from the canonical Broadcaster upgrade checker. Do not edit this copy.
-# Source SHA256: 4928d8b719d5546ee158f811e29ab1e740717e2b6e311313f1aae407663dcdfb
+# Source SHA256: ab4677c562ce020885c6a352a9fac16eb7a4a720b64b64ba8db478ed0894c357
 #!/usr/bin/python3
 """Standalone, Python 3.6-compatible preflight for 45Flow server upgrades.
 
@@ -174,7 +174,9 @@ class Host:
             protected(file)
             lines = [line.strip() for line in self.read(file).splitlines()
                      if line.strip() and not line.lstrip().startswith("#")]
-            if lines != ["[Service]", "ReadWritePaths=", "ReadWritePaths=/var/lib/45flow " + result.get("ROOT_DIR", "")]:
+            root = result.get("ROOT_DIR", "")
+            if lines not in (["[Service]", "ReadWritePaths=", "ReadWritePaths=/var/lib/45flow " + root],
+                             ["[Service]", "ReadWritePaths=", "ReadWritePaths=/var/lib/45flow -" + root]):
                 raise ValueError("The storage override differs from the managed sandbox grant")
         # Explicit systemd Environment assignments are overridden by EnvironmentFile.
         direct = dict(word.split("=", 1) for word in shlex.split(fields.get("Environment", "")) if "=" in word)
@@ -414,9 +416,11 @@ def check(host, target, context, package=False):
             ["/var/lib/45flow/studioShare.db", "/var/lib/45flow/storageWizard.db"]):
         add("partial_migration", "blocked", "Incomplete state migration", "Migrated databases exist without their managed environment.",
             "Keep the existing server running. Have an administrator reconcile the retained and migrated state before attempting another upgrade.")
+    # 45Flow writes houston-apps.json just before installing the package, so registration
+    # alone (no package, config, database or nginx site) is still a fresh install.
     mode = "upgrade" if installed or any(host.exists(file) for file in files + [
         "/var/lib/45flow/studioShare.db", "/var/lib/45flow/storageWizard.db",
-        CONFIG, "/etc/45drives/houston-apps.json", "/etc/nginx/conf.d/houston-broadcaster.conf"]) else "fresh"
+        CONFIG, "/etc/nginx/conf.d/houston-broadcaster.conf"]) else "fresh"
     settings, projects = {}, []
     apps = []
     if host.exists("/etc/45drives/houston-apps.json"):
@@ -427,7 +431,7 @@ def check(host, target, context, package=False):
         except (OSError, ValueError, KeyError) as error:
             add("registration", "blocked", "Registered applications", "App registration could not be verified.",
                 "Restore /etc/45drives/houston-apps.json from backup or have your administrator repair it.")
-    flow = "45flow" in apps or (not host.exists("/etc/45drives/houston-apps.json") and host.exists(db_file))
+    flow = mode == "upgrade" and ("45flow" in apps or (not host.exists("/etc/45drives/houston-apps.json") and host.exists(db_file)))
     if mode == "fresh":
         add("installation", "pass", "Fresh installation", "No existing Broadcaster installation or databases were found. No upgrade approval is needed.")
     else:
@@ -482,11 +486,20 @@ def check(host, target, context, package=False):
                     or os.path.normpath(root) != root
                     or any(root == parent or root.startswith(parent + "/") for parent in
                            ("/etc", "/usr", "/var", "/boot", "/root", "/home", "/opt", "/proc", "/sys", "/dev", "/run", "/tmp"))
-                    or os.path.realpath(root) != root or not os.path.isdir(root)):
+                    or os.path.realpath(root) != root
+                    or (not os.path.isdir(root) and os.path.lexists(root))):
                 raise CheckIssue(
                     "The configured storage folder ({}) cannot be used in 45Flow 2.6.1 or later.".format(root),
                     "Since 2.6.1, 45Flow cannot use system folders like /home, /var, or /opt for media storage. Have your IT admin move projects into a dedicated storage folder (such as under /mnt or /tank) and update the storage folder in Settings.",
                 )
+            # Broadcaster keeps running without its storage (files return 503), so a
+            # destroyed pool or unmounted drive should not block the update.
+            if not os.path.isdir(root):
+                add("storage_unavailable", "warning", "45Flow storage folder is missing",
+                    "The configured storage folder ({}) does not exist or is not mounted.".format(root),
+                    "This will not block the update. 45Flow file features stay unavailable until you remount the storage or choose a new storage folder in 45Flow Server setup.",
+                    command="ls -ld {}".format(shlex.quote(root)))
+                return "Storage folder ({}) is missing; 45Flow file features stay unavailable until it is restored.".format(root)
             outside = [file for file in projects if not os.path.isabs(file)
                        or os.path.commonpath([root, os.path.realpath(file)]) != root]
             if outside:

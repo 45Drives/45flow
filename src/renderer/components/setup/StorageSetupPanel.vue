@@ -1,6 +1,9 @@
 <template>
   <section class="space-y-3" aria-label="Storage">
     <p class="text-sm text-muted">Choose the main storage location for 45Flow. Project folders are chosen separately and must be inside this location.</p>
+    <FlowNotice v-if="status?.storageRoot?.unavailable" tone="danger" size="sm" title="Storage folder is missing">
+      The 45Flow storage folder (<code>{{ status.storageRoot.unavailablePath }}</code>) does not exist or is not mounted, so file features are turned off. Remount the drive or pool and restart 45Flow on the server, or choose a new storage location below.
+    </FlowNotice>
     <FlowNotice v-if="!status?.storageRoot?.configured && status?.storageRoot?.pendingPath" tone="warning" size="sm">
       Your previous storage folder (<code>{{ status.storageRoot.pendingPath }}</code>) needs <code>houston45</code> access before it can be activated. Choose {{ wizard ? 'Next' : 'Review storage change' }} to grant access and finish setup.
     </FlowNotice>

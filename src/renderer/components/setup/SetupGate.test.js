@@ -128,6 +128,13 @@ describe('setup gate by server status and role', () => {
     if (ready) expect(host.querySelector('[data-content]')).not.toBeNull()
     else expect(host.textContent).toContain('Ask your administrator')
   })
+  it('tells non-admins when the server storage folder is missing', async () => {
+    mocks.activeConnection.value.token = token(['open'])
+    mocks.apiFetch.mockResolvedValue({ ready: false, storageUnavailable: true })
+    await mount()
+    expect(host.textContent).toContain('storage folder is missing or not mounted')
+    expect(host.textContent).not.toContain('Server setup is not finished')
+  })
   it('keeps content blocked on a failed status check and allows retry', async () => {
     mocks.apiFetch.mockRejectedValueOnce(new Error('Connection interrupted'))
     await mount()
