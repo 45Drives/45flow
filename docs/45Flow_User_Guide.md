@@ -943,7 +943,7 @@ Live status of the servers this app is connected to. Click **Refresh** to update
 
 Reopen setup, or clean up leftover files and records on the server.
 
-**Setup wizard** — **Run setup again** reopens the four-step wizard (Storage, Staff users, Sharing settings, Projects) on this computer or browser. Nothing is reset or deleted, and you don't need to create another project if one already exists. In the **Projects** step, use the pencil button to edit a project's name, folder or notes, or the trash button to delete its 45Flow record (its folder, files and existing links are kept).
+**Setup wizard** — **Run setup again** reopens the wizard on this computer or browser: Storage, Staff users, Sharing settings, optional Email (SMTP), and Projects. Skip email setup if you don't need it yet; you can configure it later in **Settings → Mail**. Nothing is reset or deleted, and you don't need to create another project if one already exists. In the **Projects** step, use the pencil button to edit a project's name, folder or notes, or the trash button to delete its 45Flow record (its folder, files and existing links are kept).
 
 **Existing videos** — **Make proxy files for existing videos** queues the server's proxy sizes (see [New Link Defaults](#new-link-defaults)) for videos uploaded before those sizes were chosen. Videos that already have them, or that chose their own sizes, are skipped. Click **Start**; it runs in the background and you can close Settings.
 

@@ -19,6 +19,9 @@ vi.mock('./SetupSettingsPanel.vue', () => ({
 vi.mock('./ShareSetupPanel.vue', () => ({
   default: { props: ['status'], template: '<div data-sharing>Sharing settings</div>' },
 }))
+vi.mock('../AdminSmtpPanel.vue', () => ({
+  default: { props: ['connectionId'], template: '<div data-smtp :data-connection="connectionId">Email settings</div>' },
+}))
 vi.mock('../modals/CreateProjectModal.vue', () => ({
   default: {
     props: ['modelValue', 'storageRoot', 'project'], emits: ['created', 'saved'],
@@ -78,7 +81,7 @@ describe('first-run setup', () => {
 
   it('lets existing projects satisfy the final step when reviewing setup', async () => {
     const complete = await mount(true, undefined, 3)
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 4; i++) {
       button('Next').click()
       await flush()
     }
@@ -115,19 +118,24 @@ describe('first-run setup', () => {
     expect(host.querySelector('[data-panel="staff"]')).not.toBeNull()
   })
 
-  it('keeps the wizard to four steps and requires the first project', async () => {
+  it('offers optional SMTP setup and requires the first project', async () => {
     const complete = await mount(true)
     button('Next').click()
     await flush()
-    expect(host.textContent).toContain('Step 2 of 4')
+    expect(host.textContent).toContain('Step 2 of 5')
     expect(host.querySelector('[data-panel="staff"]')).not.toBeNull()
     button('Skip for now').click()
     await flush()
-    expect(host.textContent).toContain('Step 3 of 4')
+    expect(host.textContent).toContain('Step 3 of 5')
     expect(host.querySelector('[data-sharing]')).not.toBeNull()
+    button('Next').click()
+    await flush()
+    expect(host.textContent).toContain('Step 4 of 5')
+    expect(host.querySelector('[data-smtp]')).not.toBeNull()
+    expect(button('Skip for now')).toBeDefined()
     button('Skip for now').click()
     await flush()
-    expect(host.textContent).toContain('Step 4 of 4')
+    expect(host.textContent).toContain('Step 5 of 5')
     expect(button('Skip for now')).toBeUndefined()
     expect(button('Finish setup')).toBeUndefined()
     expect(complete).not.toHaveBeenCalled()
@@ -152,7 +160,7 @@ describe('first-run setup', () => {
   })
   it('edits listed projects and removes them only after confirmation, keeping files and links', async () => {
     const complete = await mount(true, undefined, 1)
-    for (let i = 0; i < 3; i++) { button('Next').click(); await flush() }
+    for (let i = 0; i < 4; i++) { button('Next').click(); await flush() }
     host.querySelector('[aria-label="Edit Existing 1"]').click()
     await flush()
     button('Save project').click()
@@ -183,7 +191,7 @@ describe('first-run setup', () => {
   })
   it('preserves the project and shows an error when removal fails', async () => {
     await mount(true, undefined, 1)
-    for (let i = 0; i < 3; i++) { button('Next').click(); await flush() }
+    for (let i = 0; i < 4; i++) { button('Next').click(); await flush() }
     mocks.apiFetch.mockRejectedValueOnce(new Error('Delete denied'))
     host.querySelector('[aria-label="Delete Existing 1"]').click()
     await flush()
@@ -196,7 +204,7 @@ describe('first-run setup', () => {
   it('shows a load error instead of trusting a stale project count and supports retry', async () => {
     await mount(true, undefined, 1)
     mocks.apiFetch.mockRejectedValueOnce(new Error('Projects unavailable'))
-    for (let i = 0; i < 3; i++) { button('Next').click(); await flush() }
+    for (let i = 0; i < 4; i++) { button('Next').click(); await flush() }
     expect(host.textContent).toContain('Projects unavailable')
     expect(button('Finish setup')).toBeUndefined()
     button('Refresh projects').click()
@@ -214,23 +222,26 @@ describe('first-run setup', () => {
     await flush()
     button('Skip for now').click()
     await flush()
+    button('Skip for now').click()
+    await flush()
     expect(button('Skip for now')).toBeUndefined()
     expect(button('Finish setup')).toBeUndefined()
     expect(complete).not.toHaveBeenCalled()
   })
 
-  it('maps saved steps from the old wizard and cannot restore past unconfigured storage', async () => {
-    sessionStorage.setItem('test-progress', JSON.stringify({ step: 4 }))
+  it('migrates the old Projects step, persists the new SMTP index, and cannot restore past unconfigured storage', async () => {
+    sessionStorage.setItem('test-progress', JSON.stringify({ step: 3 }))
     await mount(true, 'test-progress')
-    expect(host.textContent).toContain('Step 4 of 4')
+    expect(host.textContent).toContain('Step 5 of 5')
     expect(button('Skip for now')).toBeUndefined()
     button('Back').click()
     await flush()
-    expect(JSON.parse(sessionStorage.getItem('test-progress')).step).toBe(2)
+    expect(JSON.parse(sessionStorage.getItem('test-progress'))).toMatchObject({ step: 3, version: 2 })
     app.unmount()
     host.remove()
     await mount(true, 'test-progress')
-    expect(host.querySelector('[data-sharing]')).not.toBeNull()
+    expect(host.textContent).toContain('Step 4 of 5')
+    expect(host.querySelector('[data-smtp]')).not.toBeNull()
     app.unmount()
     host.remove()
     await mount(false, 'test-progress')
@@ -243,7 +254,7 @@ describe('first-run setup', () => {
     await mount(false, 'test-restart-progress')
     button('Restart pending').click()
     await flush()
-    expect(JSON.parse(sessionStorage.getItem('test-restart-progress')).step).toBe(1)
+    expect(JSON.parse(sessionStorage.getItem('test-restart-progress'))).toMatchObject({ step: 1, version: 2 })
     app.unmount()
     host.remove()
     await mount(true, 'test-restart-progress')

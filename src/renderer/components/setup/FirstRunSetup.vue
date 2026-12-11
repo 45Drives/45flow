@@ -1,6 +1,6 @@
 <template>
   <FlowModal :model-value="true" :title="hasExistingProjects ? 'Review server setup' : 'Set up 45Flow'" size="xl" :dismissible="false" hide-close :close-on-backdrop="false">
-    <p v-if="step > 0" class="text-sm text-muted mb-4">{{ hasExistingProjects ? 'Review your current settings and projects. Project folders and files are kept, even when removing a project.' : 'Choose a storage location, staff access, and share-link settings. Then add projects by selecting or creating their folders.' }}</p>
+    <p v-if="step > 0" class="text-sm text-muted mb-4">{{ hasExistingProjects ? 'Review your current settings and projects. Project folders and files are kept, even when removing a project.' : 'Choose a storage location, staff access, share-link settings, and optional email settings. Then add projects by selecting or creating their folders.' }}</p>
     <div class="flex items-center justify-between gap-3 mb-3">
       <h3 class="text-lg font-semibold">{{ steps[step] }}</h3>
       <p class="text-sm text-muted whitespace-nowrap" aria-live="polite">Step {{ step + 1 }} of {{ steps.length }}</p>
@@ -8,7 +8,8 @@
     <SetupSettingsPanel v-if="panel" :key="panel" ref="settingsPanel" :section="panel" :connection-id="connectionId" :initial-status="localStatus" wizard
       @refreshed="updated" @restarting="restartChanged" @can-continue="storageCanContinue = $event" />
     <ShareSetupPanel v-else-if="step === 2" :status="localStatus" :connection-id="connectionId" @refreshed="updated" />
-    <template v-else-if="step === 3">
+    <AdminSmtpPanel v-else-if="step === 3" :key="connectionId" :connection-id="connectionId || ''" />
+    <template v-else-if="step === 4">
       <p class="text-sm text-muted mb-4">Add one or more projects to finish setup. For each project, select its exact folder or create a new folder in the browser. The selected folder becomes the project folder; no extra folder is added.</p>
       <p class="text-sm mb-4">Main storage location: <code class="break-all">{{ localStatus.storageRoot?.path }}</code></p>
       <FlowNotice v-if="projectError" tone="danger" size="sm" live class="mb-3">{{ projectError }}</FlowNotice>
@@ -38,8 +39,8 @@
         Current storage: <code v-if="localStatus.storageRoot?.configured">{{ localStatus.storageRoot.path }}</code><span v-else>Not configured</span>
       </p>
       <FlowButton :disabled="step === 0 || restarting" @click="step--">Back</FlowButton>
-      <FlowButton v-if="step > 0 && step < 3" :disabled="restarting" @click="advance">Skip for now</FlowButton>
-      <FlowButton v-if="step < 3" variant="primary" :disabled="restarting || continuing || (step === 0 && !storageCanContinue)" @click="advance">Next</FlowButton>
+      <FlowButton v-if="step > 0 && step < 4" :disabled="restarting" @click="advance">Skip for now</FlowButton>
+      <FlowButton v-if="step < 4" variant="primary" :disabled="restarting || continuing || (step === 0 && !storageCanContinue)" @click="advance">Next</FlowButton>
       <FlowButton v-else-if="projectCreated" variant="primary" :disabled="loadingProjects" @click="advance">Finish setup</FlowButton>
     </template>
     <CreateProjectModal v-if="creatingProject" v-model="creatingProject" :storage-root="localStatus.storageRoot?.path" :connection-id="connectionId" @created="created" />
@@ -57,9 +58,10 @@
 import { computed, ref, watch } from 'vue'
 import { PencilSquareIcon, TrashIcon } from '@heroicons/vue/24/outline'
 import { useApi } from '../../composables/useApi'
-import { readSetupProgress, saveSetupProgress, type SetupStatus, type SetupSection } from '../../composables/useSetupStatus'
+import { readSetupProgress, saveSetupProgress, SETUP_PROGRESS_VERSION, type SetupStatus, type SetupSection } from '../../composables/useSetupStatus'
 import SetupSettingsPanel from './SetupSettingsPanel.vue'
 import ShareSetupPanel from './ShareSetupPanel.vue'
+import AdminSmtpPanel from '../AdminSmtpPanel.vue'
 import CreateProjectModal, { type ProjectDetails } from '../modals/CreateProjectModal.vue'
 import ConfirmDeleteModal from '../modals/ConfirmDeleteModal.vue'
 import FlowModal from '../../ui/FlowModal.vue'
@@ -70,12 +72,17 @@ const props = defineProps<{ status: SetupStatus; connectionId?: string; persiste
 const emit = defineEmits<{ complete: [projectCreated: boolean]; refreshed: [status: SetupStatus] }>()
 const { apiFetch } = useApi(props.connectionId)
 const hasExistingProjects = computed(() => (props.status.projects?.count ?? 0) > 0)
-const steps = ['Storage', 'Staff users', 'Sharing settings', 'Projects']
-const savedStep = props.persistenceKey ? readSetupProgress(props.persistenceKey).step : 0
+const steps = ['Storage', 'Staff users', 'Sharing settings', 'Email (SMTP, optional)', 'Projects']
+const savedProgress: ReturnType<typeof readSetupProgress> = props.persistenceKey ? readSetupProgress(props.persistenceKey) : {}
+// The previous four-step wizard ended at Projects (step 3). The new SMTP
+// step takes that slot, so migrate old progress to the new Projects index.
+const savedStep = savedProgress.step === undefined ? 0
+  : savedProgress.version === SETUP_PROGRESS_VERSION ? savedProgress.step
+    : savedProgress.step >= 3 ? savedProgress.step + 1 : savedProgress.step
 const pendingRoot = props.persistenceKey ? readSetupProgress(props.persistenceKey + ':storage').restartPath : ''
 const rootStillPending = pendingRoot && props.status.storageRoot?.path !== pendingRoot
 if (pendingRoot && !rootStillPending && props.persistenceKey) saveSetupProgress(props.persistenceKey + ':storage', {})
-const step = ref(props.status.storageRoot?.configured && !rootStillPending && Number.isInteger(savedStep) ? Math.min(3, Math.max(0, savedStep || 0)) : 0)
+const step = ref(props.status.storageRoot?.configured && !rootStillPending && Number.isInteger(savedStep) ? Math.min(4, Math.max(0, savedStep || 0)) : 0)
 const localStatus = ref(props.status)
 const settingsPanel = ref<InstanceType<typeof SetupSettingsPanel> | null>(null)
 const storageCanContinue = ref(false)
@@ -91,15 +98,15 @@ const deletingProject = ref<ProjectDetails | null>(null)
 const deleting = ref(false)
 const deleteError = ref('')
 const projectCreated = computed(() => projectsLoaded.value && projects.value.length > 0)
-const stepPanels: (SetupSection | null)[] = ['storage', 'staff', null, null]
+const stepPanels: (SetupSection | null)[] = ['storage', 'staff', null, null, null]
 const panel = computed(() => stepPanels[step.value])
-watch(step, value => { if (props.persistenceKey) saveSetupProgress(props.persistenceKey, { step: value }) }, { flush: 'sync' })
+watch(step, value => { if (props.persistenceKey) saveSetupProgress(props.persistenceKey, { step: value, version: SETUP_PROGRESS_VERSION }) }, { flush: 'sync' })
 watch(() => props.status, status => { localStatus.value = status })
-watch(step, value => { if (value === 3) void loadProjects() }, { immediate: true })
+watch(step, value => { if (value === 4) void loadProjects() }, { immediate: true })
 function restartChanged(value: boolean) {
   const wasRestarting = restarting.value
   restarting.value = value
-  if (value && props.persistenceKey) saveSetupProgress(props.persistenceKey, { step: 1 })
+  if (value && props.persistenceKey) saveSetupProgress(props.persistenceKey, { step: 1, version: SETUP_PROGRESS_VERSION })
   if (wasRestarting && !value && step.value === 0) step.value = 1
 }
 function updated(status: SetupStatus) { localStatus.value = status; emit('refreshed', status) }
@@ -111,7 +118,7 @@ async function advance() {
     try { if (!await settingsPanel.value.prepareContinue()) return }
     finally { continuing.value = false }
   }
-  if (step.value === 3) {
+  if (step.value === 4) {
     if (projectCreated.value && !loadingProjects.value) emit('complete', true)
   }
   else step.value++

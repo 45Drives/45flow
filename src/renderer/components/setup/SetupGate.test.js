@@ -67,7 +67,7 @@ describe('setup gate by server status and role', () => {
     replay.request()
     await flush()
     expect(host.querySelector('[data-wizard]')).not.toBeNull()
-    expect(JSON.parse(sessionStorage.getItem(key))).toEqual({ step: 0 })
+    expect(JSON.parse(sessionStorage.getItem(key))).toMatchObject({ step: 0, version: 2 })
     expect(sessionStorage.getItem(`${key}:replay`)).toBe('1')
     mocks.activeConnection.value = { ...mocks.activeConnection.value, connectionId: 'server-two' }
     await flush()
@@ -78,6 +78,7 @@ describe('setup gate by server status and role', () => {
     host.querySelector('[data-created]').click()
     await flush()
     expect(host.querySelector('[data-content]')).not.toBeNull()
+    expect(JSON.parse(sessionStorage.getItem(key))).toMatchObject({ complete: true, step: 4, version: 2 })
     expect(replay.requested.value).toBe(false)
     expect(sessionStorage.getItem(`${key}:replay`)).toBeNull()
     expect(mocks.apiFetch.mock.calls.every(([url, init]) => url === '/api/setup/status' && !init?.method)).toBe(true)

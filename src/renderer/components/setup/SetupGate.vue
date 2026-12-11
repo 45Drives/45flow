@@ -22,7 +22,7 @@ import { ArrowPathIcon } from '@heroicons/vue/24/outline'
 import { useApi } from '../../composables/useApi'
 import { useConnections } from '../../composables/useConnections'
 import { isAdminSession } from '../../composables/adminSession'
-import { useSetupStatus, useSetupReplay, serverSetupKey, saveSetupProgress } from '../../composables/useSetupStatus'
+import { useSetupStatus, useSetupReplay, serverSetupKey, saveSetupProgress, SETUP_PROGRESS_VERSION } from '../../composables/useSetupStatus'
 import { useTourManager } from '../../composables/useTourManager'
 import FirstRunSetup from './FirstRunSetup.vue'
 import FlowNotice from '../../ui/FlowNotice.vue'
@@ -76,7 +76,7 @@ watch(replay.requested, requested => {
 function complete(projectCreated = false) {
   if (!projectCreated || !status.value?.storageRoot?.configured) return
   status.value = { ...status.value, projects: { ...status.value.projects, count: Math.max(status.value.projects?.count ?? 0, 1) } }
-  saveSetupProgress(persistenceKey.value, { complete: true, step: 3 })
+  saveSetupProgress(persistenceKey.value, { complete: true, step: 4, version: SETUP_PROGRESS_VERSION })
   replay.finish()
   emit('complete')
 }
