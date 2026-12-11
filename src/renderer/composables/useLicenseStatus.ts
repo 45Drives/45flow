@@ -4,7 +4,7 @@
 // Server-side enforcement (requireLicense middleware) is the real gate;
 // client-side gating via this composable is UX polish.
 
-import { computed, ref, watch, onUnmounted } from 'vue'
+import { computed } from 'vue'
 import { useConnections } from './useConnections'
 
 export interface LicenseInfo {
@@ -17,12 +17,15 @@ export interface LicenseInfo {
   notes?: string | null
 }
 
-const LICENSE_CHECK_INTERVAL_MS = 30 * 60 * 1000 // 30 minutes
+const LICENSE_CHECK_INTERVAL_MS = 30 * 1000
 let _bgCheckTimer: ReturnType<typeof setInterval> | null = null
 let _bgCheckRefCount = 0
+let _foregroundHandler: (() => void) | null = null
+let _lastForegroundCheckAt = 0
+const FOREGROUND_CHECK_THROTTLE_MS = 30 * 1000
 
 export function useLicenseStatus() {
-  const { activeConnection, updateConnection } = useConnections()
+  const { activeConnection, updateConnection, getConnection } = useConnections()
 
   /**
    * Premium features are active when:
@@ -77,39 +80,46 @@ export function useLicenseStatus() {
     return Math.max(0, days)
   })
 
-  /** Perform a background license status check against the active connection's server */
-  async function checkLicenseInBackground() {
-    const conn = activeConnection.value
-    if (!conn?.baseUrl || !conn?.token) return
+  /** Refresh and apply the authoritative license state for any saved connection. */
+  async function refreshLicenseStatus(connectionId: string): Promise<any | null> {
+    const conn = getConnection(connectionId)
+    if (!conn?.baseUrl || !conn?.token) return null
 
     try {
       const res = await fetch(`${conn.baseUrl}/api/license/status`, {
         headers: { 'Authorization': `Bearer ${conn.token}` },
       })
-      if (!res.ok) return
+      if (!res.ok) return null
 
       const body = await res.json().catch(() => null)
-      if (!body?.ok) return
+      if (!body?.ok) return null
 
       const updates: Record<string, any> = {
         licensed: !!body.licensed,
         licenseFallback: !!body.fallback,
         licenseReason: body.reason || undefined,
         licenseCheckedAt: Date.now(),
-      }
-
-      // Merge license + metadata into licenseInfo
-      if (body.license || body.metadata) {
-        updates.licenseInfo = {
+        // The status response is authoritative, including when it clears a
+        // previously cached license's metadata.
+        licenseInfo: {
           ...(body.license || {}),
           ...(body.metadata || {}),
-        }
+        },
       }
 
-      updateConnection(conn.connectionId, updates)
+      updateConnection(connectionId, updates)
+      return body
     } catch {
       // Silently fail — background check should not disrupt the user
+      return null
     }
+  }
+
+  /** Perform a background license status check against the active connection's server */
+  async function checkLicenseInBackground() {
+    const conn = activeConnection.value
+    if (!conn) return
+    await refreshLicenseStatus(conn.connectionId)
   }
 
   // Start/stop background polling with ref counting (shared across components)
@@ -122,6 +132,15 @@ export function useLicenseStatus() {
         checkLicenseInBackground()
       }
       _bgCheckTimer = setInterval(checkLicenseInBackground, LICENSE_CHECK_INTERVAL_MS)
+      _foregroundHandler = () => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+        const now = Date.now()
+        if (now - _lastForegroundCheckAt < FOREGROUND_CHECK_THROTTLE_MS) return
+        _lastForegroundCheckAt = now
+        void checkLicenseInBackground()
+      }
+      if (typeof window !== 'undefined') window.addEventListener('focus', _foregroundHandler)
+      if (typeof document !== 'undefined') document.addEventListener('visibilitychange', _foregroundHandler)
     }
   }
 
@@ -130,6 +149,11 @@ export function useLicenseStatus() {
     if (_bgCheckRefCount === 0 && _bgCheckTimer) {
       clearInterval(_bgCheckTimer)
       _bgCheckTimer = null
+    }
+    if (_bgCheckRefCount === 0 && _foregroundHandler) {
+      if (typeof window !== 'undefined') window.removeEventListener('focus', _foregroundHandler)
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', _foregroundHandler)
+      _foregroundHandler = null
     }
   }
 
@@ -141,6 +165,7 @@ export function useLicenseStatus() {
     isTrialExpired,
     trialDaysRemaining,
     licenseInfo,
+    refreshLicenseStatus,
     checkLicenseInBackground,
     startBackgroundCheck,
     stopBackgroundCheck,

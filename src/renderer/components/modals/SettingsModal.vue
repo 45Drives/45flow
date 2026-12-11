@@ -1451,7 +1451,7 @@ watch(
 const { request: requestSetupReplay } = useSetupReplay(() => serverSetupKey(activeConnection.value));
 const adminSession = computed(() => isAdminSession(activeConnection.value?.token));
 const isWeb = window.electron?.isWeb === true
-const { isPremiumActive, isTrial, isTrialExpired, isFallback, trialDaysRemaining, licenseInfo } = useLicenseStatus();
+const { isPremiumActive, isTrial, isTrialExpired, isFallback, trialDaysRemaining, licenseInfo, refreshLicenseStatus } = useLicenseStatus();
 
 // Local copies of transcode settings — only committed to the composable on Save
 const clientTranscodeEnabled = ref(_tcEnabled.value);
@@ -1847,6 +1847,7 @@ async function handleUpgradeActivate() {
     const key = upgradeKey.value.trim()
     if (!key) return
 
+    const connectionId = activeConnection.value?.connectionId
     upgradeBusy.value = true
     upgradeError.value = ''
 
@@ -1863,21 +1864,9 @@ async function handleUpgradeActivate() {
             return
         }
 
-        // Refresh license status so the UI reacts
-        const status = await apiFetch('/api/license/status')
-        if (status?.ok && status.licensed) {
-            const { activeConnection, updateConnection } = useConnections()
-            if (activeConnection.value) {
-                updateConnection(activeConnection.value.connectionId, {
-                    licensed: true,
-                    licenseCheckedAt: Date.now(),
-                    licenseInfo: {
-                        ...(status.license || {}),
-                        ...(status.metadata || {}),
-                    },
-                })
-            }
-        }
+        // Apply the server's full license state immediately, including fallback
+        // and reason fields when the resulting state is not actively licensed.
+        if (connectionId) await refreshLicenseStatus(connectionId)
 
         const licenseInfo = result?.license
         let licenseMsg = result?.reused ? 'License details updated.' : 'Pro Edition activated!'
@@ -2094,15 +2083,8 @@ async function activateLicenseForServer(server: {
 
         pushNotification(new Notification('License Activated', `${conn.name || conn.serverIp}: ${okMsg}`, 'success', 6000));
 
-        const statusResp = await fetch(`${connBaseUrl}/api/license/status`, {
-            headers: { 'Authorization': `Bearer ${conn.token}` }
-        });
-        if (statusResp.ok) {
-            const statusBody = await statusResp.json().catch(() => null);
-            if (statusBody?.ok) {
-                server.license = statusBody;
-            }
-        }
+        const statusBody = await refreshLicenseStatus(connectionId);
+        if (statusBody) server.license = statusBody;
     } catch (err: any) {
         const msg = err?.message || 'License activation failed.';
         setLicenseActivationState(connectionId, { error: msg, ok: null });
