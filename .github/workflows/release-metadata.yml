@@ -44,9 +44,8 @@ jobs:
             "$GITHUB_WORKSPACE"
           test -s "$SBOM_PATH"
           echo "SBOM_PATH=$SBOM_PATH" >> "$GITHUB_ENV"
-          echo "SBOM_NAME=$(basename "$SBOM_PATH")" >> "$GITHUB_ENV"
 
-      - name: Publish SBOM and asset checksums
+      - name: Publish verification ZIP and asset checksums
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -78,7 +77,7 @@ jobs:
           CERTIFICATE_IDENTITY="https://github.com/${GITHUB_WORKFLOW_REF}"
           SIGNATURE_BUNDLES=()
           for asset in "${LINUX_ASSETS[@]}"; do
-            bundle="${asset}.sigstore.json"
+            bundle="$RUNNER_TEMP/$(basename "$asset").sigstore.json"
             rm -f -- "$bundle"
             cosign sign-blob --yes --bundle "$bundle" "$asset"
             cosign verify-blob \
@@ -89,7 +88,9 @@ jobs:
             SIGNATURE_BUNDLES+=("$bundle")
           done
 
-          cp "$SBOM_PATH" "$RELEASE_DIR/$SBOM_NAME"
+          ARCHIVE="45Flow-${TAG#v}-verification.zip"
+          rm -f -- "$RELEASE_DIR/$ARCHIVE"
+          zip -j -T "$RELEASE_DIR/$ARCHIVE" "$SBOM_PATH" "${SIGNATURE_BUNDLES[@]}"
 
           (
             cd "$RELEASE_DIR"
@@ -105,10 +106,7 @@ jobs:
           )
 
           gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
-            "$RELEASE_DIR/$SBOM_NAME" "$RELEASE_DIR/SHA256SUMS" "${SIGNATURE_BUNDLES[@]}"
+            "$RELEASE_DIR/$ARCHIVE" "$RELEASE_DIR/SHA256SUMS"
           RELEASE_ASSETS="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
-          grep -Fx "$SBOM_NAME" <<< "$RELEASE_ASSETS"
+          grep -Fx "$ARCHIVE" <<< "$RELEASE_ASSETS"
           grep -Fx SHA256SUMS <<< "$RELEASE_ASSETS"
-          for bundle in "${SIGNATURE_BUNDLES[@]}"; do
-            grep -Fx "$(basename "$bundle")" <<< "$RELEASE_ASSETS"
-          done
