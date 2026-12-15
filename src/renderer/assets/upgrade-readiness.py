@@ -1,5 +1,5 @@
 # Generated from the canonical Broadcaster upgrade checker. Do not edit this copy.
-# Source SHA256: ab4677c562ce020885c6a352a9fac16eb7a4a720b64b64ba8db478ed0894c357
+# Source SHA256: 1607553a76a9a70841f1e6211222dc5655c4f7f702e11a110ddbe0673968f846
 #!/usr/bin/python3
 """Standalone, Python 3.6-compatible preflight for 45Flow server upgrades.
 
@@ -55,6 +55,7 @@ KNOWN_NGINX = {
 KNOWN_UNITS = {
     "93d7b9fd15c8e7e9e69d6ea95dfec54111d90e0179442e57a432d43329e46390",
     "f36240487519a542e05168be5eab2252d40a8d52b7b6486a0312d2eacc7d1961",
+    "f51a036a110b603f5632dc8adb1249715d74c0ea7f821bf541179f3dc3864a1e",
 }
 
 

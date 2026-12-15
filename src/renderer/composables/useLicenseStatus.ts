@@ -6,6 +6,7 @@
 
 import { computed } from 'vue'
 import { useConnections } from './useConnections'
+import { checkBroadcasterUpdateInBackground } from './checkBroadcasterUpdate'
 
 export interface LicenseInfo {
   licenseId?: string
@@ -115,6 +116,14 @@ export function useLicenseStatus() {
     }
   }
 
+  async function refreshAfterActivation(connectionId: string) {
+    const conn = getConnection(connectionId)
+    if (conn?.status === 'connected' && conn.token) {
+      void checkBroadcasterUpdateInBackground(conn.baseUrl, conn.token, conn.serverName || conn.name || conn.serverIp, false)
+    }
+    return refreshLicenseStatus(connectionId)
+  }
+
   /** Perform a background license status check against the active connection's server */
   async function checkLicenseInBackground() {
     const conn = activeConnection.value
@@ -166,6 +175,7 @@ export function useLicenseStatus() {
     trialDaysRemaining,
     licenseInfo,
     refreshLicenseStatus,
+    refreshAfterActivation,
     checkLicenseInBackground,
     startBackgroundCheck,
     stopBackgroundCheck,

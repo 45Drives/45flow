@@ -1,6 +1,6 @@
 # Prepare a Broadcaster upgrade
 
-The app checks each server connection, not just whether the desktop app was installed or updated. The client does not require Broadcaster 2.6.2 to sign in: older servers remain accessible, though newer features may require a server update. Servers can still enforce their own minimum client version.
+The app checks for server updates at sign-in (including automatic sign-in) and again when you activate a license on that server. You do not need to sign out and back in. The client does not require Broadcaster 2.6.2 to sign in: older servers remain accessible, though newer features may require a server update. Servers can still enforce their own minimum client version.
 
 The bundled checker covers Broadcaster package builds from **2.6.1 onward** under the 2.6.1 upgrade policy. It runs on Python 3.6+ with the standard library. Readiness is a conservative preflight, not a guarantee against hardware failure, package-manager failure, or every possible filesystem configuration.
 

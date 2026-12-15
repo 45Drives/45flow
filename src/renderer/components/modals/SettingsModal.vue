@@ -1451,7 +1451,7 @@ watch(
 const { request: requestSetupReplay } = useSetupReplay(() => serverSetupKey(activeConnection.value));
 const adminSession = computed(() => isAdminSession(activeConnection.value?.token));
 const isWeb = window.electron?.isWeb === true
-const { isPremiumActive, isTrial, isTrialExpired, isFallback, trialDaysRemaining, licenseInfo, refreshLicenseStatus } = useLicenseStatus();
+const { isPremiumActive, isTrial, isTrialExpired, isFallback, trialDaysRemaining, licenseInfo, refreshAfterActivation } = useLicenseStatus();
 
 // Local copies of transcode settings — only committed to the composable on Save
 const clientTranscodeEnabled = ref(_tcEnabled.value);
@@ -1866,7 +1866,7 @@ async function handleUpgradeActivate() {
 
         // Apply the server's full license state immediately, including fallback
         // and reason fields when the resulting state is not actively licensed.
-        if (connectionId) await refreshLicenseStatus(connectionId)
+        if (connectionId) await refreshAfterActivation(connectionId)
 
         const licenseInfo = result?.license
         let licenseMsg = result?.reused ? 'License details updated.' : 'Pro Edition activated!'
@@ -2083,7 +2083,7 @@ async function activateLicenseForServer(server: {
 
         pushNotification(new Notification('License Activated', `${conn.name || conn.serverIp}: ${okMsg}`, 'success', 6000));
 
-        const statusBody = await refreshLicenseStatus(connectionId);
+        const statusBody = await refreshAfterActivation(connectionId);
         if (statusBody) server.license = statusBody;
     } catch (err: any) {
         const msg = err?.message || 'License activation failed.';

@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { useLicenseStatus } from './useLicenseStatus'
 
-const mocks = vi.hoisted(() => ({ connection: null, connections: [], updateConnection: vi.fn() }))
+const mocks = vi.hoisted(() => ({ connection: null, connections: [], updateConnection: vi.fn(), checkUpdate: vi.fn() }))
+vi.mock('./checkBroadcasterUpdate', () => ({ checkBroadcasterUpdateInBackground: mocks.checkUpdate }))
 vi.mock('./useConnections', () => ({
   useConnections: () => ({
     activeConnection: mocks.connection,
@@ -18,6 +19,7 @@ beforeEach(() => {
   mocks.connection = ref(null)
   mocks.connections = []
   mocks.updateConnection.mockReset()
+  mocks.checkUpdate.mockReset()
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -25,6 +27,18 @@ afterEach(() => {
 })
 
 describe('license presentation and feature eligibility', () => {
+  it('rechecks updates for the activated server, not the active tab or routine polls', async () => {
+    mocks.connection.value = { connectionId: 'active', baseUrl: 'https://active', token: 'active-token' }
+    mocks.connections = [{ connectionId: 'other', baseUrl: 'https://other', token: 'other-token',
+      serverName: 'Other', status: 'connected' }]
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ ok: true, licensed: true })))
+    const status = useLicenseStatus()
+    await status.checkLicenseInBackground()
+    expect(mocks.checkUpdate).not.toHaveBeenCalled()
+    await status.refreshAfterActivation('other')
+    expect(mocks.checkUpdate).toHaveBeenCalledExactlyOnceWith('https://other', 'other-token', 'Other', false)
+  })
+
   it('keeps an active trial and its countdown', () => {
     mocks.connection.value = {
       licensed: true,
