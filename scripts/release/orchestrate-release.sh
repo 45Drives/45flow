@@ -81,6 +81,7 @@ fi
 
 # Preserve runtime env overrides so they win over values in ENV_FILE.
 RUNTIME_OVERRIDE_KEYS=(
+  REMOTE_GIT_TIMEOUT_SECONDS REMOTE_GIT_ATTEMPTS REMOTE_GIT_RETRY_SECONDS
   RUN_LINUX_BUILD
   RUN_MAC_BUILD
   RUN_WINDOWS_BUILD
@@ -228,6 +229,26 @@ done
 if [[ "$needs_sshpass" == "1" ]]; then
   require_cmd sshpass
 fi
+
+remote_git() {
+  local label="$1" host="$2" user="$3" pass="$4" port="$5" cmd="$6"
+  local -a transport=(ssh -o BatchMode=yes)
+  if [[ -n "$pass" ]]; then
+    transport=(sshpass -e ssh)
+  fi
+  SSHPASS="$pass" node "$ROOT_DIR/scripts/release/remote-git.mjs" "$label" "$cmd" \
+    "${transport[@]}" "${SSH_STRICT_OPTS[@]}" -p "$port" -l "$user" "$host"
+}
+
+# Called inside the platform subshell. Closing its descriptor releases the lock.
+lock_release_resource() {
+  local dir="$HOME/.cache/45drives-release" resource="$1"
+  mkdir -p "$dir"
+  exec 9>>"$dir/$resource.lock"
+  echo "Waiting for shared $resource lock..."
+  flock -w 7200 9 || { echo "Could not acquire $resource lock." >&2; exit 1; }
+  echo "Acquired shared $resource lock."
+}
 
 ssh_run() {
   local host="$1" user="$2" pass="$3" port="$4" cmd="$5"
@@ -410,7 +431,7 @@ verify_local_release_source() {
 verify_remote_release_source() {
   local label="$1" host="$2" user="$3" pass="$4" port="$5" cd_cmd="$6"
   local output remote_sha remote_status=""
-  if ! output="$(ssh_run "$host" "$user" "$pass" "$port" \
+  if ! output="$(remote_git "$label" "$host" "$user" "$pass" "$port" \
     "${cd_cmd} && git submodule --quiet update --init --recursive && git rev-parse HEAD && git status --porcelain --untracked-files=no")"; then
     echo "${label} build host: could not sync submodules or read the source commit (see git output above)." >&2
     exit 1
@@ -490,7 +511,7 @@ run_linux_build() {
   echo "Linux build finished."
 }
 
-run_windows_flow() {
+run_windows_flow() (
   if ! truthy "${RUN_WINDOWS_BUILD:-1}"; then
     return
   fi
@@ -535,12 +556,8 @@ run_windows_flow() {
     WIN_SAMBA_SIGNED_LOCAL="${WIN_SAMBA_SIGNED_LOCAL:-${WIN_SAMBA_LOCAL_DIR%/}/Flow/Signed}"
 
     if [[ "$WIN_PHASE" != "finalize" ]]; then
-      # Clean stale unsigned files before a new stage run (preserve Signed directory)
-      # Only delete files matching this build name.
-      find "$WIN_SAMBA_UNSIGNED_LOCAL" -maxdepth 1 -type f -name '45Flow-*.exe' -delete 2>/dev/null || true
-
       # SSH: git pull
-      ssh_run "$WIN_BUILD_HOST" "$WIN_BUILD_USER" "${WIN_BUILD_PASSWORD:-}" "$WIN_BUILD_PORT" "$WIN_BUILD_GIT_PULL_CMD"
+      remote_git Windows "$WIN_BUILD_HOST" "$WIN_BUILD_USER" "${WIN_BUILD_PASSWORD:-}" "$WIN_BUILD_PORT" "$WIN_BUILD_GIT_PULL_CMD"
       verify_windows_release_source
 
       # SSH: clean old exe files from dist
@@ -561,6 +578,7 @@ run_windows_flow() {
           WIN_BUILD_CMD_EFFECTIVE="${WIN_BUILD_NO_SIGN_PREFIX_POSIX}${WIN_BUILD_CMD}"
         fi
       fi
+      echo "Windows: running remote install/build..."
       ssh_run "$WIN_BUILD_HOST" "$WIN_BUILD_USER" "${WIN_BUILD_PASSWORD:-}" "$WIN_BUILD_PORT" "$WIN_BUILD_CMD_EFFECTIVE"
 
       # SSH: find the built exe and copy it to the samba Unsigned folder on Windows
@@ -570,7 +588,10 @@ run_windows_flow() {
       WIN_SIGN_BASENAME="$(printf '%s' "$WIN_UNSIGNED_EXE_REMOTE_WIN" | sed -E 's#.*[\\/]##')"
 
       # SCP: pull unsigned exe from Windows dist to local samba Unsigned folder
+      lock_release_resource windows-signing
       mkdir -p "$WIN_SAMBA_UNSIGNED_LOCAL"
+      find "$WIN_SAMBA_UNSIGNED_LOCAL" -maxdepth 1 -type f -name '45Flow-*.exe' -delete
+      echo "Windows: staging unsigned EXE..."
       WIN_UNSIGNED_EXE_REMOTE_POSIX="${WIN_UNSIGNED_EXE_REMOTE_WIN//\\//}"
       scp_from_file "$WIN_BUILD_HOST" "$WIN_BUILD_USER" "${WIN_BUILD_PASSWORD:-}" "$WIN_BUILD_PORT" "$WIN_UNSIGNED_EXE_REMOTE_POSIX" "${WIN_SAMBA_UNSIGNED_LOCAL}/${WIN_SIGN_BASENAME}"
 
@@ -595,9 +616,10 @@ run_windows_flow() {
 
     # ---- Finalize: read signed exe from samba mount (local filesystem) ----
     if [[ "$WIN_PHASE" != "stage" ]]; then
+      lock_release_resource windows-signing
       echo "Reading signed artifacts from samba mount: ${WIN_SAMBA_SIGNED_LOCAL}"
       shopt -s nullglob
-      signed_exes=("${WIN_SAMBA_SIGNED_LOCAL}/"*.exe)
+      signed_exes=("${WIN_SAMBA_SIGNED_LOCAL}/"45Flow-*.exe)
       shopt -u nullglob
       if [[ "${#signed_exes[@]}" -eq 0 ]]; then
         echo "No signed Windows EXE found in ${WIN_SAMBA_SIGNED_LOCAL}" >&2
@@ -640,7 +662,7 @@ run_windows_flow() {
   : "${WIN_SIGN_WIN_DIR:?WIN_SIGN_WIN_DIR is required when WIN_BUILD_MODE is git or rsync}"
 
   if [[ "$WIN_PHASE" != "finalize" ]]; then
-    ssh_run "$WIN_BUILD_HOST" "$WIN_BUILD_USER" "${WIN_BUILD_PASSWORD:-}" "$WIN_BUILD_PORT" "$WIN_BUILD_GIT_PULL_CMD"
+    remote_git Windows "$WIN_BUILD_HOST" "$WIN_BUILD_USER" "${WIN_BUILD_PASSWORD:-}" "$WIN_BUILD_PORT" "$WIN_BUILD_GIT_PULL_CMD"
     if [[ "$WIN_BUILD_MODE" != "rsync" ]]; then
       verify_windows_release_source
     fi
@@ -673,6 +695,7 @@ run_windows_flow() {
         WIN_BUILD_CMD_EFFECTIVE="${WIN_BUILD_NO_SIGN_PREFIX_POSIX}${WIN_BUILD_CMD}"
       fi
     fi
+    echo "Windows: running remote install/build..."
     ssh_run "$WIN_BUILD_HOST" "$WIN_BUILD_USER" "${WIN_BUILD_PASSWORD:-}" "$WIN_BUILD_PORT" "$WIN_BUILD_CMD_EFFECTIVE"
 
     WIN_UNSIGNED_EXE_REMOTE_WIN="$(ssh_run "$WIN_BUILD_HOST" "$WIN_BUILD_USER" "${WIN_BUILD_PASSWORD:-}" "$WIN_BUILD_PORT" \
@@ -680,6 +703,7 @@ run_windows_flow() {
     WIN_UNSIGNED_EXE_REMOTE_WIN="$(printf '%s' "$WIN_UNSIGNED_EXE_REMOTE_WIN" | tr -d '\r')"
     WIN_SIGN_BASENAME="$(printf '%s' "$WIN_UNSIGNED_EXE_REMOTE_WIN" | sed -E 's#.*[\\/]##')"
 
+    lock_release_resource windows-signing
     WIN_SIGN_INPUT_WIN="${WIN_SIGN_WIN_DIR%\\}\\${WIN_SIGN_BASENAME}"
     ssh_run "$WIN_BUILD_HOST" "$WIN_BUILD_USER" "${WIN_BUILD_PASSWORD:-}" "$WIN_BUILD_PORT" \
       "powershell -NoProfile -Command \"\$dst='${WIN_SIGN_WIN_DIR}'; New-Item -ItemType Directory -Force -Path \$dst | Out-Null; Copy-Item -LiteralPath '${WIN_UNSIGNED_EXE_REMOTE_WIN}' -Destination (Join-Path \$dst '${WIN_SIGN_BASENAME}') -Force\""
@@ -695,8 +719,9 @@ run_windows_flow() {
   fi
 
   if [[ "$WIN_PHASE" != "stage" ]]; then
+    lock_release_resource windows-signing
     SIGN_FETCH_INFO="$(ssh_run "$WIN_BUILD_HOST" "$WIN_BUILD_USER" "${WIN_BUILD_PASSWORD:-}" "$WIN_BUILD_PORT" \
-      "powershell -NoProfile -Command \"\$sign='${WIN_SIGN_WIN_DIR}'; \$dist='${WIN_BUILD_DIST_DIR_WIN}'; \$f = Get-ChildItem -LiteralPath \$sign -Filter *.exe -File | Sort-Object LastWriteTime -Descending | Select-Object -First 1; if (-not \$f) { Write-Error 'No signed Windows EXE found'; exit 45 }; New-Item -ItemType Directory -Force -Path \$dist | Out-Null; \$safeExe = Join-Path \$dist '__orchestrator_signed.exe'; Copy-Item -LiteralPath \$f.FullName -Destination \$safeExe -Force; \$bmSrc = \"\$([string]\$f.FullName).blockmap\"; \$safeBm = \"\$([string]\$safeExe).blockmap\"; if (\$bmSrc -and (Test-Path -LiteralPath \$bmSrc -ErrorAction SilentlyContinue)) { Copy-Item -LiteralPath \$bmSrc -Destination \$safeBm -Force; Write-Output \"BLOCKMAP=\$safeBm\" } else { Write-Output \"BLOCKMAP=\" }; Write-Output \"EXE=\$safeExe\"; Write-Output \"NAME=\$([string]\$f.Name)\"\"")"
+      "powershell -NoProfile -Command \"\$sign='${WIN_SIGN_WIN_DIR}'; \$dist='${WIN_BUILD_DIST_DIR_WIN}'; \$f = Get-ChildItem -LiteralPath \$sign -Filter '45Flow-*.exe' -File | Sort-Object LastWriteTime -Descending | Select-Object -First 1; if (-not \$f) { Write-Error 'No signed Windows EXE found'; exit 45 }; New-Item -ItemType Directory -Force -Path \$dist | Out-Null; \$safeExe = Join-Path \$dist '__orchestrator_signed.exe'; Copy-Item -LiteralPath \$f.FullName -Destination \$safeExe -Force; \$bmSrc = \"\$([string]\$f.FullName).blockmap\"; \$safeBm = \"\$([string]\$safeExe).blockmap\"; if (\$bmSrc -and (Test-Path -LiteralPath \$bmSrc -ErrorAction SilentlyContinue)) { Copy-Item -LiteralPath \$bmSrc -Destination \$safeBm -Force; Write-Output \"BLOCKMAP=\$safeBm\" } else { Write-Output \"BLOCKMAP=\" }; Write-Output \"EXE=\$safeExe\"; Write-Output \"NAME=\$([string]\$f.Name)\"\"")"
     SIGN_FETCH_INFO="$(printf '%s' "$SIGN_FETCH_INFO" | tr -d '\r')"
     WIN_PRIMARY_EXE_REMOTE_WIN="$(printf '%s\n' "$SIGN_FETCH_INFO" | awk -F= '/^EXE=/{print $2}' | tail -n1)"
     WIN_PRIMARY_BLOCKMAP_REMOTE_WIN="$(printf '%s\n' "$SIGN_FETCH_INFO" | awk -F= '/^BLOCKMAP=/{print $2}' | tail -n1)"
@@ -730,13 +755,14 @@ run_windows_flow() {
     fi
     copy_to_release_builds "$STAGING_DIR/windows/latest.yml"
   fi
-}
+)
 
-run_mac_build() {
+run_mac_build() (
   if ! truthy "${RUN_MAC_BUILD:-1}"; then
     return 0
   fi
   echo "== macOS build/sign/notarize =="
+  lock_release_resource macos
   : "${MAC_ARM_HOST:?MAC_ARM_HOST is required when RUN_MAC_BUILD=1}"
   : "${MAC_ARM_USER:?MAC_ARM_USER is required when RUN_MAC_BUILD=1}"
   : "${MAC_ARM_REPO_DIR:?MAC_ARM_REPO_DIR is required when RUN_MAC_BUILD=1}"
@@ -798,7 +824,7 @@ run_mac_build() {
   fi
 
   if [[ "$MAC_PHASE" != "sign" ]]; then
-    ssh_run "$MAC_ARM_HOST" "$MAC_ARM_USER" "${MAC_ARM_PASSWORD:-}" "$MAC_ARM_PORT" "$MAC_ARM_GIT_PULL_CMD"
+    remote_git macOS "$MAC_ARM_HOST" "$MAC_ARM_USER" "${MAC_ARM_PASSWORD:-}" "$MAC_ARM_PORT" "$MAC_ARM_GIT_PULL_CMD"
     verify_remote_release_source "macOS" "$MAC_ARM_HOST" "$MAC_ARM_USER" "${MAC_ARM_PASSWORD:-}" "$MAC_ARM_PORT" \
       "cd '${MAC_ARM_REPO_DIR}'"
   else
@@ -858,7 +884,9 @@ run_mac_build() {
         "mkdir -p '${MAC_FETCH_DIR_CLEAN}' && find '${MAC_FETCH_DIR_CLEAN}' -maxdepth 1 -type f \\( -name '*-mac*.zip' -o -name '*-mac*.dmg' -o -name '*-mac*.blockmap' \\) -delete"
     fi
 
+    echo "macOS: running remote ${MAC_PHASE} (${MAC_KIND})..."
     ssh_run "$MAC_ARM_HOST" "$MAC_ARM_USER" "${MAC_ARM_PASSWORD:-}" "$MAC_ARM_PORT" "$MAC_REMOTE_CMD_EFFECTIVE"
+    echo "macOS: fetching signed artifacts (${MAC_KIND})..."
 
     MAC_KIND_DIR="$STAGING_DIR/mac/${MAC_KIND}"
     mkdir -p "$MAC_KIND_DIR"
@@ -946,7 +974,7 @@ run_mac_build() {
       fi
     fi
   fi
-}
+)
 
 # ---------------------------------------------------------------------------
 # Execute builds (parallel by default, set PARALLEL_BUILDS=0 to disable)
@@ -1010,7 +1038,7 @@ if truthy "$PARALLEL_BUILDS"; then
   printf '%s\n' "$RELEASE_SOURCE_SHA" > "$SOURCE_RECORD"
 
   # If Windows was stage-only, print resume instructions and exit
-  if truthy "${RUN_WINDOWS_BUILD:-0}" && [[ "${WIN_PHASE:-}" == "stage" ]]; then
+  if truthy "${RUN_WINDOWS_BUILD:-1}" && [[ "${WIN_PHASE:-stage}" != "finalize" ]]; then
     echo ""
     echo "Windows EXE staged for manual signing."
     echo "Sign the EXE, then resume with:"
@@ -1026,7 +1054,7 @@ else
   printf '%s\n' "$RELEASE_SOURCE_SHA" > "$SOURCE_RECORD"
 
   # If Windows was stage-only, exit
-  if truthy "${RUN_WINDOWS_BUILD:-0}" && [[ "${WIN_PHASE:-}" == "stage" ]]; then
+  if truthy "${RUN_WINDOWS_BUILD:-1}" && [[ "${WIN_PHASE:-stage}" != "finalize" ]]; then
     exit 0
   fi
 fi
