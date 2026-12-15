@@ -74,12 +74,13 @@ export function useSetupStatus(apiFetch: (url: string, init?: RequestInit) => Pr
   const loading = ref(false)
   const unsupported = ref(false)
   let generation = 0
-  async function load(background = false) {
+  async function load(background = false, mode: 'full' | 'summary' = 'full') {
     const request = ++generation
     loading.value = true
     error.value = ''
     try {
-      const data = await apiFetch('/api/setup/status', background ? { headers: BACKGROUND_REQUEST } : undefined)
+      const url = mode === 'summary' ? '/api/setup/status?summary=true' : '/api/setup/status'
+      const data = await apiFetch(url, background ? { headers: BACKGROUND_REQUEST } : undefined)
       if (request === generation) {
         status.value = data
         unsupported.value = false

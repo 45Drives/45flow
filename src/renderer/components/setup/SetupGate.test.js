@@ -36,12 +36,28 @@ afterEach(() => {
 })
 describe('setup gate by server status and role', () => {
   it('centers and announces the server setup check while it is pending', async () => {
+    vi.useFakeTimers()
     mocks.apiFetch.mockReturnValue(new Promise(() => {}))
     await mount()
+    await vi.advanceTimersByTimeAsync(299)
+    expect(host.querySelector('[role="status"]')).toBeNull()
+    await vi.advanceTimersByTimeAsync(1)
     const loading = host.querySelector('[role="status"]')
     expect(loading.textContent).toContain('Checking server setup…')
     expect(loading.classList.contains('items-center')).toBe(true)
     expect(loading.parentElement.classList.contains('justify-center')).toBe(true)
+  })
+
+  it('opens projects from a summary and requests full details for explicit setup', async () => {
+    mocks.apiFetch.mockResolvedValueOnce({ ready: true, projects: { count: 2 } })
+      .mockResolvedValueOnce(status(true, 2))
+    await mount()
+    expect(host.querySelector('[data-content]')).not.toBeNull()
+    expect(mocks.apiFetch.mock.calls.map(([url]) => url)).toEqual(['/api/setup/status?summary=true'])
+    useSetupReplay(() => serverSetupKey(mocks.activeConnection.value)).request()
+    await flush()
+    expect(mocks.apiFetch.mock.calls.at(-1)[0]).toBe('/api/setup/status')
+    expect(host.querySelector('[data-wizard]')).not.toBeNull()
   })
 
   it.each([[false, 0], [true, 0]])('shows the wizard for admin ready=%s projects=%s', async (ready, count) => {
@@ -81,7 +97,7 @@ describe('setup gate by server status and role', () => {
     expect(JSON.parse(sessionStorage.getItem(key))).toMatchObject({ complete: true, step: 4, version: 2 })
     expect(replay.requested.value).toBe(false)
     expect(sessionStorage.getItem(`${key}:replay`)).toBeNull()
-    expect(mocks.apiFetch.mock.calls.every(([url, init]) => url === '/api/setup/status' && !init?.method)).toBe(true)
+    expect(mocks.apiFetch.mock.calls.every(([, init]) => !init?.method)).toBe(true)
   })
   it('restores a pending wizard replay after a page reload', async () => {
     mocks.activeConnection.value.connectionId = 'restored-server'

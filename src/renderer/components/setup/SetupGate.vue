@@ -8,7 +8,7 @@
     <FlowNotice v-if="error" tone="danger" title="Could not check server setup">{{ error }}</FlowNotice>
     <FlowNotice v-else-if="status?.storageUnavailable" tone="warning" title="Storage is unavailable">45Flow's storage folder is missing or not mounted on this server. Ask your administrator to restore it.</FlowNotice>
     <FlowNotice v-else-if="status" tone="info">Server setup is not finished. Ask your administrator.</FlowNotice>
-    <p v-else class="flex items-center gap-3 text-sm text-muted" role="status" aria-live="polite">
+    <p v-else-if="showSpinner || replay.requested.value" class="flex items-center gap-3 text-sm text-muted" role="status" aria-live="polite">
       <ArrowPathIcon class="h-5 w-5 motion-safe:animate-spin" aria-hidden="true" />
       Checking server setup…
     </p>
@@ -36,6 +36,13 @@ const { setSetupPending } = useTourManager()
 const connectionId = computed(() => activeConnection.value?.connectionId)
 const persistenceKey = computed(() => serverSetupKey(activeConnection.value))
 const replay = useSetupReplay(() => persistenceKey.value)
+const showSpinner = ref(false)
+watch(loading, (pending, _, onCleanup) => {
+  showSpinner.value = false
+  if (!pending || status.value) return
+  const delay = setTimeout(() => { showSpinner.value = true }, 300)
+  onCleanup(() => clearTimeout(delay))
+})
 const admin = computed(() => !!status.value?.storageRoot && isAdminSession(activeConnection.value?.token))
 const projectsConfigured = computed<boolean | null>(() => status.value?.projects ? status.value.projects.count > 0 : null)
 const blocked = computed(() => !!activeConnection.value?.token && !unsupported.value && (!status.value || required.value || (admin.value && replay.requested.value)))
@@ -49,7 +56,7 @@ async function check(background = false) {
   if (!background) attempts = 0
   const key = persistenceKey.value
   const token = activeConnection.value?.token
-  try { await load(background); attempts = 0 }
+  try { await load(background, replay.requested.value ? 'full' : 'summary'); attempts = 0 }
   catch {
     if (key !== persistenceKey.value || token !== activeConnection.value?.token) return
     if (!disposed && ++attempts < 60) timer = setTimeout(() => check(true), 2500)
