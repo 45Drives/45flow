@@ -1,5 +1,5 @@
 # Generated from the canonical Broadcaster upgrade checker. Do not edit this copy.
-# Source SHA256: 1607553a76a9a70841f1e6211222dc5655c4f7f702e11a110ddbe0673968f846
+# Source SHA256: fb97dec9f052529f751e0e343ebfb671dd77c902cea567069cb101854187eb9d
 #!/usr/bin/python3
 """Standalone, Python 3.6-compatible preflight for 45Flow server upgrades.
 
@@ -545,13 +545,18 @@ def check(host, target, context, package=False):
                     "This will not block the update. After updating, open 45Flow and use Server setup > Storage to grant 45Flow access, or resolve it on the server.",
                     command=issue.command, details=issue.details)
                 return "Storage folder ({}) verified; grant houston45 access in 45Flow after updating.".format(root)
-            return "Storage folder ({}) and {} active project(s) are ready for the update.".format(root, len(existing_projects))
+            return "Storage folder: {}. Active project folders verified: {}.".format(root, len(existing_projects))
         if configured:
-            inspect("storage", "Storage and existing projects", storage,
+            inspect("storage", "45Flow storage and existing projects", storage,
                     "Make sure all existing projects are inside one approved storage folder and accessible to the houston45 service account, then recheck.")
-        add("media_backup", "warning", "Verify media backups",
-            "This update automatically backs up 45Flow's settings and database, not your video or project media files.",
-            "Make sure your media drives are backed up and that existing share links open normally before installing.")
+        if package:
+            add("media_backup", "warning", "Media backups",
+                "The automatic 45Flow backup covers settings and the database, not project media. "
+                "Back up media separately. After updating, test existing share links.")
+        else:
+            add("media_backup", "warning", "Verify media backups",
+                "This update automatically backs up 45Flow's settings and database, not your video or project media files.",
+                "Make sure your media drives are backed up and that existing share links open normally before installing.")
     def staff_group():
         group_name = env.get("ADMIN_GROUP", "houston-broadcaster-admins")
         if not re.fullmatch(r"[a-z_][a-z0-9_-]*\$?", group_name, flags=re.IGNORECASE):
@@ -565,12 +570,9 @@ def check(host, target, context, package=False):
         if configured:
             inspect("staff_policy", "Administrator group configuration", lambda: staff_group() and "Verified.",
                     "Create the configured custom staff group or correct ADMIN_GROUP before upgrading.")
-        admin_group = env.get("ADMIN_GROUP", "houston-broadcaster-admins")
         add("access_review", "warning", "Administrator access after updating",
-            "Package upgrades do not require a 45Flow login, client address, app version or advance approval. "
-            "The package provisions its default staff group; existing staff bootstrap rules still apply.",
-            "Keep SSH or console access. After updating, verify staff sign-in from your trusted LAN/VPN. "
-            "If needed, explicitly add approved accounts to {} with usermod -aG; do not broaden network access.".format(admin_group))
+            "The package cannot test 45Flow sign-in. Keep SSH or console access until you confirm "
+            "staff can sign in from your trusted LAN or VPN.")
     if mode == "upgrade" and not package:
         def staff():
             username = context.get("user", "")
@@ -855,7 +857,10 @@ def main():
         else:
             print("45Flow upgrade {}: {}".format(args.target_version, "READY" if report["ready"] else "BLOCKED"))
             for item in report["checks"]:
-                print("[{}] {}: {}".format(item["status"].upper(), item["title"], item["message"]))
+                label = item["status"].upper()
+                if args.package_check and label == "WARNING" and item["code"] in ("media_backup", "access_review"):
+                    label = "INFO"
+                print("[{}] {}: {}".format(label, item["title"], item["message"]))
                 for detail in item.get("details", []):
                     print("  - " + detail)
                 if item["remedy"]:

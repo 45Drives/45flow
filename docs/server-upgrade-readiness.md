@@ -16,7 +16,9 @@ A genuine expired-session response still uses normal session recovery/sign-out. 
 
 ## Older servers and manual package upgrades
 
-Updated server packages support a normal `dnf upgrade houston-broadcaster` or `apt install --only-upgrade houston-broadcaster`. Before replacing files, they check server-side migration safety and automatically create a fresh, verified database/configuration backup. There is no separate approval step, 30-minute retry window, required sign-in account, client address or app version for this package-manager path. Keep SSH/console access and verify staff sign-in and trusted-network access after updating.
+Updated server packages support a normal `dnf upgrade houston-broadcaster` or `apt install --only-upgrade houston-broadcaster`. Before replacing files, they check server-side migration safety and automatically create a fresh, verified database/configuration backup. There is no separate approval step, 30-minute retry window, required sign-in account, client address or app version for this package-manager path.
+
+In package output, `[BLOCKED]` stops the upgrade. `[WARNING]` flags a detected issue that does not stop the upgrade. `[INFO]` reminds you what the package cannot verify. Back up media separately before starting the update. Keep SSH or console access until you have tested existing share links and staff sign-in from your trusted LAN or VPN.
 
 Corrupt databases, failed backups, insufficient backup space, unsafe storage access or migrations, and configurations that cannot be preserved still stop the package update. Do not bypass these checks or delete existing state to proceed. The package provisions the default staff group itself; it need not exist before upgrading. Media and full-machine backups remain your responsibility.
 

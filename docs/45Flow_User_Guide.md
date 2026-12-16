@@ -342,14 +342,14 @@ The card has two sections:
 - **Login** — your **Username**, **Password**, and (desktop app only) **"Remember my password on this computer"**.
 - **Server** (desktop app only) — the server to connect to: the **"Choose a server"** dropdown, the **"Or enter the server address"** box, and the collapsible **"Advanced: custom ports"** settings.
 
-![Login Screen](images/login-screen-v3.png)
+![Login Screen](images/login-screen-v4.png)
 
 ### Logging In
 
 1. Enter your server **Username** (e.g., `root`).
 2. Enter your **Password**.
 3. *(Optional, desktop app only)* Check **"Remember my password on this computer"** so you don't have to type it next time.
-4. In the **Server** section, choose your server from the dropdown or enter its address (see below).
+4. *(Desktop app only)* In the **Server** section, choose your server from the dropdown or enter its address (see below).
 5. Click **"Sign In"**.
 
 The app will display status messages as it connects:
@@ -358,7 +358,11 @@ The app will display status messages as it connects:
 - *"Checking server health…"*
 - *"Verifying the server certificate…"*
 
-On success, you'll be taken to the **Projects** screen.
+![Connecting to server with status messages](images/login-connecting-v3.png)
+
+For first-time installation, use the desktop app with a **sudo** or **root** account. The **Set up port forwarding** link below **Sign In** opens [port forwarding help](#4-port-forwarding-for-external-sharing).
+
+After sign-in, a configured server opens **Projects**. If setup is incomplete, see [First-run server setup](#first-run-server-setup).
 
 ### Signing In with Two-Step Sign-In
 
@@ -382,23 +386,27 @@ On a new server, administrators see the **Set up 45Flow** wizard before opening 
 
 Older servers without setup support remain usable and show an update notice. Update Broadcaster to use the storage and staff-account setup controls.
 
-The wizard has four steps. The step counter at the top shows where you are (for example *Step 2 of 4*).
+The setup tour shows one tip beside each step without covering the controls. **Hide setup tour** hides tips for the rest of this visit. **Show setup tour** brings them back at the current step. If guided tours are disabled, neither tips nor tour controls appear. Other walkthroughs wait until setup finishes.
 
 1. **Storage** *(required)* — The main folder that holds every project. Choose a detected filesystem, then browse to a folder, or click **New Folder** to make one. ZFS filesystems appear first. Existing network mounts are labelled **Network**; 45Flow does not create mounts or store mount credentials. The system root itself cannot be selected.
 2. **Staff users** — Add or remove existing server accounts that may administer 45Flow. These are separate from client accounts. You cannot remove yourself or the last staff member.
 3. **Sharing settings** — Enter the **Public share address** (for example `https://files.example.com`) and click **Save address**, or click **Use automatic address**. **Test internet access** checks that people outside your network can reach the server. **Advanced: HTTPS certificate** sets up a free Let's Encrypt certificate.
-4. **Projects** *(required)* — Create at least one project and choose its folder inside the storage location. On a server that already has projects, this step lists them so you can edit or remove them. Click **Finish setup** when done.
+4. **Email (SMTP, optional)** — Enter your mail server details and click **Save email settings** before **Next**. Use **Send test email** to check delivery. You can also configure email later in **Settings → Email (SMTP)**.
+5. **Projects** *(required)* — Create at least one project and choose its folder inside the storage location. On a server that already has projects, this step lists them so you can edit or remove them. Click **Finish setup** when done.
 
-Steps 2 and 3 can be skipped with **Skip for now** and changed later in Settings. Upload scanning and the shared watermark folder are set in **Settings → Upload security** and **Settings → Watermarks**. Setup remembers your current step for this server in the current app or browser session, including after reconnecting. Guided tours wait until setup finishes.
+**Skip for now** is available on steps 2, 3 and 4. It does not undo changes you already saved. Setup remembers your step for this server during the current app or browser session, including after reconnecting.
 
-Choosing a storage location restarts the server. Keep the setup window open while it reconnects. If it cannot reconnect automatically, check the server connection and choose **Check again**.
+To revisit all five steps, open **Settings → Server → Maintenance → Run setup again**. When reviewing existing projects, the tour starts hidden. Configure upload scanning and the shared watermark folder separately in **Settings → Upload security** and **Settings → Watermarks**.
 
-![Connecting to server with status messages](images/login-connecting-v3.png)
+#### Confirming storage
 
-At the bottom of the card:
+After selecting a folder, choose **Next**. Keeping the current location requires no restart. After an upgrade, 45Flow may preselect your previous folder if it still needs access.
 
-- **First-time setup** needs an account with **sudo** or **root** access, so 45Flow can install what it needs on the server.
-- **"Set up port forwarding"** opens step-by-step help for sharing with clients outside your network. See [Port Forwarding](#4-port-forwarding-for-external-sharing).
+If **Allow 45Flow to use this folder?** appears, review **What this will do**. Granting access lets the `houston45` service read and write the folder and its contents. The server saves a recovery log. If ZFS folder permissions are off, review the listed datasets before agreeing to enable them. Enter your server password and two-step code if requested, then choose **Grant access & continue**. Keep the window open while permissions update.
+
+In **Change storage location?**, review affected projects, links and transfers. Existing files are not moved. If you accept the impact, tick the acknowledgement and choose **Confirm storage location**. The server restarts. Keep the window open while it reconnects. If needed, check the connection and choose **Check again**.
+
+If the storage folder no longer exists or isn't mounted, administrators see **Storage folder is missing** with its path, and file features stay off until you remount the drive or pool and restart 45Flow on the server, or choose a new storage location. Other users see **Storage is unavailable** and should ask an administrator.
 
 ### Automatic Server Discovery
 
@@ -406,7 +414,7 @@ If your server is running the **houston-broadcaster** service on the same networ
 
 Simply select your server from the dropdown to populate the connection.
 
-![Server auto-discovery dropdown](images/login-server-discovery-v3.png)
+![Server auto-discovery dropdown](images/login-server-discovery-v4.png)
 
 > **Note:** If no servers appear, the houston-broadcaster service may not be running, or you may be on a different subnet. Enter the server address instead, as described below.
 
@@ -943,7 +951,7 @@ Live status of the servers this app is connected to. Click **Refresh** to update
 
 Reopen setup, or clean up leftover files and records on the server.
 
-**Setup wizard** — **Run setup again** reopens the wizard on this computer or browser: Storage, Staff users, Sharing settings, optional Email (SMTP), and Projects. Skip email setup if you don't need it yet; you can configure it later in **Settings → Mail**. Nothing is reset or deleted, and you don't need to create another project if one already exists. In the **Projects** step, use the pencil button to edit a project's name, folder or notes, or the trash button to delete its 45Flow record (its folder, files and existing links are kept).
+**Setup wizard** — **Run setup again** reopens [all five setup steps](#first-run-server-setup) without resetting your settings. Choose **Show setup tour** for a tip at each step. You don't need to create another project if one already exists. In **Projects**, use the pencil button to edit a project's name, folder or notes, or the trash button to delete its 45Flow record (its folder, files and existing links are kept).
 
 **Existing videos** — **Make proxy files for existing videos** queues the server's proxy sizes (see [New Link Defaults](#new-link-defaults)) for videos uploaded before those sizes were chosen. Videos that already have them, or that chose their own sizes, are skipped. Click **Start**; it runs in the background and you can close Settings.
 
@@ -1135,6 +1143,7 @@ Open **People & access → Content ownership** to review staff access every quar
 - **Open API Docs** — Opens the interactive API reference (Swagger) for the connected server.
 - **Disable guided tours** — Turn off all onboarding walkthroughs.
 - **Reset Tours** — Show the walkthroughs again on each page.
+- **Walkthroughs by screen** — Lists each guided tour as **Ready** or **Completed**. **Replay** shows a completed tour the next time you open that screen; **Show now** starts the Settings tour straight away.
 
 ![Help & tours](images/settings-help-v4.png)
 

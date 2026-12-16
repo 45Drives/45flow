@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick } from 'vue'
 import FirstRunSetup from './FirstRunSetup.vue'
 import { setupSections } from '../../composables/useSetupStatus'
+import { useTourPreferences } from '../../composables/useTourPreferences'
 
 const mocks = vi.hoisted(() => ({ apiFetch: vi.fn(), projects: [], nextId: 1, prepareContinue: vi.fn() }))
 vi.mock('../../composables/useApi', () => ({ useApi: () => ({ apiFetch: mocks.apiFetch }) }))
@@ -65,6 +66,39 @@ beforeEach(() => {
 afterEach(() => { app?.unmount(); host?.remove() })
 
 describe('first-run setup', () => {
+  it('follows the current step without blocking navigation and stays hidden until reopened', async () => {
+    await mount(true)
+    const tip = () => host.querySelector('[role="status"]')?.textContent
+    expect(tip()).toContain('parent folder')
+    button('Hide setup tour').click()
+    button('Next').click()
+    await flush()
+    expect(tip()).toBeUndefined()
+    button('Show setup tour').click()
+    await flush()
+    expect(tip()).toContain('manage this server')
+    button('Skip for now').click()
+    await flush()
+    expect(tip()).toContain('Test internet access')
+    button('Back').click()
+    await flush()
+    expect(tip()).toContain('manage this server')
+  })
+
+  it('respects the global tour preference', async () => {
+    const { toursDisabled } = useTourPreferences()
+    const previous = toursDisabled.value
+    try {
+      toursDisabled.value = true
+      await mount()
+      expect(host.textContent).not.toContain('setup tour')
+      expect(host.textContent).not.toContain('parent folder')
+      expect(button('Next').disabled).toBe(true)
+    } finally {
+      toursDisabled.value = previous
+    }
+  })
+
   it('keeps current storage in the footer independently of folder selection', async () => {
     await mount()
     const storage = host.querySelector('footer p')
@@ -81,6 +115,7 @@ describe('first-run setup', () => {
 
   it('lets existing projects satisfy the final step when reviewing setup', async () => {
     const complete = await mount(true, undefined, 3)
+    expect(button('Show setup tour')).toBeDefined()
     for (let i = 0; i < 4; i++) {
       button('Next').click()
       await flush()

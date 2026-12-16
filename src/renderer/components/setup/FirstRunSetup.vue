@@ -1,15 +1,17 @@
 <template>
   <FlowModal :model-value="true" :title="hasExistingProjects ? 'Review server setup' : 'Set up 45Flow'" size="xl" :dismissible="false" hide-close :close-on-backdrop="false">
-    <p v-if="step > 0" class="text-sm text-muted mb-4">{{ hasExistingProjects ? 'Review your current settings and projects. Project folders and files are kept, even when removing a project.' : 'Choose a storage location, staff access, share-link settings, and optional email settings. Then add projects by selecting or creating their folders.' }}</p>
-    <div class="flex items-center justify-between gap-3 mb-3">
-      <h3 class="text-lg font-semibold">{{ steps[step] }}</h3>
-      <p class="text-sm text-muted whitespace-nowrap" aria-live="polite">Step {{ step + 1 }} of {{ steps.length }}</p>
+    <div class="flex flex-wrap items-center gap-3 mb-3">
+      <h3 class="text-lg font-semibold">{{ steps[step].title }}</h3>
+      <FlowButton v-if="!toursDisabled" variant="ghost" size="xs" :aria-expanded="showTour" @click="showTour = !showTour">{{ showTour ? 'Hide setup tour' : 'Show setup tour' }}</FlowButton>
+      <p class="ml-auto text-sm text-muted whitespace-nowrap" aria-live="polite">Step {{ step + 1 }} of {{ steps.length }}</p>
     </div>
+    <FlowNotice v-if="showTour && !toursDisabled && !restarting" tone="info" size="sm" live class="mb-3">{{ steps[step].tip }}</FlowNotice>
     <SetupSettingsPanel v-if="panel" :key="panel" ref="settingsPanel" :section="panel" :connection-id="connectionId" :initial-status="localStatus" wizard
       @refreshed="updated" @restarting="restartChanged" @can-continue="storageCanContinue = $event" />
     <ShareSetupPanel v-else-if="step === 2" :status="localStatus" :connection-id="connectionId" @refreshed="updated" />
     <AdminSmtpPanel v-else-if="step === 3" :key="connectionId" :connection-id="connectionId || ''" />
     <template v-else-if="step === 4">
+      <p v-if="hasExistingProjects" class="text-sm text-muted mb-4">Project folders and files are kept, even when removing a project.</p>
       <p class="text-sm text-muted mb-4">Add one or more projects to finish setup. For each project, select its exact folder or create a new folder in the browser. The selected folder becomes the project folder; no extra folder is added.</p>
       <p class="text-sm mb-4">Main storage location: <code class="break-all">{{ localStatus.storageRoot?.path }}</code></p>
       <FlowNotice v-if="projectError" tone="danger" size="sm" live class="mb-3">{{ projectError }}</FlowNotice>
@@ -58,6 +60,7 @@
 import { computed, ref, watch } from 'vue'
 import { PencilSquareIcon, TrashIcon } from '@heroicons/vue/24/outline'
 import { useApi } from '../../composables/useApi'
+import { useTourPreferences } from '../../composables/useTourPreferences'
 import { readSetupProgress, saveSetupProgress, SETUP_PROGRESS_VERSION, type SetupStatus, type SetupSection } from '../../composables/useSetupStatus'
 import SetupSettingsPanel from './SetupSettingsPanel.vue'
 import ShareSetupPanel from './ShareSetupPanel.vue'
@@ -72,7 +75,15 @@ const props = defineProps<{ status: SetupStatus; connectionId?: string; persiste
 const emit = defineEmits<{ complete: [projectCreated: boolean]; refreshed: [status: SetupStatus] }>()
 const { apiFetch } = useApi(props.connectionId)
 const hasExistingProjects = computed(() => (props.status.projects?.count ?? 0) > 0)
-const steps = ['Storage', 'Staff users', 'Sharing settings', 'Email (SMTP, optional)', 'Projects']
+const { toursDisabled } = useTourPreferences()
+const showTour = ref(!hasExistingProjects.value)
+const steps = [
+  { title: 'Storage', tip: 'Choose the parent folder for all projects. Next lets you review changes before saving.' },
+  { title: 'Staff users', tip: 'Only add people who should manage this server. You can invite clients later from a project.' },
+  { title: 'Sharing settings', tip: 'Sharing outside your network? Save the public address, then choose Test internet access. Otherwise, skip this step.' },
+  { title: 'Email (SMTP, optional)', tip: 'To send invitations by email, choose Save email settings before Next. You can also set this up later.' },
+  { title: 'Projects', tip: 'Once at least one project is listed, choose Finish setup to open Projects.' },
+]
 const savedProgress: ReturnType<typeof readSetupProgress> = props.persistenceKey ? readSetupProgress(props.persistenceKey) : {}
 // The previous four-step wizard ended at Projects (step 3). The new SMTP
 // step takes that slot, so migrate old progress to the new Projects index.

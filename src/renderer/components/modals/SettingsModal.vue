@@ -1205,7 +1205,7 @@
                         <template v-if="activeSection === 'maintenance'">
                             <div v-if="adminSession && activeConnection" class="mb-6">
                                 <h4 class="settings-subhead">Setup wizard</h4>
-                                <p class="text-sm text-muted mb-3">Review storage, staff users, and sharing settings in the four-step wizard. Nothing is reset or deleted, and you do not need to create another project if one already exists.</p>
+                                <p class="text-sm text-muted mb-3">Review server setup, including storage, staff access, sharing, optional email, and projects. Nothing is reset or deleted, and you do not need to create another project if one already exists.</p>
                                 <button class="btn btn-secondary text-sm" type="button" :disabled="busy || cleanupBusy" @click="runSetupAgain">
                                     Run setup again
                                 </button>
