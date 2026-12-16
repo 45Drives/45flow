@@ -26,7 +26,7 @@ vi.mock('./setupSsh', async (importOriginal) => ({
 import { RUN_ROOT_PRELUDE, execWithSudo } from './remoteSudo'
 import { installServerDepsRemotely } from './installServerDeps'
 
-const { ensureBroadcasterInstalled, ensure45DrivesCommunityRepoViaScript } = await vi.importActual('./setupSsh')
+const { ensureBroadcasterInstalled, ensureWebCompanionInstalled, ensure45DrivesCommunityRepoViaScript } = await vi.importActual('./setupSsh')
 const here = path.dirname(fileURLToPath(import.meta.url))
 
 const PASSWORD = `p@ss w'o"rd $HOME \`id\``
@@ -117,6 +117,49 @@ describe('execWithSudo', () => {
 })
 
 describe('remote setup scripts', () => {
+  it.skipIf(!unix).each([
+    ['apt-get', 'dpkg-query', false],
+    ['dnf', 'rpm', false],
+    ['yum', 'rpm', false],
+    ['apt-get', 'dpkg-query', true],
+    ['dnf', 'rpm', true],
+  ])('provisions only missing web packages via %s (%s, installed=%s)', async (manager, query, installed) => {
+    const ssh = fakeSsh()
+    await ensureWebCompanionInstalled(ssh, PASSWORD)
+    expectNoPasswordInCommands(ssh.calls)
+    const { command, stdin } = ssh.calls[0]
+    expect(stdin).toBe(`${PASSWORD}\n`)
+    // Isolate the shell from real package managers, sudo and login profiles.
+    fs.symlinkSync('/bin/bash', path.join(dir, 'bash'))
+    fs.symlinkSync('/usr/bin/grep', path.join(dir, 'grep'))
+    for (const [name, body] of Object.entries({
+      [manager]: 'exit 1',
+      [query]: installed ? 'echo "install ok installed"' : 'exit 1',
+      sudo: '[ "$1" = "-n" ] && exit 0; echo "$*"',
+    })) fs.writeFileSync(path.join(dir, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 })
+    const run = spawnSync('/bin/bash', ['-c', command.replace('bash -lc ', 'bash -c ')], {
+      input: stdin, encoding: 'utf8', env: { PATH: dir },
+    })
+    expect(run.status, run.stderr).toBe(0)
+    if (installed) expect(run.stdout).toBe('')
+    else expect(run.stdout.trim()).toMatch(new RegExp(`${manager} .*install .*45flow-web$`))
+  })
+
+  it.each([0, 1])('finishes fresh setup without a license check (web exit %i)', async (code) => {
+    const ssh = fakeSsh('ALREADY_INSTALLED=false')
+    setupMocks.ssh = ssh
+    const run = ssh.execCommand.getMockImplementation()
+    ssh.execCommand.mockImplementation(async (...args) => {
+      const response = await run(...args)
+      return args[0].includes('45flow-web') ? { ...response, code } : response
+    })
+    const result = await installServerDepsRemotely({ host: '192.0.2.10', username: 'admin', password: PASSWORD })
+    expect(result.success).toBe(true)
+    expect(ssh.calls.at(-1).command).toContain('45flow-web')
+    if (code) expect(result.warning).toContain('could not install 45flow-web')
+    else expect(result.warning).toBeUndefined()
+  })
+
   it('ensureBroadcasterInstalled passes the password on stdin only', async () => {
     const ssh = fakeSsh()
     await ensureBroadcasterInstalled(ssh, { password: PASSWORD })
@@ -139,6 +182,7 @@ describe('remote setup scripts', () => {
       host: '192.0.2.10', username: 'admin', password: PASSWORD, bcastPort: 9096, httpsPort: 8443,
     })
     expect(result).toEqual({ success: true })
+    expect(ssh.calls.some(c => c.command.includes('45flow-web'))).toBe(false)
     expectNoPasswordInCommands(ssh.calls)
     const sudoScripts = ssh.calls.filter((c) => c.command.includes('run_root'))
     // Port/firewall config, app registration and forced re-bootstrap.
@@ -155,6 +199,27 @@ describe('remote setup scripts', () => {
     expect(run.result.status, run.result.stderr).toBe(0)
     expect(run.sudoStdin).toBe(PASSWORD)
     expect(run.args).toContain('env FORCE_BOOTSTRAP=1 /opt/45drives/houston-broadcaster/scripts/bootstrap-studio-share.sh')
+  })
+
+  it.skipIf(process.platform !== 'linux')('retains restored server settings when applying desktop ports', async () => {
+    const ssh = fakeSsh('ALREADY_INSTALLED=false')
+    setupMocks.ssh = ssh
+    await installServerDepsRemotely({ host: '192.0.2.10', username: 'admin', password: PASSWORD, bcastPort: 9096, httpsPort: 8443 })
+    const { command, stdin } = ssh.calls.find(c => c.command.includes('for f in /etc/default/'))
+    const file = path.join(dir, 'settings')
+    fs.writeFileSync(file, 'HTTP_PORT=8080\nENABLE_BONJOUR=false\nBCAST_PORT=9095\nHTTPS_PORT=443\n')
+    fs.writeFileSync(path.join(dir, 'sudo'), `#!/bin/sh
+[ "$1" = "-n" ] && exit 0
+[ "$1" = mkdir ] && exit 0
+[ "$1" = python3 ] && [ "$4" = "$TEST_FILE" ] || exit 1
+exec "$@"
+`, { mode: 0o755 })
+    const script = command.replace('bash -lc ', 'bash -c ')
+      .replace('/etc/default/houston-broadcaster /etc/sysconfig/houston-broadcaster', file)
+      .replace('run_root systemctl daemon-reload', 'exit 0')
+    const run = spawnSync('/bin/bash', ['-c', script], { input: stdin, encoding: 'utf8', env: { PATH: `${dir}:/usr/bin`, TEST_FILE: file } })
+    expect(run.status, run.stderr).toBe(0)
+    expect(fs.readFileSync(file, 'utf8')).toBe('HTTP_PORT=8080\nENABLE_BONJOUR=false\nBCAST_PORT=9096\nHTTPS_PORT=8443\n')
   })
 
   // The repo script runs on the Linux server (GNU sed -i), so only exercise it on Linux.

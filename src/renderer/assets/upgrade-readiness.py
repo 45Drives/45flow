@@ -1,5 +1,5 @@
 # Generated from the canonical Broadcaster upgrade checker. Do not edit this copy.
-# Source SHA256: fb97dec9f052529f751e0e343ebfb671dd77c902cea567069cb101854187eb9d
+# Source SHA256: 3aba9084e81945d67b987bb042ce3d2c6dc03b88d1c2c549a6189041d49e4970
 #!/usr/bin/python3
 """Standalone, Python 3.6-compatible preflight for 45Flow server upgrades.
 
@@ -33,6 +33,11 @@ POLICY_VERSION = "2.6.1"
 POLICY_VERSION_PARTS = tuple(int(part) for part in POLICY_VERSION.split("."))
 BASE = "/opt/45drives/houston-broadcaster"
 CONFIG = "/etc/45drives/houston-broadcaster"
+DROPINS = "/etc/systemd/system/houston-broadcaster.service.d"
+GRANT = DROPINS + "/30-storage-root.conf"
+VHOST = "/etc/nginx/conf.d/houston-broadcaster.conf"
+POLICY = "/etc/nginx/45flow-admin-allow.conf"
+RETAINED = ".45flow-retained"
 VENDOR_ACCOUNT = "45drives"
 VENDOR_MARKER = "staff-45drives.json"
 APPROVAL_DIR = "/var/lib/houston-broadcaster/upgrade-readiness"
@@ -114,6 +119,27 @@ def protected(file):
         current = parent
 
 
+def retained_path(host, file):
+    if not host.exists(BASE + "/package.json") and host.exists(CONFIG + "/flow45-state.env"):
+        saved = file + RETAINED
+        if host.exists(saved):
+            if host.exists(file):
+                raise ValueError("Both current and retained versions of {} exist; reconcile them first".format(file))
+            return saved
+        if file not in (GRANT, VHOST) and not host.exists(file) and host.exists(file + ".rpmsave"):
+            return file + ".rpmsave"
+    return file
+
+
+def check_grant(host, file, root):
+    protected(file)
+    lines = [line.strip() for line in host.read(file).splitlines()
+             if line.strip() and not line.lstrip().startswith("#")]
+    if not root or lines not in (["[Service]", "ReadWritePaths=", "ReadWritePaths=/var/lib/45flow " + root],
+                                 ["[Service]", "ReadWritePaths=", "ReadWritePaths=/var/lib/45flow -" + root]):
+        raise ValueError("The storage override differs from the managed sandbox grant")
+
+
 class Host:
     def exists(self, file):
         return os.path.exists(file)
@@ -132,7 +158,8 @@ class Host:
                      "/etc/systemd/system/houston-broadcaster.service.d"):
             protected(file)
         result = {}
-        for file in ("/etc/default/houston-broadcaster", "/etc/sysconfig/houston-broadcaster",
+        for file in (retained_path(self, "/etc/default/houston-broadcaster"),
+                     retained_path(self, "/etc/sysconfig/houston-broadcaster"),
                      CONFIG + "/flow45-state.env", CONFIG + "/storage.env"):
             if not self.exists(file):
                 continue
@@ -150,8 +177,16 @@ class Host:
                 "/usr/lib/systemd/system/houston-broadcaster.service",
                 "/lib/systemd/system/houston-broadcaster.service",
                 "/etc/systemd/system/houston-broadcaster.service")):
-            if self.exists("/etc/systemd/system/houston-broadcaster.service.d"):
-                raise ValueError("Orphaned service overrides need administrator review")
+            if self.exists(DROPINS):
+                if set(os.listdir(DROPINS)) - {os.path.basename(GRANT), os.path.basename(GRANT + RETAINED)}:
+                    raise ValueError("Orphaned service overrides need administrator review")
+                grant = retained_path(self, GRANT)
+                if self.exists(grant):
+                    if not self.exists(CONFIG + "/storage.env"):
+                        raise ValueError("Storage override has no managed storage environment")
+                    check_grant(self, grant, result.get("ROOT_DIR"))
+            for path in (POLICY, VHOST):
+                protected(retained_path(self, path))
             return result
         unit = self.run(["/usr/bin/systemctl", "show", "houston-broadcaster",
                          "--property=Environment,DropInPaths,FragmentPath,MainPID", "--no-pager"])
@@ -168,17 +203,10 @@ class Host:
         if hashlib.sha256(unit_text.encode()).hexdigest() not in KNOWN_UNITS:
             raise ValueError("The installed systemd unit differs from a supported package template")
         dropins = shlex.split(fields.get("DropInPaths", ""))
-        if any(file != "/etc/systemd/system/houston-broadcaster.service.d/30-storage-root.conf"
-               for file in dropins):
+        if any(file != GRANT for file in dropins):
             raise ValueError("Custom systemd overrides need review before upgrading")
         for file in dropins:
-            protected(file)
-            lines = [line.strip() for line in self.read(file).splitlines()
-                     if line.strip() and not line.lstrip().startswith("#")]
-            root = result.get("ROOT_DIR", "")
-            if lines not in (["[Service]", "ReadWritePaths=", "ReadWritePaths=/var/lib/45flow " + root],
-                             ["[Service]", "ReadWritePaths=", "ReadWritePaths=/var/lib/45flow -" + root]):
-                raise ValueError("The storage override differs from the managed sandbox grant")
+            check_grant(self, file, result.get("ROOT_DIR"))
         # Explicit systemd Environment assignments are overridden by EnvironmentFile.
         direct = dict(word.split("=", 1) for word in shlex.split(fields.get("Environment", "")) if "=" in word)
         result = dict({key: value for key, value in direct.items() if key in PATH_KEYS}, **result)
@@ -375,6 +403,11 @@ class Host:
 def check(host, target, context, package=False):
     findings = []
 
+    def report(mode):
+        return dict(schemaVersion=1, policyVersion=POLICY_VERSION, targetVersion=target, installMode=mode,
+                    ready=all(item["status"] in ("pass", "warning") for item in findings),
+                    checkedAt=datetime.datetime.now(datetime.timezone.utc).isoformat(), checks=findings)
+
     def add(code, status, title, message, remedy="", command="", details=None):
         entry = dict(code=code, status=status, title=title, message=message, remedy=remedy)
         if command:
@@ -402,21 +435,23 @@ def check(host, target, context, package=False):
     env = {}
     inspect("configuration", "Service configuration", lambda: env.update(host.environment()),
             "Review custom systemd overrides and environment files with your administrator. Keep the current server running; rerun after resolving the reported configuration.")
-    configured = findings[-1]["status"] == "pass"
+    if findings[-1]["status"] != "pass":
+        return report("upgrade")
     if env.get("APP_CONFIG", "/etc/45drives/houston-apps.json") != "/etc/45drives/houston-apps.json":
         add("app_configuration", "blocked", "Custom application registration", "A nonstandard APP_CONFIG path needs a supported manual migration.",
             "Have an administrator reconcile the custom registration with the package-managed bootstrap before updating. Do not initialize an empty replacement registration.")
     installed = host.exists(BASE + "/package.json")
     db_file = env.get("DB_FILE", "/var/lib/sqlite/45drives/studioShare.db")
-    # An unreadable configuration is already blocked; don't report misleading follow-on findings.
-    if configured and host.exists(CONFIG + "/flow45-state.env") and not env.get("DB_FILE"):
+    if host.exists(CONFIG + "/flow45-state.env") and not env.get("DB_FILE"):
         add("database_path", "blocked", "Authoritative database", "The managed environment has no DB_FILE.",
             "Restore the managed state environment from backup before upgrading.")
+        return report("upgrade")
     files = [db_file, env.get("SW_DB_FILE", "/var/lib/sqlite/45drives/storageWizard.db")]
     if not host.exists(CONFIG + "/flow45-state.env") and any(host.exists(file) for file in
             ["/var/lib/45flow/studioShare.db", "/var/lib/45flow/storageWizard.db"]):
         add("partial_migration", "blocked", "Incomplete state migration", "Migrated databases exist without their managed environment.",
             "Keep the existing server running. Have an administrator reconcile the retained and migrated state before attempting another upgrade.")
+        return report("upgrade")
     # 45Flow writes houston-apps.json just before installing the package, so registration
     # alone (no package, config, database or nginx site) is still a fresh install.
     mode = "upgrade" if installed or any(host.exists(file) for file in files + [
@@ -464,9 +499,8 @@ def check(host, target, context, package=False):
         inspect("service_identity", "Dedicated service identity",
                 lambda: "Dedicated identity verified." if host.service_identity() else "The package will provision a new dedicated identity.",
                 "Have an administrator prepare a locked, exclusive houston45 service identity using the upgrade guide. Resolve any legacy flow45 identity offline; do not rename a running account.")
-        if configured:
-            inspect("migration_state", "State migration", lambda: host.migration(env),
-                    "Have an administrator reconcile the authoritative state, signing/license files, and any partial migration from retained backups. Do not remove or overwrite state to force an upgrade.")
+        inspect("migration_state", "State migration", lambda: host.migration(env),
+                "Have an administrator reconcile the authoritative state, signing/license files, and any partial migration from retained backups. Do not remove or overwrite state to force an upgrade.")
     if flow:
         if projects and not host.exists(env.get("HB_SECRETS_PATH", CONFIG + "/secrets.json")):
             add("signing_state", "blocked", "Existing signing state", "Existing projects were found but their signing state could not be located.",
@@ -546,9 +580,8 @@ def check(host, target, context, package=False):
                     command=issue.command, details=issue.details)
                 return "Storage folder ({}) verified; grant houston45 access in 45Flow after updating.".format(root)
             return "Storage folder: {}. Active project folders verified: {}.".format(root, len(existing_projects))
-        if configured:
-            inspect("storage", "45Flow storage and existing projects", storage,
-                    "Make sure all existing projects are inside one approved storage folder and accessible to the houston45 service account, then recheck.")
+        inspect("storage", "45Flow storage and existing projects", storage,
+                "Make sure all existing projects are inside one approved storage folder and accessible to the houston45 service account, then recheck.")
         if package:
             add("media_backup", "warning", "Media backups",
                 "The automatic 45Flow backup covers settings and the database, not project media. "
@@ -567,9 +600,8 @@ def check(host, target, context, package=False):
         return group_name, group
 
     if mode == "upgrade" and package:
-        if configured:
-            inspect("staff_policy", "Administrator group configuration", lambda: staff_group() and "Verified.",
-                    "Create the configured custom staff group or correct ADMIN_GROUP before upgrading.")
+        inspect("staff_policy", "Administrator group configuration", lambda: staff_group() and "Verified.",
+                "Create the configured custom staff group or correct ADMIN_GROUP before upgrading.")
         add("access_review", "warning", "Administrator access after updating",
             "The package cannot test 45Flow sign-in. Keep SSH or console access until you confirm "
             "staff can sign in from your trusted LAN or VPN.")
@@ -628,7 +660,7 @@ def check(host, target, context, package=False):
             address = ipaddress.ip_address(context.get("clientAddress", ""))
             if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
                 address = address.ipv4_mapped
-            policy = "/etc/nginx/45flow-admin-allow.conf"
+            policy = retained_path(host, POLICY)
             networks = list(DEFAULT_NETWORKS)
             if host.exists(policy):
                 protected(policy)
@@ -662,7 +694,7 @@ def check(host, target, context, package=False):
             add("client", "pass", "45Flow application version", "45Flow {} supports server setup and recovery.".format(version))
     if flow:
         def nginx():
-            file = "/etc/nginx/conf.d/houston-broadcaster.conf"
+            file = retained_path(host, VHOST)
             protected(file)
             content = host.read(file)
             digest = hashlib.sha256(normalize_nginx(content).encode()).hexdigest()
@@ -702,10 +734,20 @@ def check(host, target, context, package=False):
                 raise ValueError("The existing HTTPS redirect and listener disagree; review them before upgrading")
             if default_selfsigned_unbootstrapped:
                 return "Generated nginx configuration verified; the package will generate the default self-signed TLS certificate during installation."
-            host.run(["/usr/sbin/nginx", "-t"])
             host.run(["/usr/bin/openssl", "x509", "-in", certs["ssl_certificate"], "-noout", "-checkend", "0"])
+            try:
+                host.run(["/usr/sbin/nginx", "-t"])
+            except subprocess.CalledProcessError as error:
+                missing_policy = ('open() "' + POLICY + '" failed (2: No such file or directory) in ' + VHOST + ':')
+                if (installed or not host.exists("/etc/redhat-release")
+                        or not host.exists(CONFIG + "/flow45-state.env") or host.exists(POLICY)
+                        or missing_policy not in (error.stderr or "")):
+                    raise ValueError("nginx -t failed; run nginx -t to review the configuration") from error
+                return "Removed RPM policy include will be restored and nginx retested before reload."
+            if file != VHOST:
+                return "Retained HTTPS site verified; installation will restore and test it before reload."
             return "Generated nginx configuration and its existing TLS certificate/key are valid."
-        if mode == "upgrade" and not host.exists("/etc/nginx/conf.d/houston-broadcaster.conf"):
+        if mode == "upgrade" and not host.exists(retained_path(host, VHOST)):
             # Removing 2.5.5 on Debian/Ubuntu deletes the generated vhost; the upgrade leaves nginx alone,
             # so blocking would only strand the server on a release whose own repair needs gawk.
             add("nginx", "warning", "nginx and TLS preservation",
@@ -715,10 +757,7 @@ def check(host, target, context, package=False):
         else:
             inspect("nginx", "nginx and TLS preservation", nginx,
                 "Back up /etc/nginx before making changes. Have an administrator compare the vhost with the supported template and preserve required custom directives, hostnames, ports and certificates. Fix nginx -t and certificate expiry first. An unknown template needs manual migration, not an override of this check.")
-    ready = all(item["status"] in ("pass", "warning") for item in findings)
-    return dict(schemaVersion=1, policyVersion=POLICY_VERSION, targetVersion=target, installMode=mode,
-                ready=ready, checkedAt=datetime.datetime.now(datetime.timezone.utc).isoformat(),
-                checks=findings)
+    return report(mode)
 
 
 def read_approval(target):
@@ -778,8 +817,8 @@ def create_backup(host, report):
                                for index, file in enumerate(files) if host.exists(file)],
                     targetVersion=report["targetVersion"], checkedAt=report["checkedAt"])
     for source, name in ((CONFIG, "configuration"), ("/etc/nginx", "nginx"),
-                         ("/etc/default/houston-broadcaster", "default.env"),
-                         ("/etc/sysconfig/houston-broadcaster", "sysconfig.env"),
+                         (retained_path(host, "/etc/default/houston-broadcaster"), "default.env"),
+                         (retained_path(host, "/etc/sysconfig/houston-broadcaster"), "sysconfig.env"),
                          ("/etc/systemd/system/houston-broadcaster.service.d", "service-overrides")):
         if host.exists(source):
             if os.path.isdir(source):
@@ -793,7 +832,7 @@ def create_backup(host, report):
         if host.exists(source):
             shutil.copy2(source, backup + "/" + key + ".json")
             os.chmod(backup + "/" + key + ".json", 0o600)
-    vhost = "/etc/nginx/conf.d/houston-broadcaster.conf"
+    vhost = retained_path(host, VHOST)
     if host.exists(vhost):
         for directive in ("ssl_certificate", "ssl_certificate_key"):
             match = re.search(r"(?m)^\s*" + directive + r"\s+([^;\s]+)\s*;", host.read(vhost))

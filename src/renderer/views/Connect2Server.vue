@@ -982,6 +982,10 @@ async function connectToServer() {
                 return;
             }
 
+            if (result.warning) {
+                pushNotification(new Notification('Web app setup', result.warning, 'warning', 12000));
+            }
+
             // Mark bootstrap finished before doing extra health probes
             isBootstrapping.value = false;
             statusLine.value = 'Checking server health…';

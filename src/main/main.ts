@@ -701,7 +701,7 @@ if is_rpm; then
     pkg_installed=0
   fi
 elif is_dpkg; then
-  if dpkg -s houston-broadcaster >/dev/null 2>&1; then
+  if dpkg-query -W -f='\${Status}' houston-broadcaster 2>/dev/null | grep -qx 'install ok installed'; then
     pkg_installed=0
   fi
 fi

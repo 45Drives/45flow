@@ -1,7 +1,7 @@
 // installServerDeps.ts
 import path from "path";
 import { NodeSSH } from "node-ssh";
-import { checkSSH, setupSshKey, ensureBroadcasterInstalled, connectWithKey, ensure45DrivesCommunityRepoViaScript } from "./setupSsh";
+import { checkSSH, setupSshKey, ensureBroadcasterInstalled, ensureWebCompanionInstalled, connectWithKey, ensure45DrivesCommunityRepoViaScript } from "./setupSsh";
 import { getAgentSocket, getKeyDir, ensureKeyPair, regeneratePemKeyPair } from "./crossPlatformSsh";
 import { RUN_ROOT_PRELUDE, execWithSudo, shellQuote } from "./remoteSudo";
 
@@ -13,7 +13,6 @@ export async function installServerDepsRemotely(opts: {
     const { host, username, password, sshPort, bcastPort, httpsPort, sshKeyComment, onProgress } = opts;
     const apiPort = bcastPort ?? 9095;
     const send = (step: string, label: string) => onProgress?.({ step, label });
-    const shQ = shellQuote;
     try {
         let port = sshPort ?? 22;
 
@@ -98,7 +97,7 @@ export async function installServerDepsRemotely(opts: {
                 httpsPort: httpsPort ?? 443,
             });
 
-            // 2) Install Broadcaster (skips if already installed)
+            // 2) Install or upgrade Broadcaster
             send("install", "Installing Broadcaster…");
             await ensureBroadcasterInstalled(ssh, { password });
 
@@ -110,30 +109,27 @@ export async function installServerDepsRemotely(opts: {
 
             // 3) Optional port overrides
             if (bcastPort != null || httpsPort != null) {
-                const envLines: string[] = [];
-
-                // Always write all three so the file is self-contained and predictable
                 const effectiveBcast = bcastPort ?? 9095;
                 const effectiveHttps = httpsPort ?? 443;
-                const effectiveHttp = 80; // add an httpPort param later?
-
-                envLines.push(`BCAST_PORT=${effectiveBcast}`);
-                envLines.push(`HTTP_PORT=${effectiveHttp}`);
-                envLines.push(`HTTPS_PORT=${effectiveHttps}`);
-
-                const payload = envLines.join("\n");
 
                 const script = `
 set -euo pipefail
 
 ${RUN_ROOT_PRELUDE}
 
-# 1) Write env files with new ports
-payload=${shQ(payload)}
-
+# 1) Reinstallation may have restored customer settings. Change only the selected ports.
 for f in /etc/default/houston-broadcaster /etc/sysconfig/houston-broadcaster; do
   run_root mkdir -p "$(dirname "$f")"
-  printf '%s\\n' "$payload" | run_root tee "$f" >/dev/null
+  run_root python3 -c '
+import pathlib, sys
+file = pathlib.Path(sys.argv[1])
+lines = file.read_text().splitlines() if file.exists() else []
+lines = [line for line in lines if not line.lstrip().startswith(("BCAST_PORT=", "HTTPS_PORT="))]
+if not any(line.lstrip().startswith("HTTP_PORT=") for line in lines):
+    lines.append("HTTP_PORT=80")
+lines.extend(["BCAST_PORT=" + sys.argv[2], "HTTPS_PORT=" + sys.argv[3]])
+file.write_text("\\n".join(lines) + "\\n")
+' "$f" ${effectiveBcast} ${effectiveHttps}
 done
 
 run_root systemctl daemon-reload || true
@@ -211,6 +207,22 @@ fi
                 );
             }
 
+            // Wait until bootstrap releases package locks. Only fresh installs
+            // provision the static UI; Broadcaster still controls hosted access.
+            const finishSetup = async () => {
+                if (!configResult.alreadyInstalled) {
+                    send("web", "Installing 45Flow web app…");
+                    const installed = await ensureWebCompanionInstalled(ssh, password).catch(() => false);
+                    if (!installed) {
+                        return {
+                            success: true,
+                            warning: "Broadcaster is ready, but 45Flow could not install 45flow-web. You can continue using the desktop app. Check the server’s package repositories and install 45flow-web to enable browser access.",
+                        };
+                    }
+                }
+                return { success: true };
+            };
+
             // 5) Wait for health / bootstrap completion with bounded time
             //    Bootstrap can take 5-10 min on fresh installs (installs Node, nginx,
             //    ClamAV, ffmpeg, certs, etc.). Use a two-phase approach:
@@ -240,7 +252,7 @@ fi
                         `bash -lc 'curl -fsS http://127.0.0.1:${apiPort}/healthz >/dev/null 2>&1 && exit 0; exit 1;'`
                     );
                     if ((retryHealth.code ?? 1) === 0) {
-                        return { success: true };
+                        return await finishSetup();
                     }
                     send("error", "Timed out waiting for bootstrap to finish.");
                     return {
@@ -270,7 +282,7 @@ fi
             }
 
             // If we got here: health check succeeded.
-            return { success: true };
+            return await finishSetup();
         } finally {
             ssh.dispose();
         }
@@ -313,7 +325,9 @@ ALREADY_INSTALLED="false"
 if command -v rpm >/dev/null 2>&1; then
   rpm -q houston-broadcaster >/dev/null 2>&1 && ALREADY_INSTALLED="true"
 elif command -v dpkg >/dev/null 2>&1; then
-  dpkg -s houston-broadcaster >/dev/null 2>&1 && ALREADY_INSTALLED="true"
+  if dpkg-query -W -f='\${Status}' houston-broadcaster 2>/dev/null | grep -qx 'install ok installed'; then
+    ALREADY_INSTALLED="true"
+  fi
 fi
 
 # Ensure config directory
@@ -385,6 +399,9 @@ echo "ALREADY_INSTALLED=\$ALREADY_INSTALLED"
   const appAdded = output.includes('APP_ADDED=true');
   const alreadyInstalled = output.includes('ALREADY_INSTALLED=true');
 
+  if (res.code !== 0 || (!alreadyInstalled && !output.includes('ALREADY_INSTALLED=false'))) {
+    throw new Error('Could not verify Broadcaster registration and installation status.');
+  }
   return { appAdded, alreadyInstalled };
 }
 
