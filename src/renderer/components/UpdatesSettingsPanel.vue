@@ -3,7 +3,17 @@
     <div>
       <h4 class="text-sm font-semibold">45Flow client</h4>
       <p class="text-sm text-muted mt-1">Version {{ CLIENT_VERSION }} · {{ isWeb ? 'Web app' : 'Desktop app' }}</p>
-      <p v-if="isWeb" class="text-sm text-muted mt-2">The web app is delivered by this server. Update the server, then reload this page to load the new client.</p>
+      <template v-if="isWeb">
+        <p class="text-sm text-muted mt-2">The web app is delivered by this server. Update the server, then reload this page to load the new client.</p>
+        <a href="https://github.com/45Drives/45flow/releases/latest" target="_blank" rel="noopener noreferrer"
+          class="btn btn-secondary btn-sm mt-3">Download 45Flow desktop app<span class="sr-only"> from GitHub (opens in a new tab)</span></a>
+        <p class="text-sm text-muted mt-2">Under Assets on GitHub, choose the file for your computer:</p>
+        <ul class="text-sm mt-1 space-y-1">
+          <li><strong>Windows:</strong> .exe</li>
+          <li><strong>macOS:</strong> .dmg for Apple silicon and Intel</li>
+          <li><strong>Linux:</strong> .deb for Ubuntu/Debian, .rpm for Fedora/Rocky Linux, or .AppImage for other distributions</li>
+        </ul>
+      </template>
       <template v-else>
         <p v-if="!isUpdateEligible" class="text-sm text-muted mt-2">Desktop app updates require an active Pro license. Activate or renew in Go Pro.</p>
         <p v-else-if="!client.enabled.value" class="text-sm text-muted mt-2">Update checks need an installed production app with a working updater. Development builds do not run the updater.</p>

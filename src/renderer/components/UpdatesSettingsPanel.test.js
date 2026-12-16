@@ -85,8 +85,12 @@ describe('manual update checks', () => {
   })
 
   it('restricts server checks to admin sessions', async () => {
+    mocks.eligible.value = false
     mocks.connections[0].token = `h.${btoa(JSON.stringify({ amr: ['open'] }))}.s`
     await mount()
+    const download = host.querySelector('a[href="https://github.com/45Drives/45flow/releases/latest"]')
+    expect(download?.target).toBe('_blank')
+    expect(host.textContent).toMatch(/Windows:.*\.exe.*macOS:.*\.dmg.*Linux:.*\.deb.*\.rpm.*\.AppImage/s)
     expect(button('Check for server updates')).toBeUndefined()
     expect(host.textContent).toContain('Sign in as a server administrator')
   })
@@ -98,6 +102,7 @@ describe('manual update checks', () => {
       invoke, on: (channel, callback) => listeners.set(channel, callback), removeListener: vi.fn(),
     } }
     await mount(true)
+    expect(host.querySelector('a[href$="/releases/latest"]')).toBeNull()
     button('Check for client updates').click()
     await flush()
     expect(invoke).toHaveBeenCalledWith('update:check')

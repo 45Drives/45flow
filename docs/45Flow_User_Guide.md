@@ -275,7 +275,7 @@ These packages are automatically installed by the houston-broadcaster software:
 
 ## 2. Installation
 
-Download the latest version of 45Flow from the **[Releases page](https://github.com/45Drives/45flow/releases)**. Under the **Assets** section of the latest release, download the file matching your operating system.
+In the 45Flow web app, open **Settings > Updates** and select **Download 45Flow desktop app**, or visit the **[latest release](https://github.com/45Drives/45flow/releases/latest)** directly. Under **Assets**, download the file matching your operating system.
 
 ### macOS
 
