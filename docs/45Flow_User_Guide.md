@@ -289,7 +289,7 @@ Download the latest version of 45Flow from the **[Releases page](https://github.
 
 > **Tip:** If macOS warns the app is from an unidentified developer, go to **System Preferences → Security & Privacy** and click **Open Anyway**.
 
-![macOS DMG install — drag 45Flow into Applications](images/install-macos-dmg-v3.png)
+![macOS DMG install — drag 45Flow into Applications](images/install-macos-dmg-585220c6b7.png)
 
 ### Windows
 
@@ -301,7 +301,7 @@ Download the latest version of 45Flow from the **[Releases page](https://github.
 2. Follow the on-screen installation wizard steps.
 3. Once complete, launch **45Flow** from the Start Menu or Desktop shortcut.
 
-![Windows installer wizard](images/install-windows-v3.png)
+![Windows installer wizard](images/install-windows-709e65cfe1.png)
 
 ### Linux
 
@@ -342,7 +342,7 @@ The card has two sections:
 - **Login** — your **Username**, **Password**, and (desktop app only) **"Remember my password on this computer"**.
 - **Server** (desktop app only) — the server to connect to: the **"Choose a server"** dropdown, the **"Or enter the server address"** box, and the collapsible **"Advanced: custom ports"** settings.
 
-![Login Screen](images/login-screen-v4.png)
+![Login Screen](images/login-screen-4233e60373.png)
 
 ### Logging In
 
@@ -358,7 +358,7 @@ The app will display status messages as it connects:
 - *"Checking server health…"*
 - *"Verifying the server certificate…"*
 
-![Connecting to server with status messages](images/login-connecting-v3.png)
+![Connecting to server with status messages](images/login-connecting-3ce4b73bc1.png)
 
 For first-time installation, use the desktop app with a **sudo** or **root** account. The **Set up port forwarding** link below **Sign In** opens [port forwarding help](#4-port-forwarding-for-external-sharing).
 
@@ -376,7 +376,7 @@ Each code works once. Five wrong codes lock the account for 15 minutes.
 
 Not set up yet? Click **Set up two-step sign-in** under the password box. You re-enter your password, then either **Ask a 45Flow administrator** to approve you, or **Use a code issued on the server** by an administrator. After approval, scan the QR code with your authenticator app and save your recovery codes somewhere safe.
 
-![Set up two-step sign-in from the sign-in screen](images/two-step-setup-v4.png)
+![Set up two-step sign-in from the sign-in screen](images/two-step-setup-98e851c18f.png)
 
 > **Note:** Two-step sign-in applies to staff (server accounts) only. Clients signing in to invite-only links never need an authenticator.
 
@@ -394,6 +394,10 @@ The setup tour shows one tip beside each step without covering the controls. **H
 4. **Email (SMTP, optional)** — Enter your mail server details and click **Save email settings** before **Next**. Use **Send test email** to check delivery. You can also configure email later in **Settings → Email (SMTP)**.
 5. **Projects** *(required)* — Create at least one project and choose its folder inside the storage location. On a server that already has projects, this step lists them so you can edit or remove them. Click **Finish setup** when done.
 
+![Step 3: Set or detect the public share address and test internet access](images/setup-3-sharing-03a037b5bd.png)
+
+![Step 5: An example project and the Finish setup button](images/setup-5-projects-9fda6c1bee.png)
+
 **Skip for now** is available on steps 2, 3 and 4. It does not undo changes you already saved. Setup remembers your step for this server during the current app or browser session, including after reconnecting.
 
 To revisit all five steps, open **Settings → Server → Maintenance → Run setup again**. When reviewing existing projects, the tour starts hidden. Configure upload scanning and the shared watermark folder separately in **Settings → Upload security** and **Settings → Watermarks**.
@@ -404,9 +408,15 @@ After selecting a folder, choose **Next**. Keeping the current location requires
 
 If **Allow 45Flow to use this folder?** appears, review **What this will do**. Granting access lets the `houston45` service read and write the folder and its contents. The server saves a recovery log. If ZFS folder permissions are off, review the listed datasets before agreeing to enable them. Enter your server password and two-step code if requested, then choose **Grant access & continue**. Keep the window open while permissions update.
 
+![Allow 45Flow to use the selected storage folder](images/setup-allow-storage-access-7ad2e37840.png)
+
 In **Change storage location?**, review affected projects, links and transfers. Existing files are not moved. If you accept the impact, tick the acknowledgement and choose **Confirm storage location**. The server restarts. Keep the window open while it reconnects. If needed, check the connection and choose **Check again**.
 
+![Change storage location confirmation listing affected projects, links and transfers](images/setup-confirm-storage-location-cbcfc6e5da.png)
+
 If the storage folder no longer exists or isn't mounted, administrators see **Storage folder is missing** with its path, and file features stay off until you remount the drive or pool and restart 45Flow on the server, or choose a new storage location. Other users see **Storage is unavailable** and should ask an administrator.
+
+![Storage folder is missing warning with the unavailable path and recovery options](images/setup-storage-folder-missing-0e1b3f69cd.png)
 
 ### Automatic Server Discovery
 
@@ -414,7 +424,7 @@ If your server is running the **houston-broadcaster** service on the same networ
 
 Simply select your server from the dropdown to populate the connection.
 
-![Server auto-discovery dropdown](images/login-server-discovery-v4.png)
+![Server auto-discovery dropdown](images/login-server-discovery-326c2958cf.png)
 
 > **Note:** If no servers appear, the houston-broadcaster service may not be running, or you may be on a different subnet. Enter the server address instead, as described below.
 
@@ -447,12 +457,12 @@ After connecting to your server, 45Flow automatically checks the server's licens
 
 - **Unlicensed server** — The app runs in Community mode. Pro features (custom branding, advanced watermarks, client-side comment review/export workflows, annotations, side-by-side version comparison) are hidden or disabled. The window title shows "45Flow (Community Edition)".
 
-![Dashboard header in Community mode](images/dashboard-community-mode-header-v3.png)
+![Dashboard header in Community mode](images/dashboard-community-mode-header-2d9a3650da.png)
 
 - **Licensed server** — The app automatically upgrades to Pro mode. All Pro features become available. The window title shows "45Flow (Pro Edition)".
 - **Trial license** — If your server has an active trial license, the app shows "Pro Trial — X days left" in the header. When the trial expires, the app reverts to Community mode.
 
-![Dashboard header showing Pro trial badge](images/dashboard-pro-trial-header-v3.png)
+![Dashboard header showing Pro trial badge](images/dashboard-pro-trial-header-e2da989f95.png)
 
 - **Pro — Legacy (expired license)** — If your server was previously licensed but the license has since expired, the app enters a "Pro — Legacy" state. In this mode:
     - All Pro features **you had at the time of expiry remain accessible** (branding, watermarks, client-side comment review/export workflows, annotations — whatever was available in the version you last updated to)
@@ -461,7 +471,7 @@ After connecting to your server, 45Flow automatically checks the server's licens
   - Any **new Pro features released after your license expired will not be available** until you re-activate
   - You can re-activate a license at any time in **Settings → Go Pro** or **Settings → Server health** to restore full Pro status, unlock any new features, and resume receiving updates
 
-![Dashboard header showing Pro Legacy badge](images/dashboard-pro-legacy-header-v3.png)
+![Dashboard header showing Pro Legacy badge](images/dashboard-pro-legacy-header-12eb532f6b.png)
 
 > **Note:** Legacy mode ensures you are never abruptly locked out of features you already paid for. Think of it as: you keep everything your license covered, but the clock stops — no new features or updates until you renew. An active license means continuous access to every new feature and improvement as it's released.
 
@@ -510,7 +520,7 @@ Port forwarding tells your router to direct incoming traffic on a specific port 
 
 **Set up port forwarding** on the sign-in screen opens **How to port forward**, a step-by-step guide: find the server's local IP, log into your router, add the rule, and test from outside your network.
 
-![How to port forward](images/port-forwarding-help-v4.png)
+![How to port forward](images/port-forwarding-help-4a8cfd1b67.png)
 
 > **Tip:** After setting up port forwarding, set the internet address in [Settings → Share Addresses](#share-addresses) so links are generated correctly.
 
@@ -553,7 +563,7 @@ Updates stop after a sign-in, hostname or blocking problem so No-IP doesn't lock
 
 After signing in, you always land on the **Projects** screen. Each project is a folder on your server for one job or production. Open a project to share files with clients or collect their uploads, or create a new one to get started.
 
-![Projects list view](images/projects-list-v4.png)
+![Projects list view](images/projects-list-13fc2734be.png)
 
 ### What Are Projects
 
@@ -575,7 +585,7 @@ If you have older links that were created before projects (or links whose projec
 
 Click the disclosure arrow to expand or collapse this section. These links are managed the same way as project links — you can view details, edit, disable or delete them, and move them into a project from **Edit → Details → Project**.
 
-![Links Without a Project section below the project list](images/dashboard-unassigned-links-v3.png)
+![Links Without a Project section below the project list](images/dashboard-unassigned-links-2cf1d77232.png)
 
 ### The Project Workflow
 
@@ -595,7 +605,7 @@ From the Projects screen, click **"+ New Project"**:
 4. *(Optional)* Add **Notes** — client, deliverables, anything your team should know.
 5. Click **"Create Project"**. If the button is unavailable, the line beside it says what's missing (for example *"Enter a project name to continue."*).
 
-![Create project dialog](images/project-create-modal-v4.png)
+![Create project dialog](images/project-create-modal-17992e8762.png)
 
 **Folder check:**
 
@@ -626,7 +636,7 @@ Projects appear as cards. Each card shows:
 
 Check **"Show archived projects"** above the cards to include archived projects. When you have many projects, use the Previous/Next controls at the bottom to page through them.
 
-![Project card with link counts and action buttons](images/project-cards-with-controls-v4.png)
+![Project card with link counts and action buttons](images/project-cards-with-controls-3f6a6ba23f.png)
 
 **Project Card Actions:**
 
@@ -653,7 +663,7 @@ Click **"Archive"**. The confirmation explains what happens:
 - **No files or links are deleted**
 - You can unarchive at any time to restore everything
 
-![Archive project confirmation](images/project-archive-confirm-v4.png)
+![Archive project confirmation](images/project-archive-confirm-2a026f887e.png)
 
 **Restoring an Archived Project:**
 
@@ -668,7 +678,7 @@ Click **"Delete"** on a card or **"Delete Project"** in the Edit Project dialog.
 
 Original files in the project folder are never deleted. Click **"Delete Permanently"** to confirm.
 
-![Delete project confirmation](images/project-delete-confirm-v4.png)
+![Delete project confirmation](images/project-delete-confirm-3ca8d3b686.png)
 
 ---
 
@@ -679,7 +689,7 @@ The **Dashboard** is your central hub. It has two views:
 - **Projects screen** — The project list, with **"+ New Project"**, **"Show archived projects"** and (when any exist) the **Links Without a Project** section.
 - **Project view** — Opens when you click a project. The header shows a **"Projects ›"** breadcrumb, the project name, and **"Project folder:"** with the folder path and notes. Below are the action cards and the project's links.
 
-![Project view](images/dashboard-overview-v4.png)
+![Project view](images/dashboard-overview-491b9c30e4.png)
 
 ### Top Bar
 
@@ -705,7 +715,7 @@ On the page itself:
 
 The **bell** shows a red badge with the number of unread notifications ("9+" when more than 9). Click it to open the panel.
 
-![Notification bell in the top bar](images/notification-bell-v4.png)
+![Notification bell in the top bar](images/notification-bell-1a1b955312.png)
 
 The panel has two parts:
 
@@ -714,7 +724,7 @@ The panel has two parts:
 
 Click **"Clear all"** to clear the history.
 
-![Notification panel with client feedback](images/notification-bell-expanded-v4.png)
+![Notification panel with client feedback](images/notification-bell-expanded-5c0a80d65d.png)
 
 > **Note:** Feedback notifications are available on Community and Pro servers. They need a server version that includes them; older servers show an update notice instead.
 
@@ -729,7 +739,7 @@ Inside a project, two large cards perform the core tasks:
 
 Next to the project name, the **Quick Share** box is a reminder that you can drop files anywhere on the window to upload them and get a share link in one step. See [QuickShare](#9-drag-and-drop-quickshare).
 
-![Create Link and Add Files cards](images/dashboard-action-buttons-v4.png)
+![Create Link and Add Files cards](images/dashboard-action-buttons-eafc1e429e.png)
 
 ### Links Table
 
@@ -752,7 +762,7 @@ Click the **Settings** (gear) icon in the top bar. Settings has a **Find a setti
 - **This app** — Preferences and Video processing *(desktop app only)*.
 - **Help** (or **Pro & help**) — Help & tours, and **Go Pro** when the server is unlicensed, on a trial or in legacy mode.
 
-![Settings](images/settings-v4.png)
+![Settings search and grouped navigation with New link defaults selected](images/settings-overview-4fc3c9f632.png)
 
 The group for the current page opens automatically. Groups you open stay open until you close them, including when you move to a page in another group. You can also search by a setting's name or purpose. On smaller screens, choose a page from the selector below search.
 
@@ -762,7 +772,11 @@ Editable forms keep their save button in a fixed bottom bar, with *"You have uns
 
 Open **Server → Updates**. On desktop, **Check for client updates** uses the app's updater; an active Pro license and an installed production build are required. **View client update** reopens a dismissed download, restart prompt or manual-install instructions. In a browser, the web client is delivered by the server: update the server, then reload the page.
 
+![Updates in the web app with the result of a server update check](images/settings-updates-web-b3cb572a8f.png)
+
 Administrators can use **Check for server updates** to check the connected server's package repository without installing anything. If an update is available, choose **Review server upgrade** to review safety checks before installing. Disabled checks and expired update entitlements are shown explicitly. A server-update notification also keeps its **Review upgrade** action in the notification bell after the initial toast disappears.
+
+![Example upgrade review with passed checks expanded and the backup acknowledgement unchecked](images/review-server-upgrade-fe00541674.png)
 
 > **Important:** Link defaults only affect **newly created links**. Existing links keep their settings until you edit them.
 
@@ -780,8 +794,6 @@ Starting values for every new link. You can still change them on each link.
 | **Proxy sizes for uploads** | The proxy files the server makes for uploaded videos when the upload doesn't choose its own: **720p**, **1080p**, **Original**. |
 | **Server encoding** | How the server makes proxy files: **Faster** (sooner, slightly larger and softer files), **Balanced**, or **Higher quality** (takes longer). |
 | **Watermark videos** | Stamp an image on videos in new links. See [Watermark Settings](#watermark-settings--video-and-image-support). |
-
-![New link defaults](images/settings-link-options-v4.png)
 
 ### Share Addresses
 
@@ -807,7 +819,7 @@ The web addresses your share links use on the internet and on your local network
 
 > **Note:** 45Flow never puts the server's IP address in an internet link. Internet links need a hostname with a trusted certificate; until both are ready, internet links can't be created or copied.
 
-![Share addresses](images/settings-share-addresses-v4.png)
+![Share addresses](images/settings-share-addresses-19414afc07.png)
 
 ### Internet Sharing
 
@@ -832,13 +844,13 @@ Status chips at the top summarize what needs attention (for example **Needs Trus
 
 **Advanced details** shows the raw check results.
 
-![Internet sharing](images/settings-public-sharing-v4.png)
+![Internet sharing](images/settings-public-sharing-bd2ebf70e2.png)
 
 ### HTTPS Certificate
 
 Upgrade from the default self-signed certificate to a free, trusted **Let's Encrypt** certificate for your domain, so browsers don't show your clients a security warning.
 
-![HTTPS certificate](images/settings-certificate-v4.png)
+![HTTPS certificate](images/settings-certificate-a73037f53f.png)
 
 **Certificate Status:**
 
@@ -877,7 +889,7 @@ How 45Flow looks and behaves on this computer, plus your feedback notification c
 
 **Feedback notifications** — Which client feedback shows in the notification bell: **New comments**, **Replies** and **Reopened feedback**. These save right away for your staff account on the connected server. The **Settings** button in the bell's Feedback section opens this page.
 
-![Preferences](images/settings-preferences-v4.png)
+![Preferences](images/settings-preferences-27d534d6e6.png)
 
 ### Video Processing
 
@@ -905,7 +917,7 @@ How 45Flow looks and behaves on this computer, plus your feedback notification c
 
 Require staff to enter a code from an authenticator app (such as Google Authenticator, Microsoft Authenticator or 1Password) as well as their password. Available on Community and Pro servers. It applies to staff (server accounts) only, never to clients.
 
-![Two-step sign-in settings](images/settings-two-step-v4.png)
+![Two-step sign-in settings](images/settings-two-step-4171364368.png)
 
 **Set up your own authenticator first:**
 
@@ -943,7 +955,7 @@ Live status of the servers this app is connected to. Click **Refresh** to update
 | **Memory** | Free and total system memory, and the memory the 45Flow process is using. |
 | **Transcoding (server)** | The encoder the server uses for proxy files (for example `libx264`) and whether it runs on the **CPU** or a GPU. |
 
-![Server health](images/settings-server-health-v4.png)
+![Server health](images/settings-server-health-45057c822b.png)
 
 > **Note:** Server health needs a staff (server account) sign-in.
 
@@ -962,13 +974,13 @@ Reopen setup, or clean up leftover files and records on the server.
 - **Orphan min age** (hours) and **Max missing checks** limit the scan.
 - Click **Run Scan** to preview what would be cleaned, then **Apply Cleanup**. **Export JSON** saves the scan results.
 
-![Maintenance](images/settings-maintenance-v4.png)
+![Maintenance options for running setup again, creating proxies and cleaning up files](images/settings-maintenance-d29a98518d.png)
 
 ### Storage
 
 The storage location is the main folder 45Flow uses across the server, not an individual project folder. Each project folder is selected separately and must be inside this location.
 
-![Storage](images/settings-storage-v4.png)
+![Storage](images/settings-storage-53e451721f.png)
 
 Administrators can view the current storage location, filesystem type and available space, then select another location. Before applying the change, review the listed projects outside the new location, active links, and running transfers or processing jobs, and explicitly confirm. The server restarts; files are never moved automatically. Projects outside the new location may become unavailable.
 
@@ -990,7 +1002,7 @@ Choose which existing server accounts can administer 45Flow, using the same cont
 
 **Malware scanner** shows whether a scanner is available. Turn on **Require malware scanning for uploads** and click **Save scanning policy**; **Check scanner** re-checks it. If scanning is required but no scanner is available, uploads are rejected. An administrator can install the scanner here or, if the policy is not locked by the server configuration, allow uploads without scanning. Unscanned uploads may contain malware.
 
-![Upload security](images/settings-upload-security-v4.png)
+![Upload security](images/settings-upload-security-c84323d2ee.png)
 
 ### Watermarks
 
@@ -998,7 +1010,7 @@ The watermark picker lists built-in images, the enabled global folder, and image
 
 To share images across projects, open **Settings → Watermarks**, turn on **Enable global watermark folder**, select a folder inside the storage root, and choose **Save watermarks**. Turning the switch off hides global-folder images without deleting files. New images uploaded for a project are stored with that project.
 
-![Watermarks](images/settings-watermarks-v4.png)
+![Watermarks](images/settings-watermarks-6a07c447b1.png)
 
 ### File Browsing
 
@@ -1006,7 +1018,7 @@ Under **Server → File browsing**, turn on **Show .45flow by default** and clic
 
 This setting only affects server file browsers. Other dotfiles and hidden folders stay hidden, and the setting does not change file permissions or existing share links. It is available on free and Pro servers; only server administrators can change the global default.
 
-![File browsing](images/settings-file-browsing-v4.png)
+![File browsing](images/settings-file-browsing-863db02ce7.png)
 
 ### Admin Networks
 
@@ -1027,7 +1039,7 @@ Being on an allowed network does not make every device trustworthy.
 You do not need a public domain, Let's Encrypt or port forwarding to use this
 panel on a LAN-only server.
 
-![Admin networks](images/settings-admin-networks-v4.png)
+![Admin networks](images/settings-admin-networks-61f830e008.png)
 
 #### Changing the allowed networks
 
@@ -1083,7 +1095,7 @@ guarantee access after your IP address, VPN, proxy or firewall changes.
 
 45Flow sends email by signing in to a mail account you already have, such as your company's email, Microsoft 365 or Gmail. Email is used for link invitations, staff alerts, client notifications and security alerts. Administrators only.
 
-![Email settings](images/settings-email-v4.png)
+![Email settings](images/settings-email-256e1a4c65.png)
 
 **Setting up email:**
 
@@ -1103,13 +1115,15 @@ guarantee access after your IP address, VPN, proxy or firewall changes.
 
 **Email delivery** — A separate page under **Email & alerts** lists emails the mail server refused, couldn't confirm or couldn't send, from every link. Retry them from the link's **Activity** tab. "Sent" means the mail server accepted the email, not that it reached the inbox.
 
+![Email delivery problems with Retry and Dismiss actions](images/settings-email-delivery-72b5b1d284.png)
+
 > **Note:** If outbound email is turned off in [Outbound connections](#outbound-connections), 45Flow doesn't send any email and says so here.
 
 ### Scanner Status
 
 Open **Server → Scanner status** to inspect malware scanning. Administrators only. Upload policy and scanner installation remain under **Upload security**.
 
-![Scanning & privacy](images/settings-scanning-privacy-v4.png)
+![Scanner status with signature age, update schedule and recent scan results](images/settings-scanner-status-fc2d853db5.png)
 
 **Scanner** — Every uploaded file is checked with ClamAV before it reaches your shares. This shows the engine version, how old the virus signatures are, the last database update, whether automatic signature updates are scheduled, and whether scanning is required. If signatures aren't updated automatically, it shows the command to turn that on.
 
@@ -1118,6 +1132,8 @@ Open **Server → Scanner status** to inspect malware scanning. Administrators o
 ### Outbound Connections
 
 Open **Server → Outbound connections**. Every call this server makes to the internet is listed with its destination, what it sends and how often, with a count of recent calls. Each call is written to the audit history. Administrators only.
+
+![Outbound connections showing required services and switches for optional calls](images/settings-outbound-connections-6ae29bad04.png)
 
 | Call | Required? |
 |------|-----------|
@@ -1145,13 +1161,13 @@ Open **People & access → Content ownership** to review staff access every quar
 - **Reset Tours** — Show the walkthroughs again on each page.
 - **Walkthroughs by screen** — Lists each guided tour as **Ready** or **Completed**. **Replay** shows a completed tour the next time you open that screen; **Show now** starts the Settings tour straight away.
 
-![Help & tours](images/settings-help-v4.png)
+![Help & tours with walkthrough status and Replay buttons](images/settings-help-tours-3813197059.png)
 
 ### Go Pro — License Activation
 
 *Desktop app.* **Go Pro** appears in the Settings sidebar when the server is unlicensed (including after a trial ends), on a trial, or in **Pro — Legacy** mode. The **Go Pro** button on the Community banner in a project also opens it when the server is unlicensed. You can also enter a renewed key in **Settings → Server health**.
 
-![Go Pro settings when unlicensed](images/settings-go-pro-unlicensed-v3.png)
+![Go Pro settings when unlicensed](images/settings-go-pro-unlicensed-62fbc5b843.png)
 
 **Activating a license:**
 
@@ -1170,7 +1186,7 @@ Under **Start Free 30-Day Trial**, click **"Start Trial"**. No email address is 
 | **Pro Trial Active** | Days remaining and the expiry date, with **Upgrade to Full License**, a **License Key** box and **Contact 45Studio**. |
 | **Trial Expired** — Community Mode | Premium features are off. **Upgrade to Full License** with a **License Key** box. |
 
-![Go Pro settings showing active trial](images/settings-go-pro-trial-v3.png)
+![Go Pro settings showing active trial](images/settings-go-pro-trial-7889f1483a.png)
 
 > **Note:** License status is also shown in **Settings → Server health**, where an unlicensed server can be activated too.
 
@@ -1184,7 +1200,7 @@ Open **Settings → Branding** and turn on **Enable custom branding**. The setti
 
 Click **Save changes** to publish, or **Discard changes** to undo your edits. **Clear custom branding**, at the bottom of every tab, resets every branding setting to the 45Flow defaults and removes uploaded images.
 
-![Branding — Identity tab](images/settings-branding-v4.png)
+![Branding — Identity tab](images/settings-branding-779d58d902.png)
 
 ### Identity
 
@@ -1200,7 +1216,7 @@ Click **Save changes** to publish, or **Discard changes** to undo your edits. **
 
 ### Look
 
-![Branding — Look tab](images/settings-branding-look-v4.png)
+![Branding — Look tab](images/settings-branding-look-27df45977c.png)
 
 **Theme**
 
@@ -1224,7 +1240,7 @@ Click **Save changes** to publish, or **Discard changes** to undo your edits. **
 
 ### Page Content
 
-![Branding — Page content tab](images/settings-branding-content-v4.png)
+![Branding — Page content tab](images/settings-branding-content-c93fe8f563.png)
 
 | Setting | Description |
 |---------|-------------|
@@ -1237,7 +1253,7 @@ Click **Save changes** to publish, or **Discard changes** to undo your edits. **
 
 Add your own styles after the built-in ones on every share, review and upload page (up to 50,000 characters). Changes go live when you save. **Start from example** inserts a commented starting point. Expand **CSS reference** for the theme variables (set on `:root`) and page hooks you can target.
 
-![Branding — Custom CSS tab](images/settings-branding-css-v4.png)
+![Branding — Custom CSS tab](images/settings-branding-css-b594046066.png)
 
 > **Tip:** Use custom CSS for anything the other tabs don't cover, such as a web font. Test on a phone as well as a computer.
 
@@ -1260,7 +1276,7 @@ When branding is on, recipients see:
 
 The **QuickShare** feature provides the fastest way to create a share link. Drag files from your desktop or file manager directly into 45Flow, configure a few options, and generate a shareable link in seconds.
 
-![QuickShare drag and drop interface](images/quickshare-dragdrop-v3.png)
+![QuickShare drag and drop interface](images/quickshare-dragdrop-57023a9850.png)
 
 ### How to Use QuickShare
 
@@ -1317,7 +1333,7 @@ Every 45Flow link can let your client **review** files (view, download and comme
 
 The **Project** selector in the top-right corner shows which project the link belongs to. Changing it moves the file browser to that project's folder. Click **"Back"** (top) or **"Back to Project"** (bottom) to leave without creating a link.
 
-![Picking files on the Create Link screen](images/share-select-files-v4.png)
+![Picking files on the Create Link screen](images/share-select-files-08e9448a9d.png)
 
 ### What Kind of Link Is It?
 
@@ -1342,7 +1358,7 @@ The file browser starts in the project folder (**Showing:** shows the current pa
 
 ### Details
 
-![Details: uploads, expiry, network and after-upload options](images/link-create-unified-v4.png)
+![Details: uploads, expiry, network and after-upload options](images/link-create-unified-3787f77401.png)
 
 **Let client upload to** — Tick it, then type a folder path (suggestions appear as you type) or click **Browse…** to pick one. Client uploads land in this folder; 45Flow creates it if it doesn't exist. The filesystem root (`/`) can't receive uploads.
 
@@ -1369,11 +1385,11 @@ Choose who can open the link:
 | **Anyone with the link + password** | One shared password for everyone. Enter it under **Link password**. |
 | **Anyone with the link** | No sign-in required. Anyone it gets forwarded to can see it too. |
 
-![Link access modes](images/share-access-modes-v4.png)
+![Link access modes](images/share-access-modes-5190281051.png)
 
 **Inviting clients and teams:** with **Only invited clients & teams** selected, click **"Invite clients & teams…"**. In the picker, tick clients and teams and choose a role for each, then click **"Add selected to link"**. **Manage teams**, **Manage roles** and **Add client** open those screens without leaving the picker. Afterwards the button reads **"Manage invited clients"** with a count.
 
-![Invite clients & teams picker](images/invite-clients-picker-v4.png)
+![Invite clients & teams picker](images/invite-clients-picker-702460f785.png)
 
 **Comments:**
 
@@ -1387,7 +1403,7 @@ Choose who can open the link:
 
 When you pick videos or images, a **Video Options**, **Image Options** or **Media Options** section appears.
 
-![Media options: proxy files and watermark](images/share-video-options-v4.png)
+![Media options: proxy files and watermark](images/share-video-options-237cafd433.png)
 
 **Proxy Files** — Choose **720p**, **1080p** and/or **Full Res (MP4)**. These are lightweight MP4s for downloading and offline review. A browser stream is always made separately, and the original file is always kept. A note shows whether processing happens on this computer (desktop client-side transcoding) or on the server.
 
@@ -1406,7 +1422,7 @@ Turn on **Watermark Videos** (or **Watermark Images** / **Watermark Media**) to 
 | Text watermarks | ❌ | ✅ |
 | Personal watermarked copies | ❌ | ✅ |
 
-![Basic watermark (Community)](images/watermark-community-basic-v3.png)
+![Basic watermark (Community)](images/watermark-community-basic-decebdde2e.png)
 
 **Pro image watermark** (**Watermark Customization → Image watermark**):
 
@@ -1416,7 +1432,7 @@ Turn on **Watermark Videos** (or **Watermark Images** / **Watermark Media**) to 
 - **Scale**, **Opacity** and **Rotation** sliders.
 - **Save as Preset** stores the current settings with a name and description for reuse. **Reset** returns to the defaults.
 
-![Pro watermark customization](images/watermark-pro-advanced-v4.png)
+![Pro watermark customization](images/watermark-pro-advanced-c9304cec4b.png)
 
 > **Note:** For images, actual placement may vary slightly depending on dimensions and aspect ratio.
 
@@ -1441,7 +1457,7 @@ On a Pro server, the watermark controls have two cards: **Image watermark** and 
 
 The **Live Preview** shows the result with sample values (for example *"Preview for John Smith"*).
 
-![Text watermark settings](images/watermark-text-v4.png)
+![Text watermark settings](images/watermark-text-cdf1a53159.png)
 
 `{recipient}`, `{email}` and `{company}` only have values for invited people. On a link that anyone can open, they are left blank and 45Flow shows a warning.
 
@@ -1455,7 +1471,7 @@ Give each invited person their own copy, stamped with their own details. If a co
 2. Add a **text watermark** that uses `{recipient}`, `{email}` or `{company}`, for example `Preview for {recipient} · {company}`.
 3. Generate the link. 45Flow notes that *each invited person gets their own copy with their details filled in, and only ever sees that copy*.
 
-![A personal watermarked copy on the share page](images/video-player-v4.png)
+![A personal watermarked copy on the share page](images/video-player-2cceda06e7.png)
 
 To check progress, open **Link Details → Files**. The **Personal watermarked copies** section lists each person with a status: **Preparing N/M**, **Ready**, **Failed** (hover for the reason) or **No watermark**, plus a summary such as *"3 of 4 ready."* From there you can turn personal copies on or off and click **Edit the watermark text**.
 
@@ -1479,9 +1495,9 @@ On a Pro server, links that accept uploads can check each uploaded file against 
 5. *(Optional)* Tick **Accept files that aren't video or audio (PDFs, images, documents) without checking them**.
 6. Click **Done**. The section shows a summary of your rules.
 
-![File requirements dialog](images/upload-spec-editor-v4.png)
+![File requirements dialog](images/upload-spec-editor-d1f97bdbc7.png)
 
-![File requirements summary](images/upload-spec-summary-v4.png)
+![File requirements summary](images/upload-spec-summary-d63386936e.png)
 
 Files are checked after they upload. Your client sees a **"This link checks your files"** box listing the rules on the upload page. A rejected file shows the reason; an accepted-but-flagged file is kept and shows a **Flagged** note explaining what didn't match.
 
@@ -1495,7 +1511,7 @@ At the bottom, turn on **Send link by email** to email the link as soon as it is
 - Add anyone else under **Other email addresses** (separate several with commas).
 - With at least one recipient, the button reads **"Generate & Send Flow link"**.
 
-![Send link by email](images/link-email-v4.png)
+![Send link by email](images/link-email-39e4d43b1e.png)
 
 QuickShare has the same option; its button reads **"Upload, Share & Email"**.
 
@@ -1505,6 +1521,8 @@ QuickShare has the same option; its button reads **"Upload, Share & Email"**.
 2. Click **"Generate Flow link"** (or **"Generate & Send Flow link"**). If the button is unavailable, the line beside it says what's missing (for example *"Add at least one client or team to continue."*).
 3. The link appears, for example `https://share.yourstudio.com/link/…`. Click **"Copy"** to copy it, or **"Open"** to see what recipients see.
 4. Under **Email this link (optional)**, enter addresses and click **Send** to email it now. You can also do this later from the link's details.
+
+![Generated Flow link with Copy and Open buttons](images/share-link-generated-6b7d720017.png)
 
 The link now appears in the project's links list. Click **"Reset"** to clear the form and make another, or **"Back to Project"** to return.
 
@@ -1516,7 +1534,7 @@ Upload videos, images, audio, documents and other files from your computer into 
 
 Open a project and click **"Add Files"**. Everything happens on one screen: add files, check where they go, set media options, and click **"Upload N Files"**. Click **"Back to Project"** at any time to return to the project. In a browser, the server always processes videos after they upload.
 
-![Add Files screen](images/upload-local-step1-v4.png)
+![Add Files screen](images/upload-local-step1-6e87eb87ec.png)
 
 ### Add Files to the List
 
@@ -1526,7 +1544,7 @@ Open a project and click **"Add Files"**. Everything happens on one screen: add 
 
 > **Note:** To add a folder, use **"Choose Folder"**. Folders dragged onto the screen are skipped, with a reminder to use Choose Folder.
 
-![Add Files with two files ready to upload](images/upload-local-step2-v4.png)
+![Add Files with two files ready to upload](images/upload-local-step2-78a9aba519.png)
 
 ### Check Where the Files Go
 
@@ -1560,7 +1578,7 @@ Click **"Upload N Files"** to start. An **Uploads Queued** message confirms the 
 
 The bottom bar shows overall progress across all files (for example *"0 of 2 done · 2 in progress"*). You can leave this screen while uploads run; they continue in the [Transfer Dock](#12-transfer-dock).
 
-![Uploads being scanned on the server](images/upload-local-table-v4.png)
+![Uploads being scanned on the server](images/upload-local-table-10a4daafcf.png)
 
 > **Note:** Filenames are automatically sanitized during upload for cross-platform compatibility. Special characters such as apostrophes (`'`), colons (`:`), and other non-standard characters are replaced with underscores (`_`). If a file is renamed, a notification will appear showing the new filename. If a file with the same name already exists in the folder, the upload is saved with a number added, such as `Storyboard (1).pdf`; nothing is overwritten.
 
@@ -1590,7 +1608,7 @@ When every file has finished:
 
 The **Transfer Dock** is a persistent overlay that tracks all active and recently completed transfers — uploads, transcodes, and proxy file generation. It stays available on every screen, so you can keep working while transfers run.
 
-![Transfer Dock open](images/transfer-dock-open-v3.png)
+![Transfer Dock open](images/transfer-dock-open-e47be95b68.png)
 
 ### Transfer Dock Overview
 
@@ -1603,7 +1621,7 @@ The Transfer Dock is a panel that slides in from the right side of the window, b
 
 When the dock is closed, a **Transfers** tab stays on the right edge of the window, with a badge while transfers are running. Click it to open the dock again.
 
-![Transfers tab on the right edge](images/transfer-dock-hidden-v4.png)
+![Transfers tab on the right edge](images/transfer-dock-hidden-491b9c30e4.png)
 
 ### Transfer Entry Details
 
@@ -1655,7 +1673,7 @@ Upload                     95.23 MB/s            ETA 0:14            100%
 
 Every link in a project appears in the project's **links table**, below the Create Link and Add Files cards. The heading shows which links you're looking at (for example **Currently All Links**), and badges show the **Total**, **Active**, **Expired** and **Disabled** counts.
 
-![Links table](images/manage-links-table-v4.png)
+![Links table](images/manage-links-table-e7be34376a.png)
 
 ### Searching & Filtering Links
 
@@ -1709,7 +1727,7 @@ Under **Optional: Clean up associated files**, **Show files** lists the files on
 
 Click **Delete Permanently** to finish.
 
-![Permanently Delete Link](images/link-delete-confirm-v4.png)
+![Permanently Delete Link](images/link-delete-confirm-5e32b804d8.png)
 
 ---
 
@@ -1717,7 +1735,7 @@ Click **Delete Permanently** to finish.
 
 Click **"Details"** on any link (or click its title) to open Link Details.
 
-![Link Details — Overview](images/link-details-v4.png)
+![Link Details — Overview](images/link-details-77a326d56a.png)
 
 The header shows the link's name and type (for example *Review link*), with **Comments** *(Pro)*, **Edit** and **Close** buttons. Below it are the status (**Active**, **Expired** or **Disabled**), the address with **Copy link**, and four quick facts: **Who can open it**, **Expires** (with time left), **Created** and **Project**.
 
@@ -1744,13 +1762,13 @@ Every file people can open from the link, with its **Name**, **Size** and **Type
 
 On a Pro server, invite-only links also show **Personal watermarked copies**: each invited person and the state of their copy (**Preparing**, **Ready**, **Failed** or **No watermark**), with a summary such as *"2 of 2 ready."* See [Personal Watermarked Copies](#personal-watermarked-copies-pro).
 
-![Link Details — Files](images/link-details-files-v4.png)
+![Link Details — Files](images/link-details-files-61a7d3c8e6.png)
 
 ### Review
 
 Approvals for invite-only links. An approver formally **approves**, **requests changes** to, or **rejects** each version of each file from the share page. Approvals work on Community and Pro servers.
 
-![Link Details — Review](images/link-details-review-v4.png)
+![Link Details — Review](images/link-details-review-0c316e0641.png)
 
 - **Approver — Who approves** — The one person who can approve, request changes or reject. Click **Choose** (or **Change**) to pick someone; this opens **Edit → Access**. Only clients invited **directly** to the link can be chosen; invite a team member directly too if you want them to approve.
 - **Files** — Each file's current **Version**, **Status** (**Awaiting approval**, **Approved**, **Changes requested**, **Rejected** or **Superseded** when a newer version replaced it) and **Last decision**.
@@ -1775,7 +1793,7 @@ Below that, filter by action or search by person, IP address or details:
 | **From** | IP address and browser. |
 | **Details** | A summary. Click **More** for the full record. |
 
-![Link Details — Activity](images/link-details-activity-v4.png)
+![Link Details — Activity](images/link-details-activity-561e1c1483.png)
 
 ### Versions
 
@@ -1794,7 +1812,7 @@ Choose a file to see its saved versions.
 
 Tick **Show extra files (proxy files, HLS, snapshots)** to see and copy the paths of each version's proxy files, HLS folder and snapshot, delete them, or (with client-side transcoding on) remake them with this computer's hardware.
 
-![Link Details — Versions](images/link-details-versions-v4.png)
+![Link Details — Versions](images/link-details-versions-d66f5e72a5.png)
 
 ### Forks and Comparing Versions
 
@@ -1811,7 +1829,7 @@ A **fork** is a separate copy of one exact version of a file. Use it when a file
    - **Add to this link** is off by default. Leave it off and the fork stays private: people who open the link can't see it. Tick it to share the fork on this link.
 4. Click **Fork** and wait for *"Fork created. Saved as …"* (and *"It was added to this link."* if you ticked that). Large files take a while; the dialog shows the copy progress.
 
-![Fork this version](images/fork-dialog-v4.png)
+![Fork this version](images/fork-dialog-3291125419.png)
 
 **Finding forks.** When you choose a fork in **Versions**, a line says *Forked from **file · vN***. On the source version, **Show *label*** jumps to the fork's versions. If the fork isn't on the link yet, **Add *label* to link** adds it to the link's files; then save the link.
 
@@ -1825,7 +1843,7 @@ Side-by-side comparison requires a Pro-licensed server. Forking and viewing indi
 2. Choose the other version, side **B**. The list holds the other versions of this file, plus every version of a fork or source file that is on this link, for example *Social Cut · v1*. **Compare with…** is greyed out when there is nothing else on the link to compare with.
 3. Click **Open comparison**. The share page opens in a new browser tab, already set to compare the two versions (you may need to use **Staff sign in** there).
 
-![Compare with… in the Versions tab](images/compare-dialog-v4.png)
+![Compare with… in the Versions tab](images/compare-dialog-ccfbcd3add.png)
 
 The comparison is on the share page itself, so people you share the link with can compare too, using the **Compare versions** button. They can only compare files that are on the link. Two versions can be compared only when they are the same kind of file (both video, both images, both PDFs or both text) and belong to the same family: one file plus the forks made from it.
 
@@ -1844,7 +1862,7 @@ Showing two videos at once uses about twice the data of one. Choose **Data Saver
 
 *Pro feature.* Click **"Comments"** in the Link Details header to review every comment on the link.
 
-![Comments Review](images/comments-review-modal-v4.png)
+![Comments Review](images/comments-review-modal-3fc65aca41.png)
 
 **Finding comments** (left panel):
 
@@ -1863,7 +1881,7 @@ Showing two videos at once uses about twice the data of one. Choose **Data Saver
 - **Delete** asks you to confirm and says whether the drawing and replies will go too.
 - **Refresh** reloads; **Open link** opens the share page.
 
-![Viewing a drawing](images/annotation-viewer-v4.png)
+![Viewing a drawing](images/annotation-viewer-a6f5c0458c.png)
 
 **Version tracking:** each comment is tagged with the file version that was being reviewed (V1, V2…), so you can filter to one version and see which notes were dealt with in later versions.
 
@@ -1878,7 +1896,7 @@ Showing two videos at once uses about twice the data of one. Choose **Data Saver
 | **WebVTT subtitles** | Timecoded comments as caption cues. |
 | **JSON** | Every field, for scripts and other tools. |
 
-![Export comments](images/comments-export-v4.png)
+![Export comments](images/comments-export-b60e9417a2.png)
 
 Click **"Edit"** at the top of Link Details to change the link's settings (see next section).
 
@@ -1888,7 +1906,7 @@ Click **"Edit"** at the top of Link Details to change the link's settings (see n
 
 In Link Details, click **"Edit"**. The **Edit *link name*** window has up to five tabs: **Details**, **Access**, **Files** (when Review is on), **Uploads** (when Upload is on) and **Playback**. *"Changes apply to the live link when you save."*
 
-![Edit link — Details](images/link-edit-v4.png)
+![Edit link — Details](images/link-edit-1e883328d9.png)
 
 | Tab | What you can change |
 |-----|---------------------|
@@ -1905,9 +1923,13 @@ In Link Details, click **"Edit"**. The **Edit *link name*** window has up to fiv
 - **Anyone with the link + password** — **New password**: leave blank to keep the current password.
 - **Anyone with the link** / password links — **Allow comments**, and **Comment categories…** to set the labels reviewers can use.
 
-![Edit link — Access](images/link-edit-access-v4.png)
+![Edit link — Access](images/link-edit-access-0781c391e1.png)
 
-![Edit link — Playback](images/link-edit-playback-v4.png)
+![Edit link — Files](images/link-edit-files-24e93a5fa4.png)
+
+![Edit link — Uploads](images/link-edit-uploads-f5e9c0e4e9.png)
+
+![Edit link — Playback](images/link-edit-playback-28e8c363d4.png)
 
 If something stops the link from saving (for example, no files selected or a missing password), the reason shows at the bottom left. Click **"Save & close"** to apply your changes, or **"Cancel"**. Closing the window with unsaved changes asks you to confirm first.
 
@@ -1929,7 +1951,7 @@ What a recipient sees depends on the link's access mode. Recipients never need t
 
 **Anyone with the link + password** — *"This link is protected. Enter link password to continue."* The recipient types the password and clicks **Unlock**.
 
-![Password-protected link](images/link-password-protected-v4.png)
+![Password-protected link](images/link-password-protected-e0cd63f23a.png)
 
 ### Invite-Only Links
 
@@ -1939,9 +1961,9 @@ What a recipient sees depends on the link's access mode. Recipients never need t
 2. Click **Unlock**.
 3. **The first time**, the client must replace their temporary password: enter a **New Password**, **Confirm** it, and click **Set New Password**.
 
-![Invite-only link sign-in](images/link-user-restricted-v4.png)
+![Invite-only link sign-in](images/link-user-restricted-7437e13208.png)
 
-![Setting a new password on first sign-in](images/link-first-signin-password-v4.png)
+![Setting a new password on first sign-in](images/link-first-signin-password-34631a19a5.png)
 
 > **Note:** Clients must be invited to the link, directly or through a team. See [Client Access](#18-client-access).
 
@@ -1959,7 +1981,7 @@ Each file shows bytes sent, average upload speed, elapsed time and estimated tim
 
 If the link has [file requirements](#file-requirements-for-uploads-pro), a **"This link checks your files"** box lists the rules before they upload.
 
-![Client upload page](images/upload-link-external-view-v4.png)
+![Client upload page](images/upload-link-external-view-47f67f6a55.png)
 
 ---
 
@@ -1967,7 +1989,7 @@ If the link has [file requirements](#file-requirements-for-uploads-pro), a **"Th
 
 When a link has files to review, the share page shows the **45Flow player**.
 
-![Share page with video player](images/video-player-v4.png)
+![Share page with video player](images/video-player-2cceda06e7.png)
 
 ### The Share Page
 
@@ -2001,7 +2023,7 @@ Viewers choose a playback mode plus an optional fixed quality:
 
 If comments are allowed, the **Comments** tab shows every comment with its timecode and version.
 
-![Comments beside the video](images/video-player-comments-v4.png)
+![Comments beside the video](images/video-player-comments-d8444ff269.png)
 
 - **Who you are** — *"Commenting as: …"*. Invited clients comment under their account. On open and password links, guests click **Set name** to open **Comment identity**: a **Display name**, a **Random color**, and the option **Email me when my feedback is resolved** (see below).
 - **Adding a comment** — Pause where you want, type in **Write a comment…** and click **Add**. The comment is pinned to the current time and the version you're watching. Click **Range** to set a start time and comment over a span of time instead of a single frame; **Clear** cancels the range. Choose a **category** if the link has them.
@@ -2011,7 +2033,7 @@ If comments are allowed, the **Comments** tab shows every comment with its timec
 - **Previous Version Notes** — When earlier versions have comments, they appear in a collapsible section below.
 - **Resolved feedback** *(Pro)* — Staff can **Resolve** or **Reopen** comments here; the comment shows **Resolved at *time***. A comment's author can reopen their own resolved comment.
 
-![Comment identity for guests](images/guest-name-email-v4.png)
+![Comment identity for guests](images/guest-name-email-25ee887b38.png)
 
 **Email updates for guests:** in **Comment identity**, a guest can enter an email address and tick **Email me when my feedback is resolved**. They must open the confirmation email and press **Confirm email** (within 24 hours). Updates cover only the comments they made in that browser tab on that link, and every email has an unsubscribe link.
 
@@ -2025,9 +2047,9 @@ On invite-only links with an approver, the **Approval** tab shows the current ve
 - **Request changes** — Needs at least one unresolved comment on this version. A box, **What needs to change?**, lets the approver add more feedback, which is saved as a comment. Click **Send request**.
 - **Reject**
 
-![Approval panel](images/review-approval-panel-v4.png)
+![Approval panel](images/review-approval-panel-24891d61b0.png)
 
-![Request changes](images/review-request-changes-v4.png)
+![Request changes](images/review-request-changes-383f6626db.png)
 
 **History** lists every decision. Other viewers can see the status but not decide. Decisions appear in **Link Details → Review**, in the links table's **Review** column, and in staff alert emails if those are set up.
 
@@ -2041,9 +2063,9 @@ Draw on a video frame, image or PDF page to point at exactly what you mean. Draw
 4. Draw on the frame.
 5. Click **Save**. In **Save Annotation**, type a **Comment** describing what needs attention and click **Save Annotation**.
 
-![Annotation tools](images/annotation-tools-v4.png)
+![Annotation tools](images/annotation-tools-17088599cf.png)
 
-![Saving an annotation with a comment](images/annotation-save-v4.png)
+![Saving an annotation with a comment](images/annotation-save-3bea9fdb3b.png)
 
 Comments with a drawing show a pencil icon. Click the comment to see the drawing on the frame. In the app, **Link Details → Comments → View drawing** shows it full size.
 
@@ -2053,7 +2075,7 @@ Comments with a drawing show a pencil icon. Click the comment to see the drawing
 - **Images** show full size, with watermarks if the link uses them.
 - **Spreadsheets** (Excel, OpenDocument, CSV, TSV) show a read-only grid preview, and **Word (DOCX)** files a text preview. Previews cover files up to 10 MB and may show only part of larger files. Older **DOC** files must be downloaded.
 
-![PDF viewer](images/pdf-viewer-v4.png)
+![PDF viewer](images/pdf-viewer-9f2e0b5788.png)
 
 ### Multi-File Shares
 
@@ -2067,7 +2089,7 @@ Clients are people outside your company who sign in to open **invite-only** link
 
 The **Client Access** window has three tabs, each with a count: **Clients**, **Teams** and **Roles**. Clients, teams and roles are shared across the whole server, not per project.
 
-![Client Access — Clients](images/manage-users-v4.png)
+![Client Access — Clients](images/manage-users-64b5c02b0b.png)
 
 ### Viewing Existing Clients
 
@@ -2077,7 +2099,7 @@ Each client shows their initials (in their comment colour), **name**, **@usernam
 
 Click **"Add client"**.
 
-![Add client](images/manage-users-create-v4.png)
+![Add client](images/manage-users-create-108fef7ab8.png)
 
 | Section | Field | Description |
 |---------|-------|-------------|
@@ -2108,7 +2130,7 @@ Each team shows its member count and description, with **Members**, **Edit** and
 
 **Inviting a team:** on an invite-only link, click **"Invite clients & teams…"**, tick the team, choose its role, and click **"Add selected to link"**.
 
-![Client Access — Teams](images/manage-groups-v4.png)
+![Client Access — Teams](images/manage-groups-d249719b61.png)
 
 > **Tip:** Add a new person to a team once, and they get access to every link already shared with that team.
 
@@ -2125,7 +2147,7 @@ Each team shows its member count and description, with **Members**, **Edit** and
 
 A role decides what someone can do on an invite-only link. You pick a role for each client or team when you invite them. Open **Client Access → Roles**.
 
-![Client Access — Roles](images/manage-roles-v4.png)
+![Client Access — Roles](images/manage-roles-d05fd31997.png)
 
 ### Built-in Roles
 
@@ -2168,7 +2190,7 @@ You can change a built-in role's permissions, but not its name, and built-in rol
 
 45Flow supports connecting to and managing **multiple servers** simultaneously.
 
-![Multi-server connection switcher](images/multi-server-switcher-v3.png)
+![Multi-server connection switcher](images/multi-server-switcher-a0915e3322.png)
 
 ### Adding Servers
 
@@ -2182,7 +2204,7 @@ If that server address is already connected, 45Flow shows the signed-in user and
 
 The **active server** is displayed in the header bar. Click the dropdown to switch between connected servers. The active server is where all your actions take effect — creating links, uploading files, managing users, etc.
 
-![Connection Manager modal](images/connection-manager-modal-v3.png)
+![Connection Manager modal](images/connection-manager-modal-5cbd04329e.png)
 
 ### Server Filter (All Servers View)
 
@@ -2193,7 +2215,7 @@ When multiple servers are connected, the **"Show links from"** filter appears on
 
 This is useful for managing links across multiple servers from a single view.
 
-![Server filter dropdown](images/server-filter-dropdown-v3.png)
+![Server filter dropdown](images/server-filter-dropdown-f78b5d8268.png)
 
 ---
 
@@ -2208,7 +2230,7 @@ This is useful for managing links across multiple servers from a single view.
 
 **Server updates** are separate. When a newer houston-broadcaster version is available, administrators see a **Server Update Available** notification with an **Update** button. This is offered on Community and active Pro servers, and paused on Pro — Legacy servers until the license is renewed.
 
-![Update banner showing available update](images/update-banner-v3.png)
+![Update banner showing available update](images/update-banner-f9697ba05e.png)
 
 ### Update Notifications
 
@@ -2252,7 +2274,7 @@ The Log Viewer has two tabs: **Client Logs** and **Server Logs**.
 
 > **In a browser**, the first tab is **Browser Logs** and it has a **Download** button. See [Browser Logs](#browser-logs).
 
-![Log Viewer](images/log-viewer-tabs-v4.png)
+![Log Viewer](images/log-viewer-tabs-4d92085c33.png)
 
 ### Client Logs
 
@@ -2274,7 +2296,7 @@ At the top, you'll see:
 
 The **Server Logs** tab shows the server's audit log: every significant action, including link changes, sign-ins and denied requests, file transfers, transcodes, branding updates, license activations, email and outbound calls. You need a staff (server account) sign-in.
 
-![Server Logs with the audit integrity panel](images/log-viewer-server-v4.png)
+![Server Logs with the audit integrity panel](images/log-viewer-server-db5d51c625.png)
 
 At the top:
 
@@ -2313,7 +2335,7 @@ Use Previous/Next at the bottom to page through results.
 
 When connected to multiple servers, a **server selector dropdown** appears in the Server Logs tab. This lets you choose which server's audit log to view without disconnecting or switching your active server.
 
-![Server selector in log viewer](images/log-viewer-server-selector-v3.png)
+![Server selector in log viewer](images/log-viewer-server-selector-e4e00b19b0.png)
 
 ### Searching & Filtering Logs
 
@@ -2355,7 +2377,7 @@ The sign-in card says which server you're signing in to (*"Signing in to <server
 
 Your password is never stored in the browser, and there is no "remember password" option.
 
-![Signing in to the web app](images/web-signin-v4.png)
+![Signing in to the web app](images/web-signin-3aa0c30792.png)
 
 ### Staying Signed In
 
@@ -2382,7 +2404,7 @@ Your password is never stored in the browser, and there is no "remember password
 
 **Notifications.** When a tab is in the background you will not see on-screen messages. To be told when an upload finishes or fails, open **Settings → Preferences** and turn on **"Notify when uploads finish"**. Your browser will ask for permission once.
 
-![45Flow on a phone](images/web-phone-v4.png)
+![45Flow on a phone](images/web-phone-129f1cf962.png)
 
 ### What Needs the Desktop App
 
@@ -2412,7 +2434,7 @@ The web app is served by the same nginx that serves your share links, from `/app
 
 Restart the service after changing a setting: `sudo systemctl restart houston-broadcaster`.
 
-- **Installing and updating.** The web app is a separate package, **45flow-web**, whose version matches the desktop app. It installs to `/opt/45drives/45flow-web`. To see which version is running, open `https://<your-server>/app/version.json`.
+- **Installing and updating.** When the desktop app installs Broadcaster for the first time, it also tries to install **45flow-web** on both Community and Pro servers. Installing the files does not grant browser access. If setup warns that the web app could not be installed, you can continue using the desktop app. Check the server's 45Drives repositories and install **45flow-web** separately. The files live in `/opt/45drives/45flow-web`. To see which version is running, open `https://<your-server>/app/version.json`.
 - **Seeing who is signed in.** Administrators can list and end sessions through the server API (`/api/admin/sessions`); see the session contract in the houston-broadcaster documentation.
 - **After an update.** Restarting or updating houston-broadcaster does **not** sign browsers out.
 

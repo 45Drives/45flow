@@ -103,7 +103,7 @@ Go to the **[45Flow Releases page](https://github.com/45Drives/45flow/releases)*
 3. Follow the steps in the installer.
 4. Open **45Flow** from the Start Menu or the desktop shortcut.
 
-![Windows installer](images/install-windows-v3.png)
+![Windows installer](images/install-windows-709e65cfe1.png)
 
 ### How do I install it on a Mac?
 
@@ -114,7 +114,7 @@ Go to the **[45Flow Releases page](https://github.com/45Drives/45flow/releases)*
 
 > **Mac says it can't open the app?** Go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.
 
-![Drag 45Flow into Applications](images/install-macos-dmg-v3.png)
+![Drag 45Flow into Applications](images/install-macos-dmg-585220c6b7.png)
 
 ### How do I install it on Linux?
 
@@ -140,7 +140,7 @@ Then open **45Flow** from your applications menu.
 4. Under **Server**, pick your server from **"Choose a server"**. If it isn't listed, type its address in **"Or enter the server address"**.
 5. Click **Sign In**.
 
-![The sign-in screen](images/login-screen-v3.png)
+![The sign-in screen](images/login-screen-4233e60373.png)
 
 The first time, this can take a few minutes. You'll see messages like *"Preparing SSH…"* and *"Bootstrapping…"*. That's 45Flow installing what it needs on your server. Let it finish.
 
@@ -201,7 +201,7 @@ Click **Log Out** at the top of the screen.
 
 A project is a folder on your server for one job, like "Acme spring ad" or "Smith wedding". All the links for that job stay together inside it. After you sign in, you always land on your list of projects.
 
-![Your list of projects](images/projects-list-v4.png)
+![Your list of projects](images/projects-list-13fc2734be.png)
 
 ### How do I make a project?
 
@@ -213,7 +213,7 @@ A project is a folder on your server for one job, like "Acme spring ad" or "Smit
 
 The project opens right away.
 
-![Making a new project](images/project-create-modal-v4.png)
+![Making a new project](images/project-create-modal-17992e8762.png)
 
 > **Watch for warnings.** If 45Flow shows a yellow or red warning about space while you pick a folder, choose a folder on a bigger drive. Videos fill up space fast.
 
@@ -226,7 +226,7 @@ Two big buttons, and your list of links:
 | **Create Link** | Make a link to send files to someone, get files from them, or both. |
 | **Add Files** | Copy files from your computer into this project on the server. |
 
-![Inside a project](images/dashboard-action-buttons-v4.png)
+![Inside a project](images/dashboard-action-buttons-eafc1e429e.png)
 
 ### I'm done with a job. Should I delete the project?
 
@@ -251,7 +251,7 @@ You'll see each file's progress. You can leave the screen and keep working; the 
 
 That's the **Transfer Dock**. It shows everything uploading or being processed, with speed and time left. Click **Close** to tuck it away. Your transfers keep going.
 
-![The Transfer Dock](images/transfer-dock-open-v3.png)
+![The Transfer Dock](images/transfer-dock-open-e47be95b68.png)
 
 ### What does "Processing" mean?
 
@@ -276,7 +276,7 @@ Use **QuickShare**:
 
 The link is **copied for you**. Paste it into an email or chat. Done.
 
-![QuickShare](images/quickshare-dragdrop-v3.png)
+![QuickShare](images/quickshare-dragdrop-57023a9850.png)
 
 ### How do I share files that are already on the server?
 
@@ -287,9 +287,9 @@ The link is **copied for you**. Paste it into an email or chat. Done.
 5. Click **Generate Flow link**.
 6. Click **Copy** and send the link to your client.
 
-![Picking files to share](images/share-select-files-v4.png)
+![Picking files to share](images/share-select-files-08e9448a9d.png)
 
-![Your link is ready](images/share-link-generated-v3.png)
+![Your link is ready](images/share-link-generated-6b7d720017.png)
 
 ### Who can open my link?
 
@@ -301,7 +301,7 @@ You choose one of three options:
 | **Anyone with the link + password** | A bit more private. Send the password separately. |
 | **Only invited clients & teams** | The most private. Each person signs in with their own login. See [Section 11](#11-clients-teams-and-what-they-can-do). |
 
-![Who can open the link](images/share-access-modes-v4.png)
+![Who can open the link](images/share-access-modes-5190281051.png)
 
 ### How long does a link last?
 
@@ -320,7 +320,7 @@ Yes, if your administrator has set up email in **Settings → Email (SMTP)**. Ab
 
 Yes. When you share videos or images, turn on **Watermark** and choose an image. In Community Edition the watermark goes in the **bottom-right corner** at a standard size.
 
-![Basic watermark](images/watermark-community-basic-v3.png)
+![Basic watermark](images/watermark-community-basic-decebdde2e.png)
 
 > **⭐ Pro:** Pro lets you place the watermark anywhere, change its size, see-through level and angle, add text watermarks, save your favourite setups as presets, and even give each invited person their own personally watermarked copy.
 
@@ -341,7 +341,7 @@ Almost anything. Videos (MP4, MOV, MKV and many more), pictures, audio, PDFs, Wo
 
 Your client opens the link and drags in their files. They land in the folder you chose.
 
-![The page your client sees for uploading](images/upload-link-external-view-v4.png)
+![The page your client sees for uploading](images/upload-link-external-view-47f67f6a55.png)
 
 ### Can one link do both: send files and get files back?
 
@@ -370,7 +370,7 @@ Yes, once. Sharing inside your office works straight away. To reach people outsi
 
 Every router looks different. If you're stuck, your internet provider can help.
 
-![Port forwarding help in the app](images/port-forwarding-help-v4.png)
+![Port forwarding help in the app](images/port-forwarding-help-4a8cfd1b67.png)
 
 ### How do I know it worked?
 
@@ -410,7 +410,7 @@ Only if you use **Only invited clients & teams** links. For the other two link t
 
 Send them their username and password privately.
 
-![Client Access](images/manage-users-v4.png)
+![Client Access](images/manage-users-64b5c02b0b.png)
 
 ### What are teams?
 
@@ -444,13 +444,13 @@ It opens in their web browser. No app, no account (unless you chose invite-only)
 
 Yes. Videos play right in the browser, with play, pause, volume, full screen and speed controls. They can pick the quality, or let it adjust to their internet speed.
 
-![The video player](images/video-player-v4.png)
+![The video player](images/video-player-2cceda06e7.png)
 
 ### Can clients leave comments?
 
 Yes, if comments are on for that link. They pause the video, type a note and send it. The comment is pinned to that exact moment. Click any comment's time to jump to that point. Anyone can reply to a comment, and comments can be sorted into **categories** like "Audio" or "Colour".
 
-![Comments beside the video](images/video-player-comments-v4.png)
+![Comments beside the video](images/video-player-comments-d8444ff269.png)
 
 > **⭐ Pro:** With Pro, reviewers can **draw** on the video frame (circles, arrows, boxes) to point at exactly what they mean, and your team can mark feedback as **resolved**.
 
@@ -458,7 +458,7 @@ Yes, if comments are on for that link. They pause the video, type a note and sen
 
 Yes. On an **Only invited clients & teams** link, pick one invited person as the approver: open the link's **Details → Edit → Access** and choose them under **Who approves**. (Invite them directly, not only through a team.) On the share page they get an **Approval** tab with **Approve this version**, **Request changes** and **Reject**. You see the result in the link's **Review** tab and in the **Review** column of your links list.
 
-![Approving a version](images/review-approval-panel-v4.png)
+![Approving a version](images/review-approval-panel-24891d61b0.png)
 
 ### If I update a file, do old comments get lost?
 
@@ -474,7 +474,7 @@ No. 45Flow keeps versions. Comments are tagged with the version they were made o
 
 Inside each project, below the big buttons. You can search, and filter by type (Review, Upload, Review + Upload) or status (Active, Expired, Disabled).
 
-![Your list of links](images/manage-links-table-v4.png)
+![Your list of links](images/manage-links-table-e7be34376a.png)
 
 ### How do I see who opened my link?
 
@@ -581,7 +581,7 @@ No. Deleting a link or a project **never** deletes your original files. They're 
 
 Pro turns on for everyone the moment your **server** gets a license. There's nothing new to install. You can try it free for 30 days: **Settings → Go Pro → Start Trial**.
 
-![Go Pro in Settings](images/settings-go-pro-unlicensed-v3.png)
+![Go Pro in Settings](images/settings-go-pro-unlicensed-62fbc5b843.png)
 
 | Pro extra | In plain words |
 |---|---|

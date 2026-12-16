@@ -148,7 +148,7 @@ Go to the **[45Flow Releases page](https://github.com/45Drives/45flow/releases)*
 3. Follow the steps in the installer.
 4. Open **45Flow** from the Start Menu or the desktop shortcut.
 
-![Windows installer](images/install-windows-v3.png)
+![Windows installer](images/install-windows-709e65cfe1.png)
 
 ### How do I install it on a Mac?
 
@@ -159,7 +159,7 @@ Go to the **[45Flow Releases page](https://github.com/45Drives/45flow/releases)*
 
 > **Mac says it can't open the app?** Go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.
 
-![Drag 45Flow into Applications](images/install-macos-dmg-v3.png)
+![Drag 45Flow into Applications](images/install-macos-dmg-585220c6b7.png)
 
 ### How do I install it on Linux?
 
@@ -183,7 +183,7 @@ Then open **45Flow** from your applications menu.
 4. Under **Server**, pick your server from **"Choose a server"**. If it isn't listed, type its address in **"Or enter the server address"**.
 5. Click **Sign In**.
 
-![The sign-in screen](images/login-screen-v3.png)
+![The sign-in screen](images/login-screen-4233e60373.png)
 
 The first time, this can take a few minutes. You'll see messages like *"Preparing SSH…"* and *"Bootstrapping…"*. That's 45Flow installing what it needs on your server. Let it finish.
 
@@ -221,13 +221,13 @@ No. Setup happens once per server. Teammates install the app (or use the browser
 
 Pro turns on straight away, for everyone on that server.
 
-![Go Pro in Settings](images/settings-go-pro-unlicensed-v3.png)
+![Go Pro in Settings](images/settings-go-pro-unlicensed-62fbc5b843.png)
 
 ### Can I try Pro for free first?
 
 Yes. In **Settings → Go Pro**, find **Start Free 30-Day Trial** and click **Start Trial**. You get every Pro feature for 30 days. The top of the app shows how many days are left.
 
-![Pro trial in Settings](images/settings-go-pro-trial-v3.png)
+![Pro trial in Settings](images/settings-go-pro-trial-7889f1483a.png)
 
 ### What happens when my trial ends?
 
@@ -315,7 +315,7 @@ Click **Log Out** at the top of the screen.
 
 A project is a folder on your server for one job, like "Acme spring ad" or "Smith wedding". All the links for that job stay together inside it. After you sign in, you always land on your list of projects.
 
-![Your list of projects](images/projects-list-v4.png)
+![Your list of projects](images/projects-list-13fc2734be.png)
 
 ### How do I make a project?
 
@@ -325,7 +325,7 @@ A project is a folder on your server for one job, like "Acme spring ad" or "Smit
 4. Add **Notes** if you like.
 5. Click **Create Project**.
 
-![Making a new project](images/project-create-modal-v4.png)
+![Making a new project](images/project-create-modal-17992e8762.png)
 
 > **Watch for warnings.** If 45Flow shows a yellow or red warning about space, choose a folder on a bigger drive. Videos fill up space fast.
 
@@ -338,7 +338,7 @@ A project is a folder on your server for one job, like "Acme spring ad" or "Smit
 
 Below them is the list of this project's links.
 
-![Inside a project](images/dashboard-action-buttons-v4.png)
+![Inside a project](images/dashboard-action-buttons-eafc1e429e.png)
 
 ### I'm done with a job. Should I delete the project?
 
@@ -363,7 +363,7 @@ You can leave the screen and keep working; the upload carries on.
 
 That's the **Transfer Dock**. It shows everything uploading or being processed, with speed and time left. Click **Close** to tuck it away. Your transfers keep going.
 
-![The Transfer Dock](images/transfer-dock-open-v3.png)
+![The Transfer Dock](images/transfer-dock-open-e47be95b68.png)
 
 ### What does "Processing" mean?
 
@@ -384,7 +384,7 @@ Use **QuickShare**:
 
 The link is **copied for you**. Paste it into an email or chat.
 
-![QuickShare](images/quickshare-dragdrop-v3.png)
+![QuickShare](images/quickshare-dragdrop-57023a9850.png)
 
 ### How do I share files that are already on the server?
 
@@ -395,9 +395,9 @@ The link is **copied for you**. Paste it into an email or chat.
 5. Click **Generate Flow link**.
 6. Click **Copy** and send the link.
 
-![Picking files to share](images/share-select-files-v4.png)
+![Picking files to share](images/share-select-files-08e9448a9d.png)
 
-![Your link is ready](images/share-link-generated-v3.png)
+![Your link is ready](images/share-link-generated-6b7d720017.png)
 
 ### Who can open my link?
 
@@ -407,7 +407,7 @@ The link is **copied for you**. Paste it into an email or chat.
 | **Anyone with the link + password** | A bit more private. Send the password separately. |
 | **Only invited clients & teams** | The most private. Each person signs in with their own login. Needed for personal watermarked copies. |
 
-![Who can open the link](images/share-access-modes-v4.png)
+![Who can open the link](images/share-access-modes-5190281051.png)
 
 ### How long does a link last?
 
@@ -441,7 +441,7 @@ Almost anything: videos, pictures, audio, PDFs, Word documents and spreadsheets.
 3. Tick **Let client upload to** and pick the folder their files should go to.
 4. Click **Generate Flow link** and send it.
 
-![The page your client sees for uploading](images/upload-link-external-view-v4.png)
+![The page your client sees for uploading](images/upload-link-external-view-47f67f6a55.png)
 
 ### Can one link do both: send files and get files back?
 
@@ -470,7 +470,7 @@ Yes, once. Your router needs to let people outside through to your server. This 
 3. Add a rule: port **443**, protocol **TCP**, sent to your **server's address**.
 4. Save.
 
-![Port forwarding help in the app](images/port-forwarding-help-v4.png)
+![Port forwarding help in the app](images/port-forwarding-help-4a8cfd1b67.png)
 
 ### How do I know it worked?
 
@@ -518,7 +518,7 @@ Only for **Only invited clients & teams** links.
 4. Add their **email** and **company**. With Pro, these can appear in personal watermarks.
 5. Click **Add Client**.
 
-![Client Access](images/manage-users-v4.png)
+![Client Access](images/manage-users-64b5c02b0b.png)
 
 ### What are teams?
 
@@ -552,19 +552,19 @@ It opens in their web browser. With Pro, it shows **your** logo and colours (see
 
 Yes, right in the browser, with all the usual controls. They can pick the quality or let it adjust to their internet speed.
 
-![The video player](images/video-player-v4.png)
+![The video player](images/video-player-2cceda06e7.png)
 
 ### How do clients leave comments?
 
 If comments are on for the link, they pause the video, type a note and send it. The note is pinned to that exact moment. Anyone can reply, and notes can be sorted into **categories** like "Audio" or "Colour".
 
-![Comments beside the video](images/video-player-comments-v4.png)
+![Comments beside the video](images/video-player-comments-d8444ff269.png)
 
 ### ⭐ Can clients draw on the video?
 
 Yes. When writing a comment, they click the **draw** tool, then draw freehand, boxes, circles or arrows in any colour. The drawing is saved with the comment and shows up on the frame when anyone clicks it.
 
-![Drawing tools](images/annotation-tools-v4.png)
+![Drawing tools](images/annotation-tools-17088599cf.png)
 
 ### ⭐ Can my team mark feedback as done?
 
@@ -574,7 +574,7 @@ Yes. Your staff can **resolve** a comment on the share page once it's dealt with
 
 Yes. On an **Only invited clients & teams** link, pick one invited person as the approver: open the link's **Details → Edit → Access** and choose them under **Who approves**. (Invite them directly, not only through a team.) On the share page they get an **Approval** tab with **Approve this version**, **Request changes** and **Reject**. You see the result in the link's **Review** tab and in the **Review** column of your links list.
 
-![Approving a version](images/review-approval-panel-v4.png)
+![Approving a version](images/review-approval-panel-24891d61b0.png)
 
 ### If I update a file, do old comments get lost?
 
@@ -588,7 +588,7 @@ No. Comments are tagged with the version they were made on. Notes from older ver
 
 Inside each project, below the big buttons. Search, or filter by type (Review, Upload, Review + Upload) or status (Active, Expired, Disabled).
 
-![Your list of links](images/manage-links-table-v4.png)
+![Your list of links](images/manage-links-table-e7be34376a.png)
 
 ### How do I see who opened my link?
 
@@ -625,7 +625,7 @@ Every page your clients see: the share page, the video player, the upload page a
 6. **Custom CSS** tab *(optional)*: for anything else, if you or your web person know CSS.
 7. Click **Save changes**.
 
-![Branding settings](images/settings-branding-v4.png)
+![Branding settings](images/settings-branding-779d58d902.png)
 
 ### Can I go back to the normal look?
 
@@ -655,7 +655,7 @@ Yes. Click **Clear custom branding** at the bottom, or just turn the switch off 
 
 You can also set a default watermark for every new link in **Settings → New link defaults**.
 
-![Pro watermark controls](images/watermark-pro-advanced-v4.png)
+![Pro watermark controls](images/watermark-pro-advanced-c9304cec4b.png)
 
 ### What are personal watermarked copies?
 
@@ -675,7 +675,7 @@ Each person only ever sees their own copy.
 
 Open the link's **Details** and click **Comments** at the top.
 
-![Comment review panel](images/comments-review-modal-v4.png)
+![Comment review panel](images/comments-review-modal-3fc65aca41.png)
 
 ### What can I do in there?
 
@@ -741,7 +741,7 @@ Rules that check what a client sends you, so you don't get the wrong format by m
 4. Tick what's allowed: **File type**, **Video codec**, **Resolution**, **Frame rate**, **Aspect ratio**, **Audio** channels, and the **Length**. Rows with nothing ticked aren't checked.
 5. Click **Done**. A summary of your rules appears.
 
-![File requirements](images/upload-spec-editor-v4.png)
+![File requirements](images/upload-spec-editor-d1f97bdbc7.png)
 
 Your client sees the rules on the upload page before they send anything. You can change the rules later in the link's **Details → Edit → Uploads**.
 
@@ -753,7 +753,7 @@ Your client sees the rules on the upload page before they send anything. You can
 
 Yes, in the desktop app. Once you're signed in to one server, open the **server switcher** at the top of the screen and add another.
 
-![Server switcher](images/multi-server-switcher-v3.png)
+![Server switcher](images/multi-server-switcher-a0915e3322.png)
 
 ### How do I choose which server I'm working on?
 
@@ -798,7 +798,7 @@ Pro updates are automatic:
 2. Click **Download Update**.
 3. When it's done, click **Restart & Install**.
 
-![Update banner](images/update-banner-v3.png)
+![Update banner](images/update-banner-f9697ba05e.png)
 
 **Linux `.deb` or `.rpm` users:** the update downloads to your Downloads folder, and 45Flow shows you the exact command to paste into a terminal.
 
