@@ -395,6 +395,7 @@ import { pushNotification, Notification } from '@45drives/houston-common-ui'
 import { appLog } from '../composables/useLog'
 import { connectionMetaInjectionKey, currentServerInjectionKey } from '../keys/injection-keys'
 import { useApi } from '../composables/useApi'
+import { linkExpiryPreset, linkProxyDefaults } from '../composables/useLinkOptions'
 import { useExternalAddressReadiness, describeExternalAddressNotReady, describeExternalLinkCreateError, resolveCopyUrl } from '../composables/useExternalAddressReadiness'
 import { validateUploadBatch } from '../utils/uploadPreflight'
 import { findExistingUploads, checkExistingOutputs } from '../utils/existingUploads'
@@ -854,6 +855,7 @@ const hasImage = computed(() =>
 )
 
 const hasMedia = computed(() => hasVideo.value || hasImage.value)
+const wantsProxy = computed(() => hasVideo.value && proxyQualities.value.length > 0)
 
 const UNIT_TO_SECONDS = { hours: 3600, days: 86400, weeks: 604800 } as const
 
@@ -867,7 +869,6 @@ const canProceed = computed(() => {
   if (textUsesRecipient.value && !usePersonalCopies.value) return false
   if (accessMode.value === 'open_password' && !password.value) return false
   if (accessMode.value === 'restricted' && !accessUsers.value.length && !accessGroups.value.length) return false
-  if (hasVideo.value && proxyQualities.value.length === 0) return false
   if (imageWatermarkActive.value && !watermarkFile.value && !selectedExistingWatermark.value) return false
   if (watermarkEnabled.value && !imageWatermarkActive.value && !activeTextLayer.value) return false
   return true
@@ -882,7 +883,6 @@ const shareBlockReason = computed(() => {
   if (accessMode.value === 'restricted' && !accessUsers.value.length && !accessGroups.value.length) {
     return 'Invite at least one client or team, or choose who else can open the link.'
   }
-  if (hasVideo.value && proxyQualities.value.length === 0) return 'Pick at least one proxy file quality in Advanced Options.'
   if (watermarkEnabled.value && !activeTextLayer.value && !(imageWatermarkActive.value && (watermarkFile.value || selectedExistingWatermark.value))) {
     return isPremiumActive.value
       ? 'Choose a watermark image or add watermark text in Advanced Options, or turn the watermark off.'
@@ -1185,6 +1185,8 @@ let linkDefaultsLoaded = false
 async function loadLinkDefaults() {
   try {
     const s = await apiFetch('/api/settings', { method: 'GET' })
+    setPreset(...linkExpiryPreset(s?.defaultExpirySeconds))
+    proxyQualities.value = linkProxyDefaults(s ?? {}).share
     const isInternal = s?.defaultLinkAccess === 'internal'
     usePublicBase.value = !isInternal
     externalHttpsPort.value = Number(s?.externalHttpsPort ?? 443)
@@ -1304,7 +1306,7 @@ async function startUploadAndShare() {
     const reused = new Map<number, { assetVersionId: number | null; hasOutputs: boolean }>()
     if (identicalIdx.length) {
       const checked = await checkExistingOutputs(apiFetch, identicalIdx.map(serverPathOf), {
-        proxyQualities: proxyQualities.value.length > 0 ? proxyQualities.value.slice() : ['original'],
+        proxyQualities: proxyQualities.value.slice(),
         hls: hasVideo.value,
         watermark: watermarkEnabled.value,
       })
@@ -1449,7 +1451,7 @@ async function startUploadAndShare() {
           perFileDetail.value[f.path] = 'Transcoding locally…'
           transfer.updateUpload(taskId, { detail: 'Transcoding locally…' })
 
-          const pQualities = proxyQualities.value.length > 0 ? proxyQualities.value.slice() : ['original']
+          const pQualities = proxyQualities.value.slice()
           const transcodeContext = {
             source: 'upload' as const,
             groupId,
@@ -1540,8 +1542,8 @@ async function startUploadAndShare() {
           apiToken: connectionMeta.value.token || '',
           dest: destDir,
           clientTranscode: clientTranscoded,
-          proxy: hasVideo.value,
-          proxyQualities: hasVideo.value ? proxyQualities.value.slice() : undefined,
+          proxy: wantsProxy.value,
+          proxyQualities: wantsProxy.value ? proxyQualities.value.slice() : undefined,
           hls: hasVideo.value,
           watermark: enableWatermark,
           watermarkFile: enableWatermark ? resolveWatermarkPathForIngest() : undefined,
@@ -1631,7 +1633,7 @@ async function startUploadAndShare() {
       projectBase: projectBase.value || undefined,
       baseMode: usePublicBase.value ? 'externalPreferred' : 'local',
       title: linkTitle.value || undefined,
-      generateReviewProxy: hasVideo.value,
+      generateReviewProxy: wantsProxy.value,
       hls: hasVideo.value,
       clientTranscoded: anyClientTranscoded || undefined,
       projectId: activeProject.value?.id || undefined,
@@ -1678,8 +1680,8 @@ async function startUploadAndShare() {
       }))
     }
 
-    if (hasVideo.value) {
-      body.proxyQualities = proxyQualities.value.length > 0 ? proxyQualities.value.slice() : ['original']
+    if (wantsProxy.value) {
+      body.proxyQualities = proxyQualities.value.slice()
     }
 
     if (usePersonalCopies.value && activeTextLayer.value) {
@@ -1893,7 +1895,7 @@ async function startUploadAndShare() {
         if (!videoExtsSet.has(ext)) continue
 
         const filePath = rec?.path || rec?.name || localFile.name
-        const pQualities = proxyQualities.value.length > 0 ? proxyQualities.value.slice() : ['original']
+        const pQualities = proxyQualities.value.slice()
 
         // Create polling tasks — same composable as LocalUploadPanel
         createTranscodePollingTasks({

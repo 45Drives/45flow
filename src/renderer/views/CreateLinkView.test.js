@@ -24,7 +24,7 @@ vi.mock('../components/FolderPicker.vue', () => ({ default: () => null }))
 vi.mock('../components/FileExplorer.vue', () => ({ default: () => null }))
 vi.mock('../components/PathInput.vue', () => ({ default: () => null }))
 vi.mock('../components/CommonLinkControls.vue', () => ({ default: () => null }))
-vi.mock('../components/LinkEmailComposer.vue', () => ({ default: () => null }))
+vi.mock('../components/LinkEmailComposer.vue', () => ({ default: { methods: { reset: vi.fn() }, render: () => null } }))
 vi.mock('../components/EmailInvitationPanel.vue', () => ({ default: () => null }))
 vi.mock('../components/LinkAccessMode.vue', () => ({ default: () => null }))
 vi.mock('../components/CheckPortForwarding.vue', () => ({ default: () => null }))
@@ -37,10 +37,11 @@ let app
 afterEach(() => {
   app?.unmount()
   vi.clearAllMocks()
+  mocks.apiFetch.mockReset()
   vi.unstubAllGlobals()
 })
 
-async function mountEditor({ premium = true, sharing = false, uploading = true } = {}) {
+async function mountEditor({ premium = true, sharing = false, uploading = true, watermark = true } = {}) {
   mocks.premium = premium
   vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false })))
   const host = document.createElement('div')
@@ -49,10 +50,10 @@ async function mountEditor({ premium = true, sharing = false, uploading = true }
   await vi.waitFor(() => expect(state.initializing).toBe(false))
   state.opts.uploadEnabled.value = uploading
   state.uploadDest = '/incoming'
-  state.autoWatermarkUploads = uploading
+  state.autoWatermarkUploads = uploading && watermark
   if (sharing) state.shareFiles = ['movie.mp4']
   await nextTick()
-  if (!uploading) state.watermarkEnabled = true
+  if (!uploading && watermark) state.watermarkEnabled = true
   await nextTick()
   return { state, host }
 }
@@ -61,6 +62,23 @@ function requestBody() {
   const call = mocks.apiFetch.mock.calls.find(([url]) => url === '/api/magic-link')
   return call && JSON.parse(call[1].body)
 }
+
+it('restores never-expiring links and saved proxy choices after reset', async () => {
+  mocks.apiFetch.mockImplementation(async url => url === '/api/settings'
+    ? { defaultExpirySeconds: null, defaultUseProxyFiles: true, defaultProxyQualities: ['1080p'],
+      defaultWatermarkText: { ...createDefaultTextLayer(), template: 'Draft' } } : {})
+  const { state } = await mountEditor({ sharing: true, watermark: false })
+  expect(state.opts.expiresSec.value).toBe(0)
+  expect(state.proxyQualities).toEqual(['1080p'])
+  expect(state.autoTranscodeProxyQualities).toEqual(['1080p'])
+  expect(state.autoTranscodeUploads).toBe(true)
+  expect(state.watermarkEnabled).toBe(true)
+  state.opts.setPreset(2, 'days')
+  state.proxyQualities = []
+  state.resetAll()
+  expect(state.opts.expiresSec.value).toBe(0)
+  expect(state.proxyQualities).toEqual(['1080p'])
+})
 
 it.each([[false, true], [true, true], [true, false]])('submits only Pro text (sharing %s, uploading %s)', async (sharing, uploading) => {
   const { state, host } = await mountEditor({ sharing, uploading })

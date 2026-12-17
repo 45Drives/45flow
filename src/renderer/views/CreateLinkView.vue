@@ -543,7 +543,7 @@ import { useRoute } from 'vue-router'
 import { Notification } from '@45drives/houston-common-ui'
 import { useApi } from '../composables/useApi'
 import { useResilientNav } from '../composables/useResilientNav'
-import { useLinkOptions } from '../composables/useLinkOptions'
+import { linkProxyDefaults, useLinkOptions, type LinkProxySettings } from '../composables/useLinkOptions'
 import { useExternalAddressReadiness, describeExternalAddressNotReady, describeExternalLinkCreateError, resolveCopyUrl } from '../composables/useExternalAddressReadiness'
 import { useHeader } from '../composables/useHeader'
 import { pushNotification } from '../composables/useNotificationQueue'
@@ -663,9 +663,13 @@ const watermarkSettings = ref<WatermarkSettings>(createDefaultWatermarkSettings(
 // invited person their own watermarked copy (restricted links only).
 const watermarkTextLayer = ref<TextWatermarkLayer | null>(null)
 const watermarkImageEnabled = ref(true)
-let watermarkDefaults: GlobalWatermarkFields = {}
-function seedWatermarkEditor() {
-	const draft = readGlobalWatermark(watermarkDefaults, isPremiumActive.value)
+let mediaDefaults: GlobalWatermarkFields & LinkProxySettings = {}
+function seedMediaDefaults() {
+	const proxies = linkProxyDefaults(mediaDefaults)
+	proxyQualities.value = proxies.share
+	autoTranscodeUploads.value = mediaDefaults.defaultUseProxyFiles === true
+	autoTranscodeProxyQualities.value = proxies.uploads
+	const draft = readGlobalWatermark(mediaDefaults, isPremiumActive.value)
 	watermarkSettings.value = draft.settings
 	watermarkTextLayer.value = draft.text
 	watermarkImageEnabled.value = draft.imageEnabled
@@ -1100,8 +1104,9 @@ watch(showDefaultWatermarks, () => {
 
 // Both destinations use the same editor. Never leave automatic uploads enabled
 // with the editor switched off when adding/removing shared files.
-watch([watermarkUploads, sharingMedia], ([automatic, sharing]) => {
+watch([watermarkUploads, sharingMedia], ([automatic, sharing], [, wasSharing]) => {
 	if (automatic || !sharing) watermarkEnabled.value = automatic
+	else if (!wasSharing) watermarkEnabled.value = readGlobalWatermark(mediaDefaults, isPremiumActive.value).enabled
 })
 watch(watermarkEnabled, enabled => {
 	if (!enabled && watermarkUploads.value) autoWatermarkUploads.value = false
@@ -1515,14 +1520,11 @@ function resetAll() {
 	uploadProjectBase.value = ''
 	autoShareUploads.value = false
 	autoWatermarkUploads.value = false
-	autoTranscodeUploads.value = false
 	uploadSpecRules.value = null
 	uploadSpecInvalid.value = false
-	autoTranscodeProxyQualities.value = ['720p']
 	shareFiles.value = []
-	proxyQualities.value = ['original']
 	watermarkEnabled.value = false
-	seedWatermarkEditor()
+	seedMediaDefaults()
 	resultUrl.value = ''
 	createdLinkId.value = null
 	error.value = null
@@ -1590,8 +1592,8 @@ onMounted(async () => {
 		await Promise.all([
 			apiFetch('/api/settings').then(s => {
 				if (s?.projectRoot) configuredRoot.value = String(s.projectRoot).trim()
-				watermarkDefaults = s || {}
-				seedWatermarkEditor()
+				mediaDefaults = s || {}
+				seedMediaDefaults()
 			}).catch(() => {}),
 			opts.loadLinkDefaults(),
 			fetchProjects(),

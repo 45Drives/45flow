@@ -75,6 +75,29 @@ const UNIT_TO_SECONDS = {
 	weeks: 604800,
 } as const
 
+export function linkExpiryPreset(seconds: unknown): [number, ExpiresUnit] {
+	// The settings API returns null for "never"; older servers may omit the field.
+	if (seconds === null || seconds === 0) return [0, 'hours']
+	if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0) return [1, 'days']
+	if (seconds % UNIT_TO_SECONDS.weeks === 0) return [seconds / UNIT_TO_SECONDS.weeks, 'weeks']
+	if (seconds % UNIT_TO_SECONDS.days === 0) return [seconds / UNIT_TO_SECONDS.days, 'days']
+	return [Math.max(1, Math.round(seconds / UNIT_TO_SECONDS.hours)), 'hours']
+}
+
+export interface LinkProxySettings {
+	defaultUseProxyFiles?: boolean
+	defaultProxyQualities?: string[] | null
+}
+
+export function linkProxyDefaults(settings: LinkProxySettings) {
+	const sizes = settings.defaultProxyQualities?.length ? settings.defaultProxyQualities : ['720p']
+	const share = settings.defaultUseProxyFiles ? sizes.slice() : []
+	return {
+		share: settings.defaultUseProxyFiles === undefined ? ['original'] : share,
+		uploads: sizes.slice(),
+	}
+}
+
 export function useLinkOptions(): LinkOptionsState {
 	const { apiFetch } = useApi()
 
@@ -130,6 +153,7 @@ export function useLinkOptions(): LinkOptionsState {
 
 	// ── Defaults loading ──
 	const linkDefaultsLoaded = ref(false)
+	let defaultExpiry = linkExpiryPreset(undefined)
 
 	async function loadLinkDefaults() {
 		try {
@@ -144,24 +168,8 @@ export function useLinkOptions(): LinkOptionsState {
 			defaultAllowOpenComments.value =
 				typeof s?.defaultAllowComments === 'boolean' ? s.defaultAllowComments : true
 
-			// Default expiry
-			const expSec = Number(s?.defaultExpirySeconds || 0)
-			if (expSec > 0) {
-				if (expSec % (7 * 86400) === 0) {
-					expiresValue.value = expSec / (7 * 86400)
-					expiresUnit.value = 'weeks'
-				} else if (expSec % 86400 === 0) {
-					expiresValue.value = expSec / 86400
-					expiresUnit.value = 'days'
-				} else {
-					expiresValue.value = Math.max(1, Math.round(expSec / 3600))
-					expiresUnit.value = 'hours'
-				}
-			} else {
-				// No server default configured — use 1 day as sensible default
-				expiresValue.value = 1
-				expiresUnit.value = 'days'
-			}
+			defaultExpiry = linkExpiryPreset(s?.defaultExpirySeconds)
+			setPreset(...defaultExpiry)
 
 			accessMode.value = defaultAccessMode.value
 			allowOpenComments.value = defaultAllowOpenComments.value
@@ -193,8 +201,7 @@ export function useLinkOptions(): LinkOptionsState {
 
 	// ── Reset ──
 	function resetOptions() {
-		expiresValue.value = 1
-		expiresUnit.value = 'days'
+		setPreset(...defaultExpiry)
 		linkTitle.value = ''
 		usePublicBase.value = defaultUsePublicBase.value
 		accessMode.value = defaultAccessMode.value

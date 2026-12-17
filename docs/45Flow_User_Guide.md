@@ -782,7 +782,7 @@ Administrators can use **Check for server updates** to check the connected serve
 
 ### New Link Defaults
 
-Starting values for every new link. You can still change them on each link.
+Quick Share and Create Link start with these saved settings. You can still change them on each link. **Links never expire** sets the expiry to zero. With **Make proxy files** off, no downloadable proxy sizes are selected, but videos still get a browser stream.
 
 | Setting | Description |
 |---------|-------------|
