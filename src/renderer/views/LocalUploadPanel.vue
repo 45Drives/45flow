@@ -6,21 +6,19 @@
 		@drop="onPageDrop"
 	>
 		<div class="mx-auto w-full max-w-screen-2xl px-4 sm:px-6 lg:px-8 pb-4">
+			<ProjectBackButton @click="goBack" />
 			<FlowCard variant="plain" class="w-full bg-well rounded-md shadow-xl min-w-0">
 				<div class="lu-panel ss-toned-panel flex flex-col gap-3 text-left min-w-0 p-3"
 					:class="{ 'lu-panel--dragover': dragOver }">
 
 					<!-- Header -->
-					<div class="flex flex-wrap items-start justify-between gap-3 min-w-0" data-tour="upload-header">
-						<div class="min-w-0">
-							<h2 class="text-xl font-semibold">Add Files</h2>
-							<p class="text-sm opacity-80 -mt-0.5 truncate">
-								Copy files from this computer into
-								<template v-if="activeProject"><span class="font-semibold">{{ activeProject.name }}</span> on the server.</template>
-								<template v-else>a folder on {{ activeConnection?.name || 'the server' }}.</template>
-							</p>
-						</div>
-						<button class="btn btn-dismiss px-4 py-2 text-sm" @click="goBack">Back to Project</button>
+					<div class="min-w-0" data-tour="upload-header">
+						<h2 class="text-xl font-semibold">Add Files</h2>
+						<p class="text-sm opacity-80 -mt-0.5 truncate">
+							Copy files from this computer into
+							<template v-if="activeProject"><span class="font-semibold">{{ activeProject.name }}</span> on the server.</template>
+							<template v-else>a folder on {{ activeConnection?.name || 'the server' }}.</template>
+						</p>
 					</div>
 
 					<!-- ══════ Files ══════ -->
@@ -179,6 +177,7 @@
 								:existingWatermarkFiles="existingWatermarkFiles"
 								:defaultWatermarks="validDefaultWatermarks"
 								:hideProxyQualities="!hasVideoSelected"
+								:hideWatermarkPicker="isPremiumActive"
 								:showHeading="false"
 								:compact="true"
 								:watermarkLabel="hasVideoSelected && hasImageSelected ? 'Watermark Media' : hasVideoSelected ? 'Watermark Videos' : 'Watermark Images'"
@@ -207,15 +206,36 @@
 							</p>
 
 							<!-- Watermark customization (Pro) or preview -->
-							<div v-if="watermarkAfterUpload && (watermarkFile || selectedExistingWatermark)" class="mt-3 border-t border-default pt-3">
+							<div v-if="watermarkAfterUpload && (isPremiumActive || watermarkFile || selectedExistingWatermark)" class="mt-3 border-t border-default pt-3">
 								<WatermarkCustomizer v-if="isPremiumActive"
 									v-model="watermarkSettings"
+									v-model:text-layer="watermarkTextLayer"
+									v-model:image-enabled="watermarkImageEnabled"
+									allow-text
+									text-context="local"
 									:watermarkPreviewUrl="watermarkFile?.dataUrl || existingWatermarkPreviewUrl || null"
-								/>
+									:preview-sample="uploadPreviewSample"
+								>
+									<template #image-source>
+										<WatermarkImagePicker compact
+											v-model:selectedExistingWatermark="selectedExistingWatermark"
+											v-model:showDefaultWatermarks="showDefaultWatermarks"
+											:watermarkFile="watermarkFile"
+											:existingWatermarkFiles="existingWatermarkFiles"
+											:defaultWatermarks="validDefaultWatermarks"
+											:effectiveWatermarkName="effectiveWatermarkName"
+											@pickWatermark="pickWatermark"
+											@refreshWatermarks="loadExistingWatermarkFiles"
+										/>
+									</template>
+								</WatermarkCustomizer>
 								<WatermarkPreview v-else
 									:previewUrl="watermarkFile?.dataUrl || existingWatermarkPreviewUrl || ''"
 									label="Watermark (bottom-right)"
 								/>
+								<p v-if="isPremiumActive && watermarkTextLayer" class="mt-2 text-xs text-muted">
+									Add Files supports {date}. Link and recipient variables are left blank.
+								</p>
 							</div>
 						</fieldset>
 					</section>
@@ -275,7 +295,9 @@
 <script setup lang="ts">
 import { loadProjectWatermarks, canonicalWatermarkSelection } from '../composables/projectWatermarks'
 import { uploadErrorMessage } from '../utils/uploadErrorMessage'
+import { readGlobalWatermark } from '../utils/globalWatermark'
 import FlowCard from '../ui/FlowCard.vue'
+import ProjectBackButton from '../components/ProjectBackButton.vue'
 import FlowChip from '../ui/FlowChip.vue'
 import { ref, computed, inject, watch, onMounted } from 'vue'
 import { ArrowUpTrayIcon } from '@heroicons/vue/24/outline'
@@ -286,10 +308,12 @@ import FolderPicker from '../components/FolderPicker.vue'
 import PathInput from '../components/PathInput.vue'
 import VideoOptionsPanel from '../components/VideoOptionsPanel.vue'
 import WatermarkCustomizer from '../components/WatermarkCustomizer.vue'
+import WatermarkImagePicker from '../components/WatermarkImagePicker.vue'
 import WatermarkPreview from '../components/WatermarkPreview.vue'
 import { useLicenseStatus } from '../composables/useLicenseStatus'
 import { connectionMetaInjectionKey } from '../keys/injection-keys';
-import type { WatermarkSettings, Default45FlowWatermark } from '../types/watermark'
+import type { WatermarkSettings, Default45FlowWatermark, TextWatermarkLayer } from '../types/watermark'
+import { localUploadWatermark, type LocalUploadWatermark } from './localUploadWatermark'
 import type { TranscodeProgress } from '../typings/electron'
 import { createDefaultWatermarkSettings, DEFAULT_45FLOW_WATERMARKS } from '../types/watermark'
 import { useHeader } from '../composables/useHeader';
@@ -401,6 +425,18 @@ const proxyQualities = ref<string[]>(['original'])
 const watermarkAfterUpload = ref(false)
 const watermarkFile = ref<LocalFile | null>(null)
 const watermarkSettings = ref<WatermarkSettings>(createDefaultWatermarkSettings())
+const watermarkTextLayer = ref<TextWatermarkLayer | null>(null)
+const watermarkImageEnabled = ref(true)
+// Override the editor's sample link and recipient names for unlinked uploads.
+const uploadPreviewSample = { link: ' ', recipient: ' ', email: ' ', company: ' ', date: new Date().toISOString().slice(0, 10) }
+const uploadWatermark = computed(() => localUploadWatermark({
+	enabled: watermarkAfterUpload.value,
+	premium: isPremiumActive.value,
+	text: watermarkTextLayer.value,
+	imageEnabled: watermarkImageEnabled.value,
+	hasImage: !!(watermarkFile.value || selectedExistingWatermark.value),
+	settings: watermarkSettings.value,
+}))
 const existingWatermarkFiles = ref<string[]>([])
 const validDefaultWatermarks = ref<Default45FlowWatermark[]>([])
 const selectedExistingWatermark = ref('')
@@ -542,8 +578,7 @@ const blockReason = computed(() => {
 	if (!destFolderRel.value.trim()) return 'Choose a folder on the server.'
 	if (destIsFilesystemRoot.value) return "Choose a folder other than the filesystem root (/)."
 	if (transcodeProxyAfterUpload.value && hasVideoSelected.value && proxyQualities.value.length === 0) return 'Pick at least one proxy file quality.'
-	if (watermarkAfterUpload.value && !watermarkFile.value && !selectedExistingWatermark.value) return 'Choose a watermark image, or turn the watermark off.'
-	return ''
+	return uploadWatermark.value.error
 })
 const canStart = computed(() => !blockReason.value && !isUploading.value)
 
@@ -745,31 +780,17 @@ async function loadDefaultWatermarkSettings() {
 		if (settings?.projectRoot) {
 			configuredProjectRoot.value = String(settings.projectRoot).trim()
 		}
-		if (settings?.defaultWatermarkId) {
-			// Apply watermark customization settings if available (premium feature)
-			if (settings.defaultWatermarkSettings && typeof settings.defaultWatermarkSettings === 'object') {
-				watermarkSettings.value = { ...createDefaultWatermarkSettings(), ...settings.defaultWatermarkSettings }
-			}
-			
-			// If default is a built-in watermark, ensure built-ins are shown
-			const isBuiltin = DEFAULT_45FLOW_WATERMARKS.some(wm => wm.id === settings.defaultWatermarkId)
-			if (isBuiltin) showDefaultWatermarks.value = true
-			
-			// Load list first so dropdown has options
-			await loadExistingWatermarkFiles()
-			// Convert ID to path so it matches dropdown values
-			const resolvedPath = resolveWatermarkPathForApi(settings.defaultWatermarkId)
-			selectedExistingWatermark.value = resolvedPath
-			// Only auto-enable if there are video files selected
-			if (hasVideoSelected.value) {
-				watermarkAfterUpload.value = true
-			}
-		} else {
-			// No default watermark configured — ensure watermark is off
-			watermarkAfterUpload.value = false
-			selectedExistingWatermark.value = ''
-			existingWatermarkPreviewUrl.value = null
+		// A slow settings response must not replace a choice already made in the editor.
+		if (watermarkAfterUpload.value) return
+		const defaults = readGlobalWatermark(settings || {}, isPremiumActive.value)
+		watermarkSettings.value = defaults.settings
+		watermarkTextLayer.value = defaults.text
+		watermarkImageEnabled.value = defaults.imageEnabled
+		if (defaults.imageId) {
+			showDefaultWatermarks.value = DEFAULT_45FLOW_WATERMARKS.some(wm => wm.id === defaults.imageId || wm.path === defaults.imageId)
+			selectedExistingWatermark.value = resolveWatermarkPathForApi(defaults.imageId)
 		}
+		watermarkAfterUpload.value = defaults.enabled && hasMediaSelected.value
 	} catch (err) {
 		console.warn('[localupload] Failed to load default watermark settings:', err)
 	}
@@ -1251,15 +1272,9 @@ watch(selected, () => {
 		if (!proxyQualities.value.includes('original')) {
 			proxyQualities.value = ['original']
 		}
-		// Auto-enable watermark if default is configured
-		if (selectedExistingWatermark.value && !watermarkAfterUpload.value) {
-			watermarkAfterUpload.value = true
-		}
-	} else {
-		// Image-only: auto-enable watermark if configured
-		if (selectedExistingWatermark.value && !watermarkAfterUpload.value) {
-			watermarkAfterUpload.value = true
-		}
+	}
+	if (hasMediaSelected.value && (selectedExistingWatermark.value || (isPremiumActive.value && watermarkTextLayer.value))) {
+		watermarkAfterUpload.value = true
 	}
 }, { deep: true })
 
@@ -1289,6 +1304,8 @@ watch(selectedExistingWatermark, (v) => {
 watch(watermarkAfterUpload, (enabled) => {
 	if (enabled) void loadExistingWatermarkFiles()
 	else {
+		watermarkTextLayer.value = null
+		watermarkImageEnabled.value = true
 		selectedExistingWatermark.value = ''
 		existingWatermarkPreviewUrl.value = null
 	}
@@ -1392,6 +1409,7 @@ function scheduleBatchNotification() {
 
 function uploadOneFile(
 	row: UploadRow,
+	watermark: LocalUploadWatermark,
 	watermarkRelPathForIngest: string,
 	localWatermarkPath: string | null,
 	onDone: () => void
@@ -1408,6 +1426,7 @@ function uploadOneFile(
 	const isVideo = videoExts.has(ext)
 	const { enabled: clientTranscodeEnabled, preset: transcodePreset, hwAccel: hwAccelSetting } = useClientTranscode()
 	const shouldTranscodeClient = isVideo && clientTranscodeEnabled.value && transcodeProxyAfterUpload.value
+		&& (!watermarkRelPathForIngest || !!localWatermarkPath)
 
 	// Set initial status based on workflow path
 	row.status = shouldTranscodeClient ? 'transcoding' : 'uploading'
@@ -1446,22 +1465,24 @@ function uploadOneFile(
 		row.dockTaskId = taskId
 	}
 
-	const enableWatermark = watermarkAfterUpload.value && !!watermarkRelPathForIngest
+	const enableWatermark = (isVideo || imageExts.has(ext)) && watermark.enabled
 
-	const doUpload = async (clientTranscoded: boolean = false) => {
+	const doUpload = async (registration?: { fileId: number; assetVersionId: number }) => {
 		return window.electron.httpUploadStart(
 			{
 				src: row.path,
 				apiBase: connectionMeta.value.apiBase || '',
 				apiToken: connectionMeta.value.token || '',
 				dest: row.dest,
-				clientTranscode: clientTranscoded,
+				...registration,
+				clientTranscode: !!registration,
 				proxy: transcodeProxyAfterUpload.value,
 				proxyQualities: proxyQualities.value.slice(),
 				hls: transcodeProxyAfterUpload.value,
 				watermark: enableWatermark,
-				watermarkFile: enableWatermark ? watermarkRelPathForIngest : undefined,
-				watermarkSettings: enableWatermark && isPremiumActive.value ? JSON.parse(JSON.stringify(watermarkSettings.value)) : undefined,
+				watermarkFile: enableWatermark ? watermarkRelPathForIngest || undefined : undefined,
+				watermarkSettings: enableWatermark ? watermark.settings : undefined,
+				watermarkText: enableWatermark ? watermark.text : undefined,
 			},
 		(p) => {
 				const pct = typeof p.percent === 'number' ? p.percent : undefined;
@@ -1529,7 +1550,8 @@ function uploadOneFile(
 					proxyQualities: proxyQualities.value.slice(),
 					generateHls: true,
 					watermarkPath: localWatermarkPath || undefined,
-					watermarkSettings: localWatermarkPath && isPremiumActive.value ? JSON.parse(JSON.stringify(watermarkSettings.value)) : undefined,
+					watermarkSettings: watermark.settings,
+					watermarkText: watermark.text,
 					skipWatermarkCleanup: true,
 					apiBase: connectionMeta.value.apiBase || '',
 					apiToken: connectionMeta.value.token || '',
@@ -1545,14 +1567,20 @@ function uploadOneFile(
 				if (transcodeResult?.cancelled) {
 					row.status = 'error' as any
 					transfer.finishUpload(taskId, false, 'Canceled')
+					activeUploads.value = Math.max(0, activeUploads.value - 1)
+					onDone()
 					return
 				}
 
-				// 3. Upload raw file (server won't queue transcodes — clientTranscode:true)
+				if (enableWatermark && !transcodeResult.ok) {
+					throw new Error(transcodeResult.error || 'Watermark transcode failed')
+				}
+
+				// 3. Upload raw file against the same version as the client renditions.
 				row.status = 'uploading'
 				row.progress = 0
 				transfer.updateUpload(taskId, { detail: 'Uploading…', progress: 0, speed: null, eta: null })
-				return doUpload(true)
+				return doUpload({ fileId, assetVersionId })
 			} catch (err) {
 				const errorMsg = err instanceof Error ? err.message : String(err)
 				row.status = 'error'
@@ -1566,13 +1594,11 @@ function uploadOneFile(
 						12000
 					)
 				)
-				activeUploads.value = Math.max(0, activeUploads.value - 1)
-				onDone()
 				throw err
 			}
 		} else {
 			// Server transcode path: upload raw, server queues transcode jobs
-			return doUpload(false)
+			return doUpload()
 		}
 	}
 
@@ -1680,6 +1706,11 @@ function uploadOneFile(
 }
 
 async function startUploads() {
+	const watermark = uploadWatermark.value
+	if (watermark.error) {
+		pushNotification(new Notification('Watermark Required', watermark.error, 'error', 8000))
+		return
+	}
 	if (!uploads.value.length) uploads.value = prepareRows();
 	completedSinceStart = 0
 	failedSinceStart = 0
@@ -1687,7 +1718,7 @@ async function startUploads() {
 
 	// HTTP upload uses JWT auth — no SSH key setup needed
 
-	if (watermarkAfterUpload.value) {
+	if (watermark.enabled && !watermark.text) {
 		isUploading.value = true
 		const selectedServerWatermark = String(selectedExistingWatermark.value || '').trim()
 		if (!watermarkFile.value && !selectedServerWatermark) {
@@ -1764,7 +1795,7 @@ async function startUploads() {
 
 	// Resolve local watermark path for client-side transcode watermarking
 	let localWatermarkPath: string | null = null
-	if (watermarkAfterUpload.value) {
+	if (watermarkRelPathForIngest && _clientTranscodeOn.value && hasVideoSelected.value) {
 		if (watermarkFile.value?.path) {
 			localWatermarkPath = watermarkFile.value.path
 		} else if (selectedExistingWatermark.value) {
@@ -1839,7 +1870,7 @@ async function startUploads() {
 		while (activeUploads.value < MAX_CONCURRENT_UPLOADS && queueIdx < queue.length) {
 			const row = queue[queueIdx++]
 			if (row.status !== 'queued') continue // may have been canceled while waiting
-			uploadOneFile(row, watermarkRelPathForIngest, localWatermarkPath, () => {
+			uploadOneFile(row, watermark, watermarkRelPathForIngest, localWatermarkPath, () => {
 				// When a file finishes, try to start the next queued one
 				drainQueue()
 				// Check if everything is finished (uploads + full transcodes)

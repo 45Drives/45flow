@@ -16,6 +16,7 @@ vi.mock('fs', () => ({
 }))
 
 import { registerHttpUploadHandlers } from './http-upload'
+import { createDefaultTextLayer } from '../../renderer/types/watermark'
 
 beforeEach(() => {
   mocks.handlers.clear()
@@ -26,20 +27,21 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function upload({ advertised = true, security, status = 200, cancel = false } = {}) {
+async function upload({ advertised = true, security, status = 200, cancel = false, options } = {}) {
   const sender = { send: vi.fn() }
   let resolveComplete
   const pending = new Promise(resolve => { resolveComplete = resolve })
   vi.stubGlobal('fetch', vi.fn(async (url) => {
     if (url.endsWith('/init')) return {
       ok: true,
-      json: async () => ({ ok: true, sessionId: 'test', chunkSize: 4, totalChunks: 1, malwareScan: advertised }),
+      json: async () => ({ ok: true, sessionId: 'test', chunkSize: 4, totalChunks: 1, malwareScan: advertised, supportsWatermarkText: true }),
     }
     if (url.endsWith('/complete')) return pending
     return { ok: true }
   }))
   const done = mocks.handlers.get('http-upload:start')({ sender }, {
     id: 'test', src: '/tmp/test.mp4', apiBase: 'http://server:9095', apiToken: 'test-token', dest: 'uploads',
+    ...options,
   })
   await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith(
     'http://server:9095/api/local-upload/test/complete', expect.any(Object)))
@@ -67,6 +69,13 @@ async function upload({ advertised = true, security, status = 200, cancel = fals
 }
 
 describe('desktop upload scan progress', () => {
+  it('attaches a text watermark to the registered client-rendered version', async () => {
+    const watermarkText = createDefaultTextLayer()
+    await upload({ options: { fileId: 1, assetVersionId: 2, watermark: true, watermarkText, clientTranscode: true } })
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toMatchObject({ fileId: 1, assetVersionId: 2 })
+    expect(JSON.parse(fetch.mock.calls.at(-1)[1].body)).toEqual({ watermark: true, watermarkText, clientTranscode: true })
+  })
+
   it('shows scanning while completion is pending and passed only after the server confirms', async () => {
     const result = await upload({ security: { scanner: 'clamscan', scannerSkipped: false } })
     expect(result.progress.at(-1)).toMatchObject({ phase: 'complete', message: 'Malware scan passed' })

@@ -8,7 +8,7 @@
     <FlowNotice v-if="loadError" tone="warning" size="sm">{{ loadError }}</FlowNotice>
     <template v-else-if="loaded">
       <p v-if="!enabled && !savedEnabled" class="text-xs text-muted">
-        Give each invited person their own copy by using {recipient}, {email} or {company} in a text watermark when you share.
+        Choose an image or text for personal copies. Use {recipient}, {email} or {company} to personalize text.
       </p>
       <template v-if="enabled">
         <p class="text-xs text-muted">
@@ -29,10 +29,19 @@
           </li>
         </ul>
         <button type="button" class="text-xs underline text-muted" @click="showEditor = !showEditor">
-          {{ showEditor ? 'Hide' : 'Edit' }} the watermark text
+          {{ showEditor ? 'Hide watermark editor' : 'Edit watermark' }}
         </button>
-        <WatermarkCustomizer v-if="showEditor" :allow-image="false" allow-text
-          :text-layer="text" :preview-sample="previewSample" @update:text-layer="(v) => (text = v || text)" />
+        <WatermarkCustomizer v-if="showEditor" v-model="imageSettings" allow-text text-context="personal"
+          v-model:image-enabled="imageEnabled" v-model:text-layer="text"
+          :watermark-preview-url="previewUrl" :preview-sample="previewSample">
+          <template #image-source>
+            <select v-model="imageFile" class="input-textlike w-full" aria-label="Personal watermark image">
+              <option value="">Select an image…</option>
+              <option v-for="item in images" :key="item.path" :value="item.path">{{ item.name }}</option>
+            </select>
+            <FlowNotice v-if="imageError" tone="warning" size="sm">{{ imageError }}</FlowNotice>
+          </template>
+        </WatermarkCustomizer>
       </template>
       <p v-else-if="savedEnabled" class="text-xs text-flow-warning">Saving turns personal copies off and deletes them.</p>
       <FlowNotice v-if="saveError" tone="danger" size="sm">{{ saveError }}</FlowNotice>
@@ -52,20 +61,24 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import FlowNotice from '../ui/FlowNotice.vue'
 import FlowSwitch from '../ui/FlowSwitch.vue'
 import WatermarkCustomizer from './WatermarkCustomizer.vue'
+import { loadProjectWatermarks, type ProjectWatermark } from '../composables/projectWatermarks'
 import { BACKGROUND_REQUEST } from '../background-request'
 import {
   createDefaultTextLayer,
+  createDefaultWatermarkSettings,
   type RecipientCopyRow,
   type RecipientWatermarkOverride,
   type RecipientWatermarksResponse,
   type TextWatermarkLayer,
-  type WatermarkSpec,
 } from '../types/watermark'
-import { buildRecipientPolicy, recipientPolicyProblem } from '../utils/watermarkRequest'
+import { buildRecipientPolicy, buildSpec, recipientPolicyProblem } from '../utils/watermarkRequest'
 
+const emit = defineEmits<{ saved: [] }>()
 const props = defineProps<{
   linkId: number
   linkTitle?: string
+  projectId?: number | null
+  previewImage?: (path: string) => Promise<string | null>
   apiFetch: (url: string, opts?: any) => Promise<any>
 }>()
 
@@ -80,12 +93,32 @@ const lastResponse = ref<RecipientWatermarksResponse | null>(null)
 const rows = ref<RecipientCopyRow[]>([])
 const enabled = ref(false)
 const savedEnabled = ref(false)
-const text = ref<TextWatermarkLayer>(createDefaultTextLayer())
+const text = ref<TextWatermarkLayer | null>(createDefaultTextLayer())
+const imageEnabled = ref(false)
+const imageFile = ref('')
+const imageSettings = ref(createDefaultWatermarkSettings())
+const images = ref<ProjectWatermark[]>([])
+const imageError = ref('')
+const previewUrl = ref<string | null>(null)
 const showEditor = ref(false)
 const baseline = ref('')
-// Copies made with an image or per-person overrides (older links) are kept as they are.
-let keptImage: WatermarkSpec['image'] = null
 let keptOverrides: RecipientWatermarkOverride[] = []
+
+watch([showEditor, imageEnabled, () => props.projectId], async ([open, active, projectId]) => {
+  if (!open || !active) return
+  imageError.value = ''
+  try {
+    images.value = (await loadProjectWatermarks(props.apiFetch, projectId)).items
+  } catch {
+    imageError.value = 'Could not load watermark images. Reopen the editor to retry.'
+  }
+})
+watch([showEditor, imageFile], async ([open, file]) => {
+  previewUrl.value = null
+  if (!open || !file || !props.previewImage) return
+  const url = await props.previewImage(file)
+  if (file === imageFile.value) previewUrl.value = url
+})
 
 const previewSample = computed(() => ({
   link: props.linkTitle || '',
@@ -93,7 +126,7 @@ const previewSample = computed(() => ({
   email: rows.value[0]?.email || '',
 }))
 const draftPolicy = computed(() => buildRecipientPolicy(
-  { image: keptImage, text: text.value },
+  buildSpec({ imageEnabled: imageEnabled.value, imageFile: imageFile.value, imageSettings: imageSettings.value, textLayer: text.value }),
   keptOverrides,
   enabled.value,
 ))
@@ -128,8 +161,11 @@ function applyResponse(data: RecipientWatermarksResponse | null) {
   rows.value = data.recipients || []
   enabled.value = !!data.enabled
   savedEnabled.value = !!data.enabled
-  keptImage = data.defaultSpec?.image || null
-  text.value = data.defaultSpec?.text ? JSON.parse(JSON.stringify(data.defaultSpec.text)) : createDefaultTextLayer()
+  const image = data.defaultSpec?.image
+  imageEnabled.value = !!image
+  imageFile.value = image?.file || ''
+  imageSettings.value = image?.settings ? JSON.parse(JSON.stringify(image.settings)) : createDefaultWatermarkSettings()
+  text.value = data.defaultSpec?.text ? JSON.parse(JSON.stringify(data.defaultSpec.text)) : image ? null : createDefaultTextLayer()
   keptOverrides = rows.value
     .filter((r) => r.mode !== 'default')
     .map((r) => ({ userId: r.userId, mode: r.mode, ...(r.mode === 'custom' && r.spec ? { spec: r.spec } : {}) }))
@@ -177,6 +213,7 @@ async function save() {
       exposeServerMessage: true,
     })
     applyResponse(data)
+    emit('saved')
     schedulePoll()
   } catch (e: any) {
     saveError.value = e?.message || 'Could not save personal copies.'

@@ -1,6 +1,7 @@
 <template>
 	<div class="h-full min-h-0 flex items-start justify-center pt-2 overflow-y-auto">
 		<div class="mx-auto w-full max-w-screen-2xl px-4 sm:px-6 lg:px-8 pb-6">
+			<ProjectBackButton @click="goBack" />
 			<div class="grid w-full grid-cols-1 gap-4 text-xl min-w-0">
 				<FlowCard variant="plain" class="w-full bg-well rounded-md shadow-xl min-w-0">
 					<div class="ss-toned-panel flex flex-col gap-3 text-left min-w-0 p-3">
@@ -12,8 +13,8 @@
 									Share files with a client, collect uploads from them, or both, in one link.
 								</p>
 							</div>
-							<div class="flex flex-wrap items-center gap-2 min-w-0 max-w-full w-full sm:w-auto">
-								<label v-if="projects.length" class="flex items-center gap-2 text-sm min-w-0 flex-1 sm:flex-initial" data-tour="create-link-project">
+							<div v-if="projects.length" class="flex flex-wrap items-center gap-2 min-w-0 max-w-full w-full sm:w-auto">
+								<label class="flex items-center gap-2 text-sm min-w-0 flex-1 sm:flex-initial" data-tour="create-link-project">
 									<span class="font-semibold shrink-0">Project</span>
 									<select
 										v-model="selectedProjectId"
@@ -24,7 +25,6 @@
 										<option v-for="p in projects" :key="p.id" :value="p.id">{{ p.name }}</option>
 									</select>
 								</label>
-								<button class="btn btn-dismiss px-4 py-2 text-sm shrink-0" @click="goBack">Back</button>
 							</div>
 						</div>
 
@@ -317,8 +317,11 @@
 						</section>
 
 						<!-- ══════ Section: Media Options (video/image watermark, proxy) ══════ -->
-						<section v-if="opts.shareEnabled.value && hasMediaSelected" class="border-t border-default pt-3" data-tour="create-link-media-options">
-							<h3 class="text-base font-semibold mb-2">{{ hasVideoSelected && hasImageSelected ? 'Media Options' : hasVideoSelected ? 'Video Options' : 'Image Options' }}</h3>
+						<section v-if="sharingMedia || watermarkUploads" class="border-t border-default pt-3"
+							:data-tour="sharingMedia ? 'create-link-media-options' : 'create-link-upload-watermark'">
+							<h3 v-if="sharingMedia" class="text-base font-semibold mb-2">{{ hasVideoSelected && hasImageSelected ? 'Media Options' : hasVideoSelected ? 'Video Options' : 'Image Options' }}</h3>
+							<h3 v-else class="text-base font-semibold mb-2">Watermark for Uploads</h3>
+							<p v-if="watermarkUploads" class="text-xs text-default mb-2">This watermark will be applied automatically to new uploads.</p>
 							<VideoOptionsPanel
 								v-model:proxyQualities="proxyQualities"
 								v-model:watermarkEnabled="watermarkEnabled"
@@ -333,7 +336,8 @@
 								:showHeading="false"
 								:watermarkLabel="hasVideoSelected && hasImageSelected ? 'Watermark Media' : hasVideoSelected ? 'Watermark Videos' : 'Watermark Images'"
 								:pickButtonLabel="usingExistingWatermark ? 'Replace...' : 'Browse...'"
-								:hideProxyQualities="!hasVideoSelected"
+								:hideProxyQualities="!sharingMedia || !hasVideoSelected"
+								:hideWatermarkToggle="!sharingMedia"
 								:hideWatermarkPicker="isPremiumActive"
 								@pickWatermark="pickWatermark"
 								@clearWatermark="clearWatermark"
@@ -341,7 +345,7 @@
 							/>
 
 							<!-- Transcoding mode hint -->
-							<div v-if="hasVideoSelected" class="text-xs text-default flex items-center gap-1.5 mt-2">
+							<div v-if="sharingMedia && hasVideoSelected" class="text-xs text-default flex items-center gap-1.5 mt-2">
 								<template v-if="clientTranscodeEnabled">
 									<span class="text-flow-success">✓</span>
 									<span>Client-side transcoding: <strong class="text-default">Enabled</strong> — files will be streamed from the server and transcoded locally</span>
@@ -353,7 +357,7 @@
 							</div>
 
 							<!-- Existing watermark info message -->
-							<p v-if="existingFileWatermarkMessage && watermarkEnabled" class="text-xs text-flow-success mt-1.5 flex items-center gap-1.5">
+							<p v-if="sharingMedia && existingFileWatermarkMessage && watermarkEnabled" class="text-xs text-flow-success mt-1.5 flex items-center gap-1.5">
 								<svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
 									<path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
 								</svg>
@@ -390,49 +394,15 @@
 									:previewUrl="effectiveWatermarkPreviewUrl"
 									label="Watermark (bottom-right)"
 								/>
-								<FlowNotice v-if="personalCopies" tone="info" size="sm" class="mt-2">
+								<FlowNotice v-if="watermarkUploads && textUsesRecipient" tone="warning" size="sm" class="mt-2">
+									Automatic uploads have no recipient. Use {link}, {date} or plain text instead of {recipient}, {email} or {company}.
+								</FlowNotice>
+								<FlowNotice v-else-if="personalCopies" tone="info" size="sm" class="mt-2">
 									Each invited person gets their own copy with their details filled in, and only ever sees that copy.
 								</FlowNotice>
 								<FlowNotice v-else-if="textUsesRecipient" tone="warning" size="sm" class="mt-2">
-									{recipient}, {email} and {company} need the link limited to invited people (Who can open it). Otherwise they're left blank.
+									Limit access to invited people or remove {recipient}, {email} and {company}.
 								</FlowNotice>
-							</div>
-						</section>
-
-						<!-- ══════ Section: Watermark for Uploads (only when auto-watermark is on and no media is selected) ══════ -->
-						<section v-else-if="opts.uploadEnabled.value && autoWatermarkUploads" class="border-t border-default pt-3" data-tour="create-link-upload-watermark">
-							<h3 class="text-base font-semibold mb-2">Watermark for Uploads</h3>
-							<p class="text-xs text-default mb-2">This watermark will be applied automatically to new uploads.</p>
-							<VideoOptionsPanel
-								v-model:proxyQualities="uploadWatermarkProxyQualitiesDummy"
-								v-model:watermarkEnabled="watermarkEnabled"
-								v-model:selectedExistingWatermark="selectedExistingWatermark"
-								v-model:showDefaultWatermarks="showDefaultWatermarks"
-								:watermarkFile="watermarkFile"
-								:existingWatermarkFiles="existingWatermarkFiles"
-								:defaultWatermarks="validDefaultWatermarks"
-								:effectiveWatermarkPreviewUrl="effectiveWatermarkPreviewUrl"
-								:effectiveWatermarkName="effectiveWatermarkName"
-								:usingExistingWatermark="usingExistingWatermark"
-								:showHeading="false"
-								watermarkLabel="Watermark"
-								:pickButtonLabel="usingExistingWatermark ? 'Replace...' : 'Browse...'"
-								:hideProxyQualities="true"
-								:hideWatermarkToggle="true"
-								@pickWatermark="pickWatermark"
-								@clearWatermark="clearWatermark"
-								@refreshWatermarks="loadExistingWatermarks"
-							/>
-
-							<div v-if="watermarkEnabled && (watermarkFile || selectedExistingWatermark)" class="mt-3 border-t border-default pt-3">
-								<WatermarkCustomizer v-if="isPremiumActive"
-									v-model="watermarkSettings"
-									:watermarkPreviewUrl="effectiveWatermarkPreviewUrl"
-								/>
-								<WatermarkPreview v-else
-									:previewUrl="effectiveWatermarkPreviewUrl"
-									label="Watermark (bottom-right)"
-								/>
 							</div>
 						</section>
 
@@ -492,11 +462,6 @@
 						</template>
 					</div>
 				</FlowCard>
-				<div class="button-group-row col-span-1 min-w-0">
-					<button @click="goBack" class="btn btn-dismiss justify-start">
-						Back to Project
-					</button>
-				</div>
 			</div>
 		</div>
 	</div>
@@ -569,6 +534,7 @@
 
 <script setup lang="ts">
 import FlowCard from '../ui/FlowCard.vue'
+import ProjectBackButton from '../components/ProjectBackButton.vue'
 import FlowNotice from '../ui/FlowNotice.vue'
 import { writeClipboard } from '../clipboard'
 import { ref, computed, onMounted, watch } from 'vue'
@@ -611,7 +577,8 @@ import AddUsersModal from '../components/modals/AddUsersModal.vue'
 import CategoryManagementModal from '../components/modals/CategoryManagementModal.vue'
 import { useCommentCategories } from '../composables/useCommentCategories'
 import { DEFAULT_45FLOW_WATERMARKS, createDefaultWatermarkSettings, isUsableTextLayer, normalizeTextLayer, templateUsesRecipientVariables, type WatermarkSettings, type Default45FlowWatermark, type TextWatermarkLayer } from '../types/watermark'
-import { buildRecipientLinkFields, buildRecipientPolicy, buildSpec } from '../utils/watermarkRequest'
+import { buildLinkWatermarkFields, buildRecipientLinkFields, buildRecipientPolicy, buildSpec } from '../utils/watermarkRequest'
+import { readGlobalWatermark, type GlobalWatermarkFields } from '../utils/globalWatermark'
 
 useHeader('Create Link')
 const route = useRoute()
@@ -684,7 +651,6 @@ const showSelected = ref(false)
 
 // ── Video / Watermark ──
 const proxyQualities = ref<string[]>(['original'])
-const uploadWatermarkProxyQualitiesDummy = ref<string[]>([]) // unused; VideoOptionsPanel requires the prop but this panel hides that column
 const watermarkEnabled = ref(false)
 const watermarkFile = ref<{ path: string; name: string; size: number; dataUrl?: string | null } | null>(null)
 const selectedExistingWatermark = ref('')
@@ -697,6 +663,16 @@ const watermarkSettings = ref<WatermarkSettings>(createDefaultWatermarkSettings(
 // invited person their own watermarked copy (restricted links only).
 const watermarkTextLayer = ref<TextWatermarkLayer | null>(null)
 const watermarkImageEnabled = ref(true)
+let watermarkDefaults: GlobalWatermarkFields = {}
+function seedWatermarkEditor() {
+	const draft = readGlobalWatermark(watermarkDefaults, isPremiumActive.value)
+	watermarkSettings.value = draft.settings
+	watermarkTextLayer.value = draft.text
+	watermarkImageEnabled.value = draft.imageEnabled
+	if (draft.imageId) {
+		selectedExistingWatermark.value = canonicalWatermarkSelection(draft.imageId, validDefaultWatermarks.value)
+	}
+}
 const activeTextLayer = computed(() =>
 	isPremiumActive.value && watermarkEnabled.value && isUsableTextLayer(watermarkTextLayer.value)
 		? normalizeTextLayer(watermarkTextLayer.value) : null)
@@ -730,7 +706,7 @@ const existingFileWatermark = ref<{
 } | null>(null)
 const existingFileWatermarkMessage = ref('')
 const watermarkUnchanged = computed(() => {
-	if (!existingFileWatermark.value) return false
+	if (!imageWatermarkActive.value || !existingFileWatermark.value) return false
 	const origFile = existingFileWatermark.value.watermarkFile
 	const origSettings = existingFileWatermark.value.watermarkSettings
 	const curFile = watermarkFile.value?.path || selectedExistingWatermark.value || ''
@@ -778,6 +754,8 @@ const hasImageSelected = computed(() =>
 )
 
 const hasMediaSelected = computed(() => hasVideoSelected.value || hasImageSelected.value)
+const sharingMedia = computed(() => opts.shareEnabled.value && hasMediaSelected.value)
+const watermarkUploads = computed(() => opts.uploadEnabled.value && autoWatermarkUploads.value)
 
 // ── State ──
 const loading = ref(false)
@@ -816,6 +794,7 @@ const linkKind = computed<'both' | 'share' | 'upload' | null>(() => {
 })
 
 const canGenerate = computed(() => {
+	if (textUsesRecipient.value && (!personalCopies.value || watermarkUploads.value)) return false
 	if (!linkKind.value) return false
 	if (opts.passwordRequired.value) return false
 	if (!opts.accessSatisfied.value) return false
@@ -1074,12 +1053,19 @@ async function checkExistingWatermarkInfo() {
 			watermarkSettings: first.watermarkSettings || null,
 		}
 		// Auto-enable watermark toggle and load existing settings
+		if (isPremiumActive.value && first.watermarkText?.text && !first.watermarkFile) {
+			watermarkTextLayer.value = normalizeTextLayer({ ...first.watermarkText, template: first.watermarkText.text })
+			watermarkImageEnabled.value = false
+		} else if (first.watermarkFile) {
+			watermarkTextLayer.value = null
+			watermarkImageEnabled.value = true
+		}
 		watermarkEnabled.value = true
 		if (first.watermarkFile) {
 			selectedExistingWatermark.value = first.watermarkFile
 			void fetchWatermarkPreview(first.watermarkFile)
 		}
-		if (first.watermarkSettings) {
+		if (isPremiumActive.value && first.watermarkSettings) {
 			watermarkSettings.value = {
 				position: {
 					x: first.watermarkSettings.position?.x ?? 3,
@@ -1112,11 +1098,13 @@ watch(showDefaultWatermarks, () => {
 	void loadExistingWatermarks()
 })
 
-// The "Watermark for Uploads" panel has no toggle of its own — the checkbox IS
-// the toggle, as long as Media Options isn't already governing watermarkEnabled.
-watch(autoWatermarkUploads, (checked) => {
-	if (opts.shareEnabled.value && hasMediaSelected.value) return
-	watermarkEnabled.value = checked
+// Both destinations use the same editor. Never leave automatic uploads enabled
+// with the editor switched off when adding/removing shared files.
+watch([watermarkUploads, sharingMedia], ([automatic, sharing]) => {
+	if (automatic || !sharing) watermarkEnabled.value = automatic
+})
+watch(watermarkEnabled, enabled => {
+	if (!enabled && watermarkUploads.value) autoWatermarkUploads.value = false
 })
 
 watch(configuredRoot, () => {
@@ -1181,8 +1169,6 @@ async function generateLink() {
 			}
 		}
 
-		let watermarkConfigured = false
-
 		if (opts.shareEnabled.value) {
 			const wantsProxy = hasVideoSelected.value && proxyQualities.value.length > 0
 			body.generateReviewProxy = wantsProxy
@@ -1190,42 +1176,6 @@ async function generateLink() {
 
 			if (wantsProxy) {
 				body.proxyQualities = proxyQualities.value.slice()
-			}
-
-			if (hasMediaSelected.value && watermarkEnabled.value) {
-				const textLayer = activeTextLayer.value
-				if (textLayer && personalCopies.value) {
-					// Each recipient's copy is rendered by the server; the shared (staff) copy stays clean.
-					Object.assign(body, buildRecipientLinkFields(buildRecipientPolicy(
-						buildSpec({ imageEnabled: false, imageFile: '', imageSettings: watermarkSettings.value, textLayer }), [])))
-				} else if (textLayer) {
-					body.watermark = true
-					body.watermarkText = textLayer
-				} else if (imageWatermarkActive.value) {
-					body.watermark = true
-					const resolved = await resolveWatermarkFilePathForApi()
-					if (!resolved.ok) {
-						error.value = resolved.error || 'Watermark upload failed'
-						loading.value = false
-						return
-					}
-					if (resolved.wmFilePath) body.watermarkFile = resolved.wmFilePath
-
-					// Premium: Include watermark customization settings (only when licensed)
-					if (isPremiumActive.value) {
-						body.watermarkSettings = { ...watermarkSettings.value }
-					}
-
-					// If watermark is unchanged from what's already on the files, tell server to keep existing
-					if (watermarkUnchanged.value) {
-						body.useExistingWatermarkOnly = true
-					}
-				} else {
-					error.value = 'Choose a watermark image or add watermark text, or turn the watermark off.'
-					loading.value = false
-					return
-				}
-				watermarkConfigured = true
 			}
 
 			if (shareFiles.value.length === 1) body.filePath = shareFiles.value[0]
@@ -1238,21 +1188,38 @@ async function generateLink() {
 			}
 		}
 
-		// Auto-watermark uploads: send the watermark config configured in the
-		// "Watermark for Uploads" panel when no media is currently selected to share.
-		if (opts.uploadEnabled.value && autoWatermarkUploads.value && watermarkEnabled.value && !watermarkConfigured) {
-			const resolved = await resolveWatermarkFilePathForApi()
-			if (!resolved.ok) {
-				error.value = resolved.error || 'Watermark upload failed'
-				loading.value = false
+		if (watermarkUploads.value || (sharingMedia.value && watermarkEnabled.value)) {
+			const textLayer = activeTextLayer.value
+			if (watermarkUploads.value && textUsesRecipient.value) {
+				error.value = 'Remove recipient variables from the watermark or turn off Watermark uploads.'
 				return
 			}
-			if (resolved.wmFilePath) {
-				body.watermark = true
-				body.watermarkFile = resolved.wmFilePath
-				if (isPremiumActive.value) {
-					body.watermarkSettings = { ...watermarkSettings.value }
+			if (textUsesRecipient.value && !personalCopies.value) {
+				error.value = 'Limit access to invited people or remove recipient variables.'
+				return
+			}
+			if (textLayer && personalCopies.value) {
+				// Each recipient's copy is rendered by the server; the shared (staff) copy stays clean.
+				Object.assign(body, buildRecipientLinkFields(buildRecipientPolicy(
+					buildSpec({ imageEnabled: false, imageFile: '', imageSettings: watermarkSettings.value, textLayer }), [])))
+			} else {
+				const image = imageWatermarkActive.value ? await resolveWatermarkFilePathForApi() : null
+				if (image && !image.ok) {
+					error.value = image.error || 'Watermark upload failed'
+					return
 				}
+				const fields = buildLinkWatermarkFields({
+					premium: isPremiumActive.value, imageFile: image?.wmFilePath || '',
+					imageSettings: watermarkSettings.value, textLayer,
+				})
+				if (!fields.watermark) {
+					error.value = isPremiumActive.value
+						? 'Choose a watermark image or add watermark text, or turn the watermark off.'
+						: 'Choose a watermark image or turn the watermark off.'
+					return
+				}
+				Object.assign(body, fields)
+				if (sharingMedia.value && fields.watermarkFile && watermarkUnchanged.value) body.useExistingWatermarkOnly = true
 			}
 		}
 
@@ -1555,9 +1522,7 @@ function resetAll() {
 	shareFiles.value = []
 	proxyQualities.value = ['original']
 	watermarkEnabled.value = false
-	watermarkSettings.value = createDefaultWatermarkSettings()
-	watermarkTextLayer.value = null
-	watermarkImageEnabled.value = true
+	seedWatermarkEditor()
 	resultUrl.value = ''
 	createdLinkId.value = null
 	error.value = null
@@ -1625,6 +1590,8 @@ onMounted(async () => {
 		await Promise.all([
 			apiFetch('/api/settings').then(s => {
 				if (s?.projectRoot) configuredRoot.value = String(s.projectRoot).trim()
+				watermarkDefaults = s || {}
+				seedWatermarkEditor()
 			}).catch(() => {}),
 			opts.loadLinkDefaults(),
 			fetchProjects(),

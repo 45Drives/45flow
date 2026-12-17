@@ -2,6 +2,8 @@
 // Shared by the desktop main process (reads from disk) and the browser (reads a File);
 // each host only supplies how to read a byte range.
 
+import type { TextWatermarkLayer, WatermarkSettings } from '../renderer/types/watermark'
+
 export interface HttpUploadOpts {
   src: string             // local file path (desktop) or synthetic browser-file:// path
   apiBase: string         // e.g. https://192.168.123.5
@@ -18,7 +20,8 @@ export interface HttpUploadOpts {
   hls?: boolean
   watermark?: boolean
   watermarkFile?: string
-  watermarkSettings?: any
+  watermarkSettings?: WatermarkSettings
+  watermarkText?: TextWatermarkLayer
 }
 
 export interface HttpUploadProgress {
@@ -141,6 +144,10 @@ export async function runChunkedUpload(
       return { ok: false, error: initBody.error || `Init failed (${initRes.status})` }
     }
     sessionId = initBody.sessionId
+    if (opts.watermarkText && initBody.supportsWatermarkText !== true) {
+      await dropSession(sessionId)
+      return { ok: false, error: 'Update the server to use text watermarks in Add Files.' }
+    }
     serverChunkSize = initBody.chunkSize
     totalChunks = initBody.totalChunks
     scansOnComplete = initBody.malwareScan === true
@@ -240,6 +247,7 @@ export async function runChunkedUpload(
       watermark: opts.watermark,
       watermarkFile: opts.watermarkFile,
       watermarkSettings: opts.watermarkSettings,
+      watermarkText: opts.watermarkText,
     })
     let finalized: any = null
     let lastFinalizeError: unknown = null

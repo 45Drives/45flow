@@ -33,6 +33,9 @@ export type LinkItem = {
   proxyQualities?: string[]
   watermark?: boolean
   watermarkFile?: string | null
+  watermarkSettings?: import('../types/watermark').WatermarkSettings | null
+  watermarkText?: import('../types/watermark').TextWatermarkLayer | null
+  personalWatermark?: boolean
   watermarkProxyQualities?: string[]
   createdIp?: string | null
   createdUa?: string | null

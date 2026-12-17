@@ -12,10 +12,10 @@
 // reaches the DOM.
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createApp, nextTick } from 'vue'
+import { createApp, h, nextTick, ref } from 'vue'
 import LinkDetailsModal from './LinkDetailsModal.vue'
 
-const mocks = vi.hoisted(() => ({ apiFetch: vi.fn(), notify: vi.fn() }))
+const mocks = vi.hoisted(() => ({ apiFetch: vi.fn(), notify: vi.fn(), premium: false }))
 
 vi.mock('@45drives/houston-common-ui', () => ({
   pushNotification: mocks.notify,
@@ -40,7 +40,7 @@ vi.mock('../../composables/useConnections', () => ({
   useConnections: () => ({ activeConnection: { value: null }, connections: [] }),
 }))
 vi.mock('../../composables/useLicenseStatus', () => ({
-  useLicenseStatus: () => ({ isPremiumActive: { value: false } }),
+  useLicenseStatus: () => ({ isPremiumActive: ref(mocks.premium) }),
 }))
 vi.mock('../../composables/useRemoteTranscode', () => ({
   useRemoteTranscode: () => ({ runRemoteTranscode: vi.fn(), isRemoteTranscoding: () => false }),
@@ -63,7 +63,7 @@ vi.mock('./CommentsReviewModal.vue', () => ({ default: {} }))
 vi.mock('./CategoryManagementModal.vue', () => ({ default: {} }))
 vi.mock('../PathInput.vue', () => ({ default: {} }))
 vi.mock('../LinkTranscodeStatus.vue', () => ({ default: {} }))
-vi.mock('../WatermarkCustomizer.vue', () => ({ default: {} }))
+vi.mock('../../composables/useApi', () => ({ useApi: () => ({ apiFetch: mocks.apiFetch }) }))
 vi.mock('../WatermarkPreview.vue', () => ({ default: {} }))
 
 let app
@@ -101,9 +101,11 @@ async function mount() {
 }
 afterEach(() => {
   app?.unmount()
+  document.querySelectorAll('.flow-modal-leave-active').forEach(el => el.remove())
   host?.remove()
   mocks.apiFetch.mockReset()
   mocks.notify.mockReset()
+  mocks.premium = false
 })
 
 describe('LinkDetailsModal hosts the real email invitation panel', () => {
@@ -149,6 +151,67 @@ describe('LinkDetailsModal edit: Review and Upload switches', () => {
   const button = (text) => [...modal.querySelectorAll('button')].find(b => b.textContent.trim() === text)
   const toggle = (name) => [...modal.querySelectorAll('[role="switch"]')].find(s => s.textContent.trim() === name)
   const selectedTab = () => modal.querySelector('[role="tablist"][aria-label="Edit link"] [aria-selected="true"]').textContent.trim()
+
+  it.each(['free', 'open', 'restricted'])('respects text watermark availability and save mode (%s)', async mode => {
+    mocks.premium = mode !== 'free'
+    const access_mode = mode === 'restricted' ? 'restricted' : 'open'
+    const item = { ...sharing, access_mode, generateReviewProxy: true, watermarkText: null }
+    const users = [{ user_id: 7, user_name: 'reviewer', role_name: 'feedback' }]
+    mocks.apiFetch.mockImplementation(async path => path.endsWith('/details')
+      ? { link: item, users, files: sharing.target.files } : { users })
+    const open = ref(false)
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp({ render: () => h(LinkDetailsModal, { modelValue: open.value, link: item, apiFetch: mocks.apiFetch }) })
+    app.mount(host)
+    open.value = true
+    await flush()
+    modal = document.querySelector('.flow-modal__panel')
+    button('Edit').click()
+    await flush()
+    button('Playback').click()
+    await flush()
+    toggle('Watermark').click()
+    await flush()
+    button('Configure…').click()
+    await flush()
+    if (!mocks.premium) {
+      expect(document.querySelector('[data-testid="wm-text-toggle"]')).toBeNull()
+      expect(document.body.textContent).toContain('Choose Local Image')
+      return
+    }
+    expect(document.body.textContent).not.toContain('Choose Local Image')
+    document.querySelector('[data-testid="wm-text-toggle"]').click()
+    await flush()
+    const input = document.querySelector('[data-testid="wm-text-template"]')
+    const personal = access_mode === 'restricted'
+    if (!personal) {
+      expect(input.value).not.toContain('{recipient}')
+      input.value = 'For {email}'
+      input.dispatchEvent(new Event('input'))
+      await flush()
+      expect(document.body.textContent).toContain('Limit access to invited people')
+      expect([...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Apply Settings').disabled).toBe(true)
+    }
+    input.value = personal ? 'For {email}' : 'Preview {link}'
+    input.dispatchEvent(new Event('input'))
+    await flush()
+    const apply = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Apply Settings')
+    expect(apply.disabled).toBe(false)
+    apply.click()
+    await flush()
+    button('Save & close').click()
+    await flush()
+    const patch = mocks.apiFetch.mock.calls.find(([, options]) => options?.method === 'PATCH')
+    expect(patch).toBeDefined()
+    const body = JSON.parse(patch[1].body)
+    expect(body.watermarkFile).toBeNull()
+    expect(body.watermark).toBe(!personal)
+    if (personal) {
+      expect(body.recipientWatermarks.defaultSpec.text.template).toBe('For {email}')
+      expect(body.watermarkText).toBeUndefined()
+    } else expect(body.watermarkText.template).toBe('Preview {link}')
+  })
 
   it('summarises what each one does and jumps to its tab when turned on', async () => {
     host = document.createElement('div')

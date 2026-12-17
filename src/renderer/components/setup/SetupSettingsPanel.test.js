@@ -3,6 +3,7 @@ import { createApp, h, nextTick, ref } from 'vue'
 import SetupSettingsPanel from './SetupSettingsPanel.vue'
 
 const mocks = vi.hoisted(() => ({ apiFetch: vi.fn(), connection: null }))
+vi.mock('@45drives/houston-common-ui', () => ({ Notification: vi.fn(), pushNotification: vi.fn() }))
 vi.mock('../../composables/useApi', () => ({ useApi: () => ({ apiFetch: mocks.apiFetch }) }))
 vi.mock('../../composables/useConnections', () => ({ useConnections: () => ({ activeConnection: mocks.connection }) }))
 vi.mock('../FolderPicker.vue', () => ({
@@ -34,6 +35,67 @@ beforeEach(() => {
 })
 afterEach(() => { app?.unmount(); host?.remove() })
 describe('shared setup / Settings panels', () => {
+  it('saves Pro text without an image, reloads it and clears it on disable', async () => {
+    mocks.connection.value.licensed = true
+    const watermarks = { globalEnabled: false, globalDir: '', defaultWatermarkId: null, defaultWatermarkText: null }
+    const writes = []
+    mocks.apiFetch.mockImplementation(async (url, init) => {
+      if (url === '/api/setup/status') return status({ watermarks: { ...watermarks } })
+      if (url === '/api/admin/setup/settings') {
+        writes.push(JSON.parse(init.body))
+        Object.assign(watermarks, writes.at(-1))
+      }
+      return { ok: true, items: [], presets: [] }
+    })
+    await mount('watermarks')
+    const toggle = () => host.querySelector('[aria-label="Watermark videos"]').click()
+    toggle()
+    await flush()
+    expect(button('Save watermarks').disabled).toBe(true)
+    host.querySelector('[data-testid="wm-text-toggle"]').click()
+    await flush()
+    const input = host.querySelector('[data-testid="wm-text-template"]')
+    input.value = '  '
+    input.dispatchEvent(new Event('input'))
+    await flush()
+    expect(button('Save watermarks').disabled).toBe(true)
+    input.value = ' Draft {date} '
+    input.dispatchEvent(new Event('input'))
+    await flush()
+    button('Save watermarks').click()
+    await flush()
+    expect(writes[0]).toEqual({ defaultWatermarkId: null, defaultWatermarkSettings: null,
+      defaultWatermarkText: expect.objectContaining({ template: 'Draft {date}' }) })
+    expect(host.querySelector('[data-testid="wm-text-template"]').value).toBe('Draft {date}')
+    expect(button('Save watermarks').disabled).toBe(true)
+    toggle()
+    await flush()
+    button('Save watermarks').click()
+    await flush()
+    expect(writes[1]).toEqual({ defaultWatermarkId: null, defaultWatermarkSettings: null, defaultWatermarkText: null })
+  })
+  it('offers only global and built-in images at fixed bottom-right in Community', async () => {
+    const watermarks = { globalEnabled: false, globalDir: '', defaultWatermarkId: null }
+    mocks.apiFetch.mockImplementation(async url => url === '/api/setup/status' ? status({ watermarks }) : { items: [
+      { source: 'builtin', path: '/opt/45drives.png', name: '45drives.png' },
+      { source: 'project', path: '/project/private.png', name: 'private.png' },
+    ] })
+    await mount('watermarks')
+    host.querySelector('[aria-label="Watermark videos"]').click()
+    await flush()
+    expect(host.querySelector('[data-testid="wm-text-toggle"]')).toBeNull()
+    expect(host.textContent).toContain('bottom-right')
+    expect(host.textContent).not.toContain('private.png')
+    const select = host.querySelector('[aria-label="Select existing watermark"]')
+    select.value = '45drives'
+    select.dispatchEvent(new Event('change'))
+    await flush()
+    button('Save watermarks').click()
+    await flush()
+    expect(mocks.apiFetch).toHaveBeenCalledWith('/api/admin/setup/settings', expect.objectContaining({
+      body: JSON.stringify({ defaultWatermarkId: '45drives' }),
+    }))
+  })
   it('adds and removes existing staff users while protecting the signed-in user', async () => {
     let bobMember = true
     mocks.apiFetch.mockImplementation(async (url, init) => {

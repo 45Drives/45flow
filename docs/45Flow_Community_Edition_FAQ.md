@@ -177,7 +177,7 @@ Open the **45Flow** app on your computer and click **Sign In**. If you ticked "R
 
 In Community Edition you use the **desktop app**.
 
-> **⭐ Pro:** With Pro, anyone on your office network or VPN can also open 45Flow in a web browser at `https://<your-server>/app/` with nothing to install.
+> **⭐ Pro:** Staff can sign in at `https://<your-server>/app/` on your office network or VPN. Community setup does not automatically install **45flow-web**, and installing it manually does not unlock browser access. Clients can still open shared links in a browser on either edition.
 
 ### Can I connect to more than one server?
 

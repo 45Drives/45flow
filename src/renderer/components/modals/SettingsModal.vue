@@ -52,7 +52,8 @@
                             :key="activeConnection.connectionId" :connection-id="activeConnection.connectionId" />
                         <SetupSettingsPanel v-if="setupSection && adminSession && activeConnection"
                             :key="`${activeConnection.connectionId}-${setupSection}`"
-                            :section="setupSection" :connection-id="activeConnection.connectionId" />
+                            :section="setupSection" :connection-id="activeConnection.connectionId"
+                            @refreshed="status => { if (setupSection === 'watermarks' && status.watermarks && 'defaultWatermarkId' in status.watermarks) loadDefault(status.watermarks) }" />
 
                         <FlowNotice v-if="activeSection === 'adminMail' && egress.isOff('smtp')" tone="warning" size="sm" class="mb-3"
                             title="Email is off">{{ EGRESS_OFF_TEXT.smtp }}</FlowNotice>
@@ -392,55 +393,7 @@
                                             :disabled="busy" @click="transcodeSpeedProfile = p.id">{{ p.label }}</button>
                                     </div>
                                 </SettingRow>
-                                <SettingRow label="Watermark videos" description="Stamp an image on videos in new links.">
-                                    <FlowSwitch v-model="defaultWatermarkEnabled" :disabled="busy" label="Watermark videos" />
-                                </SettingRow>
-                                <div v-if="defaultWatermarkEnabled" class="py-3 space-y-2">
-                                        <div class="flex items-center gap-2 mb-2">
-                                            <label class="inline-flex items-center gap-1.5 text-xs">
-                                                <input type="checkbox" v-model="showDefaultWatermarksInSettings" class="proxy-quality-checkbox" />
-                                                <span>Include 45Flow defaults</span>
-                                            </label>
-                                        </div>
-                                        
-                                        <div class="flex flex-row items-center gap-2 mb-2">
-                                            <button class="btn btn-secondary text-xs" @click="pickDefaultWatermark">Browse…</button>
-                                            <!-- <span class="text-sm truncate min-w-0" :title="defaultWatermarkName || 'No image selected'">
-                                                {{ defaultWatermarkName || 'No image selected' }}
-                                            </span> -->
-                                            <select v-model="selectedExistingWatermark" @change="onSelectExistingWatermark"
-                                                aria-label="Select existing watermark"
-                                                class="input-textlike border rounded px-2 py-1 text-xs min-w-0 w-full sm:w-auto sm:min-w-[14rem]">
-                                                <option value="">Select existing watermark…</option>
-                                                <optgroup v-if="showDefaultWatermarksInSettings && defaultWatermarkPresets.length && existingWatermarkFiles.length" label="Client Uploads">
-                                                    <option v-for="wm in existingWatermarkFiles" :key="wm" :value="wm">{{ wm.split('/').pop() }}</option>
-                                                </optgroup>
-                                                <template v-else-if="existingWatermarkFiles.length">
-                                                    <option v-for="wm in existingWatermarkFiles" :key="wm" :value="wm">{{ wm.split('/').pop() }}</option>
-                                                </template>
-                                                <optgroup v-if="showDefaultWatermarksInSettings && defaultWatermarkPresets.length" label="45Flow Defaults">
-                                                    <option v-for="preset in defaultWatermarkPresets" :key="preset.id" :value="preset.id">{{ preset.name }}</option>
-                                                </optgroup>
-                                            </select>
-                                            <button class="btn btn-secondary px-2 py-1 text-xs" @click="refreshWatermarks">Refresh</button>
-                                        </div>
-                                        
-                                        <p v-if="!defaultWatermarkFile && !selectedExistingWatermark" class="text-xs text-flow-warning">
-                                            Select a watermark image to continue.
-                                        </p>
-                                        
-                                        <!-- Watermark Customizer (premium) or basic preview (free) -->
-                                        <div v-if="defaultWatermarkFile || selectedExistingWatermark" class="mt-4 border-t border-default pt-4 min-w-0">
-                                            <WatermarkCustomizer v-if="isPremiumActive"
-                                                v-model="watermarkSettings"
-                                                :watermarkPreviewUrl="effectiveWatermarkPreviewUrl"
-                                            />
-                                            <WatermarkPreview v-else
-                                                :previewUrl="effectiveWatermarkPreviewUrl || ''"
-                                                label="Watermark (bottom-right)"
-                                            />
-                                        </div>
-                                </div>
+                                <GlobalWatermarkEditor v-model="watermarkDraft" :busy="busy" :allow-text="allowText" />
                             </div>
                         </template>
 
@@ -1356,7 +1309,7 @@ import PathInput from "../PathInput.vue";
 import { useOnboarding, TOUR_CATALOG, type OnboardingFlag } from "../../composables/useOnboarding";
 import SetupSettingsPanel from '../setup/SetupSettingsPanel.vue';
 import { setupSections, serverSetupKey, useSetupReplay, type SetupSection } from '../../composables/useSetupStatus';
-import { loadProjectWatermarks } from '../../composables/projectWatermarks';
+import { useGlobalWatermark } from '../../composables/useGlobalWatermark';
 import { useTimeFormat } from "../../composables/useTimeFormat";
 import { useClientTranscode, type TranscodePreset } from "../../composables/useClientTranscode";
 import { useLinkListDefault } from "../../composables/useLinkListDefault";
@@ -1367,10 +1320,7 @@ import { appLog } from "../../composables/useLog";
 import { useThemeFromAlias } from "../../composables/useThemeFromAlias";
 import { useConnections } from "../../composables/useConnections";
 import { useLicenseStatus } from "../../composables/useLicenseStatus";
-import WatermarkCustomizer from "../WatermarkCustomizer.vue";
-import WatermarkPreview from "../WatermarkPreview.vue";
-import type { WatermarkSettings } from "../../types/watermark";
-import { createDefaultWatermarkSettings, DEFAULT_45FLOW_WATERMARKS } from "../../types/watermark";
+import GlobalWatermarkEditor from "../GlobalWatermarkEditor.vue";
 import FlowModal from '../../ui/FlowModal.vue';
 import FlowSwitch from '../../ui/FlowSwitch.vue';
 import FlowNotice from '../../ui/FlowNotice.vue';
@@ -1526,7 +1476,7 @@ const SECTION_META: Record<Section, SectionMeta> = {
     storage: { label: 'Storage', icon: ServerIcon, description: 'The storage root that contains every project folder.', keywords: 'root filesystem mount disk free space folder change' },
     staff: { label: 'Staff users', icon: ShieldCheckIcon, description: 'Choose which existing server users can administer 45Flow.', keywords: 'group membership local users staff access' },
     uploads: { label: 'Upload security', icon: BugAntIcon, description: 'Install a malware scanner and choose the upload scanning policy.', keywords: 'uploads clamav scanner install malware virus require skip' },
-    watermarks: { label: 'Watermarks', icon: SwatchIcon, description: 'Optional global watermark images shared across projects.', keywords: 'global folder image watermark enable' },
+    watermarks: { label: 'Watermarks', icon: SwatchIcon, description: 'Default watermark for new links and shared image folder.', keywords: 'global folder image text watermark enable' },
     fileBrowsing: {
         label: 'File browsing', icon: FolderIcon, savable: true,
         description: 'Set the default visibility of the .45flow folder on this server.',
@@ -1963,17 +1913,8 @@ const transcodeSpeedProfile = ref<SpeedProfile>('balanced');
 const defaultExpiryValue = ref<number>(1);
 const defaultExpiryUnit = ref<'hours' | 'days' | 'weeks'>('days');
 const defaultExpiryNever = ref(true);
-const defaultWatermarkEnabled = ref(false);
-const defaultWatermarkId = ref('');
-const availableWatermarks = ref<string[]>([]);
-const defaultWatermarkPreview = ref<string | null>(null);
-const showDefaultWatermarksInSettings = ref(true);
-const defaultWatermarkPresets = ref<Array<{ id: string; name: string; path?: string }>>([]);
-type LocalFile = { path: string; name: string; size: number; dataUrl?: string | null };
-const defaultWatermarkFile = ref<LocalFile | null>(null);
-const existingWatermarkFiles = ref<string[]>([]);
-const selectedExistingWatermark = ref('');
-const watermarkSettings = ref<WatermarkSettings>(createDefaultWatermarkSettings());
+const { draft: watermarkDraft, allowText, load: loadDefault, dirty: watermarkDirty,
+    error: watermarkError, payload: watermarkPayload } = useGlobalWatermark();
 const projectRoot = ref<string>("");
 const forceProjectRoot = ref(false);
 const settingsLoaded = ref(false);
@@ -2196,190 +2137,11 @@ watch(activeSection, (section) => {
         fetchHealth();
     }
     
-    // Load available watermarks when navigating to Link Options
-    if (section === 'linkOptions' && existingWatermarkFiles.value.length === 0) {
-        loadExistingWatermarkFiles();
-        loadDefaultWatermarkPresets();
-    }
-
     // Refresh public sharing status when navigating to that section
     if (section === 'publicSharing') {
         loadPublicSharingStatus();
     }
 });
-
-watch(defaultWatermarkId, async (newId) => {
-    if (!newId) {
-        defaultWatermarkPreview.value = null;
-        return;
-    }
-    try {
-        const base = baseUrl.value;
-        const token = meta.value?.token || '';
-        // Check if it's a default preset (by ID or from static list)
-        const isPreset = defaultWatermarkPresets.value.some(p => p.id === newId) ||
-            DEFAULT_45FLOW_WATERMARKS.some(wm => wm.id === newId);
-        let url: string;
-        if (isPreset) {
-            url = `${base}/api/watermarks/defaults/${newId}/stream`;
-        } else {
-            url = `${base}/api/files/watermark-preview?path=${encodeURIComponent(newId)}`;
-        }
-        
-        // Fetch and convert to data URL (raw URLs fail without auth headers)
-        const res = await fetch(url, {
-            headers: token ? { 'Authorization': `Bearer ${token}` } : {},
-        });
-        if (!res.ok) {
-            defaultWatermarkPreview.value = null;
-            return;
-        }
-        const blob = await res.blob();
-        defaultWatermarkPreview.value = await new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onloadend = () => resolve(reader.result as string);
-            reader.onerror = reject;
-            reader.readAsDataURL(blob);
-        });
-    } catch (err) {
-        console.warn('[settings] Failed to load watermark preview:', err);
-        defaultWatermarkPreview.value = null;
-    }
-});
-
-async function loadAvailableWatermarks() {
-    try {
-        const { items } = await loadProjectWatermarks(apiFetch);
-        availableWatermarks.value = items.map(item => item.path);
-    } catch (err) {
-        console.warn('[settings] Failed to load watermarks:', err);
-    }
-}
-
-async function loadDefaultWatermarkPresets() {
-    try {
-        // console.log('[settings] Loading default watermark presets...');
-        const res = await apiFetch('/api/watermarks/defaults');
-        // console.log('[settings] Presets API response:', res);
-        if (res?.ok && Array.isArray(res.defaults)) {
-            defaultWatermarkPresets.value = res.defaults;
-            // console.log('[settings] Loaded presets:', res.defaults);
-        } else {
-            console.warn('[settings] Invalid presets response:', res);
-        }
-    } catch (err) {
-        console.warn('[settings] Failed to load default watermark presets:', err);
-    }
-}
-
-const defaultWatermarkName = computed(() => {
-    if (defaultWatermarkFile.value) return defaultWatermarkFile.value.name;
-    if (selectedExistingWatermark.value) {
-        // Check if it's a preset
-        const preset = defaultWatermarkPresets.value.find(p => p.id === selectedExistingWatermark.value);
-        if (preset) return preset.name;
-        return selectedExistingWatermark.value.split('/').pop() || '';
-    }
-    return '';
-});
-
-const effectiveWatermarkPreviewUrl = computed(() =>
-    defaultWatermarkFile.value?.dataUrl || defaultWatermarkPreview.value || null
-);
-
-function pickDefaultWatermark() {
-    (window.electron as any)?.pickWatermark().then((f: any) => {
-        if (f) {
-            defaultWatermarkFile.value = f;
-            selectedExistingWatermark.value = '';
-            if (f.dataUrl) {
-                defaultWatermarkPreview.value = f.dataUrl;
-            }
-        }
-    }).catch((err: any) => {
-        console.warn('[settings] Failed to pick watermark:', err);
-    });
-}
-
-function clearDefaultWatermark() {
-    defaultWatermarkFile.value = null;
-    defaultWatermarkPreview.value = null;
-    selectedExistingWatermark.value = '';
-    defaultWatermarkId.value = '';
-}
-
-async function onSelectExistingWatermark() {
-    const selected = selectedExistingWatermark.value;
-    if (!selected) {
-        defaultWatermarkPreview.value = null;
-        defaultWatermarkFile.value = null;
-        return;
-    }
-    
-    defaultWatermarkFile.value = null;
-    
-    try {
-        const base = baseUrl.value;
-        const token = meta.value?.token || '';
-        
-        // Check if it's a default preset
-        const isPreset = defaultWatermarkPresets.value.some(p => p.id === selected);
-        let url: string;
-        if (isPreset) {
-            url = `${base}/api/watermarks/defaults/${selected}/stream`;
-        } else {
-            url = `${base}/api/files/watermark-preview?path=${encodeURIComponent(selected)}`;
-        }
-        
-        // console.log('[settings] Fetching watermark preview from:', url);
-        
-        const res = await fetch(url, {
-            headers: token ? { 'Authorization': `Bearer ${token}` } : {},
-        });
-        
-        if (!res.ok) {
-            console.warn('[settings] Failed to fetch watermark preview:', res.status);
-            defaultWatermarkPreview.value = null;
-            return;
-        }
-        
-        const blob = await res.blob();
-        // console.log('[settings] Loaded blob:', blob.size, 'bytes');
-        
-        // Convert blob to data URL
-        defaultWatermarkPreview.value = await new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onloadend = () => resolve(reader.result as string);
-            reader.onerror = reject;
-            reader.readAsDataURL(blob);
-        });
-        
-        // console.log('[settings] Preview URL created');
-    } catch (err) {
-        console.warn('[settings] Failed to load watermark preview:', err);
-        defaultWatermarkPreview.value = null;
-    }
-}
-
-async function loadExistingWatermarkFiles() {
-    try {
-        const { custom: serverWatermarks } = await loadProjectWatermarks(apiFetch);
-        
-        existingWatermarkFiles.value = serverWatermarks;
-    } catch (err) {
-        console.warn('[settings] Failed to load watermarks:', err);
-        existingWatermarkFiles.value = [];
-    }
-}
-
-async function refreshWatermarks() {
-    // console.log('[settings] Refreshing all watermarks...');
-    await Promise.all([
-        loadExistingWatermarkFiles(),
-        loadDefaultWatermarkPresets()
-    ]);
-    // console.log('[settings] Refresh complete. Presets:', defaultWatermarkPresets.value.length, 'Files:', existingWatermarkFiles.value.length);
-}
 
 const cleanupTranscodeFixes = computed(() =>
     Array.isArray(cleanupResult.value?.transcodeFixes) ? cleanupResult.value.transcodeFixes : []
@@ -2759,9 +2521,6 @@ function coreSnapshot() {
         defaultUseProxyFiles.value, defaultProxyQualities.value, transcodeSpeedProfile.value, defaultExpiryNever.value,
         showFlowFolderDefault.value,
         defaultExpiryNever.value ? null : [defaultExpiryValue.value, defaultExpiryUnit.value],
-        defaultWatermarkEnabled.value,
-        defaultWatermarkEnabled.value ? (selectedExistingWatermark.value || defaultWatermarkId.value) : null,
-        isPremiumActive.value && defaultWatermarkEnabled.value ? watermarkSettings.value : null,
     ]);
 }
 
@@ -2776,7 +2535,7 @@ const transcodeDirty = computed(() => {
         || transcodePreset.value !== _tcPreset.value
         || hwAccelEnabled.value !== hwExpected;
 });
-const isDirty = computed(() => coreDirty.value || brandingDirty.value || transcodeDirty.value);
+const isDirty = computed(() => watermarkDirty.value || coreDirty.value || brandingDirty.value || transcodeDirty.value);
 const showSaveBar = computed(() => !!currentMeta.value.savable && !(activeSection.value === 'performance' && isWeb));
 
 function confirmDiscard() {
@@ -2897,6 +2656,7 @@ const internalPreview = computed(() => {
 const validationError = computed(() => {
     // Don't show validation errors until settings are loaded from server
     if (!settingsLoaded.value) return null;
+    if (watermarkError.value) return watermarkError.value;
 
     if (brandingDirty.value && branding.validationError.value) return branding.validationError.value;
     
@@ -2979,46 +2739,7 @@ async function reload() {
             defaultExpiryUnit.value = 'days';
         }
 
-        defaultWatermarkId.value = data.defaultWatermarkId || '';
-        defaultWatermarkEnabled.value = !!defaultWatermarkId.value;
-        
-        // Load watermark settings or use defaults
-        if (data.defaultWatermarkSettings && typeof data.defaultWatermarkSettings === 'object') {
-            watermarkSettings.value = { ...createDefaultWatermarkSettings(), ...data.defaultWatermarkSettings };
-        } else {
-            watermarkSettings.value = createDefaultWatermarkSettings();
-        }
-        
-        // Load existing watermark files and sync the selection
-        await loadExistingWatermarkFiles();
-        await loadDefaultWatermarkPresets();
-        if (defaultWatermarkId.value) {
-            selectedExistingWatermark.value = defaultWatermarkId.value;
-            // Ensure preview is loaded (watcher may have fired before baseUrl/token were ready)
-            if (!defaultWatermarkPreview.value) {
-                const base = baseUrl.value;
-                const token = meta.value?.token || '';
-                const isPreset = defaultWatermarkPresets.value.some(p => p.id === defaultWatermarkId.value) ||
-                    DEFAULT_45FLOW_WATERMARKS.some(wm => wm.id === defaultWatermarkId.value);
-                const url = isPreset
-                    ? `${base}/api/watermarks/defaults/${defaultWatermarkId.value}/stream`
-                    : `${base}/api/files/watermark-preview?path=${encodeURIComponent(defaultWatermarkId.value)}`;
-                try {
-                    const res = await fetch(url, {
-                        headers: token ? { 'Authorization': `Bearer ${token}` } : {},
-                    });
-                    if (res.ok) {
-                        const blob = await res.blob();
-                        defaultWatermarkPreview.value = await new Promise<string>((resolve, reject) => {
-                            const reader = new FileReader();
-                            reader.onloadend = () => resolve(reader.result as string);
-                            reader.onerror = reject;
-                            reader.readAsDataURL(blob);
-                        });
-                    }
-                } catch { /* watcher will retry if needed */ }
-            }
-        }
+        loadDefault(data);
         
         defaultUseProxyFiles.value =
             typeof data.defaultUseProxyFiles === "boolean" ? data.defaultUseProxyFiles : false;
@@ -3075,13 +2796,8 @@ async function save() {
             ...(proxyQualitiesSupported.value && defaultProxyQualities.value ? { defaultProxyQualities: defaultProxyQualities.value } : {}),
             ...(speedProfileSupported.value ? { transcodeSpeedProfile: transcodeSpeedProfile.value } : {}),
             defaultExpirySeconds: defaultExpiryNever.value ? 0 : computeDefaultExpirySec(),
-            defaultWatermarkId: defaultWatermarkEnabled.value ? (selectedExistingWatermark.value || defaultWatermarkId.value) : null,
+            ...(watermarkDirty.value ? watermarkPayload.value : {}),
         };
-
-        // Only send watermark settings if premium (server enforces license check)
-        if (isPremiumActive.value) {
-            payload.defaultWatermarkSettings = defaultWatermarkEnabled.value ? watermarkSettings.value : null;
-        }
 
         await apiFetch("/api/settings", {
             method: "POST",

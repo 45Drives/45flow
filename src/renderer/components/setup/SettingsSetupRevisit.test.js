@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, nextTick, ref } from 'vue'
 import { compileStyle, parse } from '@vue/compiler-sfc'
 import SettingsModal from '../modals/SettingsModal.vue'
+import { createDefaultTextLayer } from '../../types/watermark'
 import settingsSource from '../modals/SettingsModal.vue?raw'
 import { serverSetupKey, useSetupReplay } from '../../composables/useSetupStatus'
 
@@ -225,6 +226,44 @@ describe('revisiting skipped setup from Settings', () => {
     expect(mocks.apiFetch).toHaveBeenCalledTimes(callsBefore)
   })
 
+  it('loads a text-only Pro default in Link Options and saves an exclusive image replacement', async () => {
+    vi.useFakeTimers()
+    const token = `header.${btoa(JSON.stringify({ amr: ['pam'], exp: Date.now() / 1000 + 600 }))}.signature`
+    mocks.connection = ref({ connectionId: 'server-one', licensed: true, token })
+    const fields = { defaultWatermarkId: null, defaultWatermarkSettings: null, defaultWatermarkText: createDefaultTextLayer() }
+    mocks.apiFetch.mockReset().mockImplementation(async (url, opts) => {
+      if (url === '/api/settings') {
+        if (opts?.method === 'POST') Object.assign(fields, JSON.parse(opts.body))
+        return { ...fields }
+      }
+      if (url === '/api/watermarks') return { items: [{ source: 'global', name: 'logo.png', path: '/tank/global/logo.png' }] }
+      return { ok: true, presets: [] }
+    })
+    window.electron = { isWeb: true }
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp(SettingsModal, { initialSection: 'linkOptions' })
+    app.mount(host)
+    const settle = async () => { for (let i = 0; i < 16; i++) { await Promise.resolve(); await nextTick() } }
+    await settle()
+    const save = () => host.querySelector('.settings-footer .btn-success')
+    expect(save().disabled).toBe(true)
+    expect(host.querySelector('[data-testid="wm-text-template"]').value).toBe(fields.defaultWatermarkText.template)
+    host.querySelector('[data-testid="wm-image-toggle"]').click()
+    await settle()
+    expect(save().disabled).toBe(true)
+    const select = host.querySelector('[aria-label="Select existing watermark"]')
+    select.value = '/tank/global/logo.png'
+    select.dispatchEvent(new Event('change'))
+    await settle()
+    expect(save().disabled).toBe(false)
+    save().click()
+    await settle()
+    expect(fields).toMatchObject({ defaultWatermarkId: '/tank/global/logo.png', defaultWatermarkText: null,
+      defaultWatermarkSettings: { position: { anchor: 'bottom-right' } } })
+    expect(save().disabled).toBe(true)
+  })
+
   it('saves the server-wide .45flow default without a Pro license', async () => {
     vi.useFakeTimers()
     const token = `header.${btoa(JSON.stringify({ amr: ['pam'], exp: Date.now() / 1000 + 600 }))}.signature`
@@ -246,6 +285,7 @@ describe('revisiting skipped setup from Settings', () => {
     await nextTick()
     const [, init] = mocks.apiFetch.mock.calls.find(([url, opts]) => url === '/api/settings' && opts?.method === 'POST')
     expect(JSON.parse(init.body).showFlowFolderDefault).toBe(true)
+    expect(JSON.parse(init.body)).not.toHaveProperty('defaultWatermarkId')
   })
   it('opens every shared panel from the existing Settings section rail and removes old folder editing', async () => {
     vi.useFakeTimers()

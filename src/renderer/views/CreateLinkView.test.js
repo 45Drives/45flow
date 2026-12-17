@@ -1,0 +1,119 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { createApp, nextTick, ref } from 'vue'
+import CreateLinkView from './CreateLinkView.vue'
+import { createDefaultTextLayer } from '../types/watermark'
+
+const mocks = vi.hoisted(() => ({ premium: true, apiFetch: vi.fn(async () => ({})) }))
+vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }) }))
+vi.mock('@45drives/houston-common-ui', () => ({ Notification: class {}, pushNotification: vi.fn() }))
+vi.mock('../composables/useApi', () => ({ useApi: () => ({ apiFetch: mocks.apiFetch, meta: ref({}) }) }))
+vi.mock('../composables/useHeader', () => ({ useHeader: vi.fn() }))
+vi.mock('../composables/useContextTour', () => ({ useContextTour: vi.fn() }))
+vi.mock('../composables/useResilientNav', () => ({ useResilientNav: () => ({}) }))
+vi.mock('../composables/useNotificationQueue', () => ({ pushNotification: vi.fn() }))
+vi.mock('../composables/useLicenseStatus', () => ({ useLicenseStatus: () => ({ isPremiumActive: ref(mocks.premium) }) }))
+vi.mock('../composables/useActiveProject', () => ({ useActiveProject: () => ({ activeProject: ref(null) }) }))
+vi.mock('../composables/useClientTranscode', () => ({ useClientTranscode: () => ({ enabled: ref(false) }) }))
+vi.mock('../composables/useRemoteTranscode', () => ({ useRemoteTranscode: () => ({}) }))
+vi.mock('../composables/useTransferProgress', () => ({ useTransferProgress: () => ({}) }))
+vi.mock('../composables/useCommentCategories', () => ({ useCommentCategories: () => ({ getDefaultCategories: () => [] }) }))
+vi.mock('../composables/useExternalAddressReadiness', () => ({
+  useExternalAddressReadiness: () => ({}), describeExternalLinkCreateError: () => '',
+}))
+vi.mock('../components/FolderPicker.vue', () => ({ default: () => null }))
+vi.mock('../components/FileExplorer.vue', () => ({ default: () => null }))
+vi.mock('../components/PathInput.vue', () => ({ default: () => null }))
+vi.mock('../components/CommonLinkControls.vue', () => ({ default: () => null }))
+vi.mock('../components/LinkEmailComposer.vue', () => ({ default: () => null }))
+vi.mock('../components/EmailInvitationPanel.vue', () => ({ default: () => null }))
+vi.mock('../components/LinkAccessMode.vue', () => ({ default: () => null }))
+vi.mock('../components/CheckPortForwarding.vue', () => ({ default: () => null }))
+vi.mock('../components/UploadSpecRulesEditor.vue', () => ({ default: () => null }))
+vi.mock('../components/modals/ConfirmDeleteModal.vue', () => ({ default: () => null }))
+vi.mock('../components/modals/AddUsersModal.vue', () => ({ default: () => null }))
+vi.mock('../components/modals/CategoryManagementModal.vue', () => ({ default: () => null }))
+
+let app
+afterEach(() => {
+  app?.unmount()
+  vi.clearAllMocks()
+  vi.unstubAllGlobals()
+})
+
+async function mountEditor({ premium = true, sharing = false, uploading = true } = {}) {
+  mocks.premium = premium
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false })))
+  const host = document.createElement('div')
+  app = createApp(CreateLinkView)
+  const state = app.mount(host).$.setupState
+  await vi.waitFor(() => expect(state.initializing).toBe(false))
+  state.opts.uploadEnabled.value = uploading
+  state.uploadDest = '/incoming'
+  state.autoWatermarkUploads = uploading
+  if (sharing) state.shareFiles = ['movie.mp4']
+  await nextTick()
+  if (!uploading) state.watermarkEnabled = true
+  await nextTick()
+  return { state, host }
+}
+
+function requestBody() {
+  const call = mocks.apiFetch.mock.calls.find(([url]) => url === '/api/magic-link')
+  return call && JSON.parse(call[1].body)
+}
+
+it.each([[false, true], [true, true], [true, false]])('submits only Pro text (sharing %s, uploading %s)', async (sharing, uploading) => {
+  const { state, host } = await mountEditor({ sharing, uploading })
+  const toggle = host.querySelector('[data-testid="wm-text-toggle"]')
+  expect(toggle).not.toBeNull()
+  toggle.checked = true
+  toggle.dispatchEvent(new Event('change'))
+  await nextTick()
+  const input = host.querySelector('[data-testid="wm-text-template"]')
+  input.value = 'Draft {link}'
+  input.dispatchEvent(new Event('input'))
+  state.selectedExistingWatermark = 'stale.png'
+  await nextTick()
+  await state.generateLink()
+  expect(state.error).toBeFalsy()
+  const body = requestBody()
+  expect(body).toMatchObject({ watermark: true, watermarkText: { template: 'Draft {link}' } })
+  if (uploading) expect(body.autoWatermarkUploads).toBe(true)
+  expect(body.watermarkFile).toBeUndefined()
+  expect(body.watermarkSettings).toBeUndefined()
+})
+
+it.each([true, false])('submits only an image with license-appropriate placement (Pro: %s)', async premium => {
+  const { state, host } = await mountEditor({ premium })
+  expect(!!host.querySelector('[data-testid="wm-text-toggle"]')).toBe(premium)
+  state.selectedExistingWatermark = 'logo.png'
+  await state.generateLink()
+  const body = requestBody()
+  expect(body).toMatchObject({ autoWatermarkUploads: true, watermark: true, watermarkFile: 'logo.png' })
+  expect(body.watermarkSettings).toEqual(premium ? state.watermarkSettings : undefined)
+  expect(body.watermarkText).toBeUndefined()
+})
+
+it('does not fall back to a stale image for blank or recipient-specific upload text', async () => {
+  const { state } = await mountEditor()
+  state.selectedExistingWatermark = 'stale.png'
+  state.watermarkImageEnabled = false
+  for (const template of [' ', 'For {recipient}']) {
+    state.watermarkTextLayer = { ...createDefaultTextLayer(), template }
+    await state.generateLink()
+    expect(state.error).toBeTruthy()
+    expect(requestBody()).toBeUndefined()
+  }
+})
+
+it.each([true, false])('seeds server default text only for Pro (Pro: %s)', async premium => {
+  const defaultWatermarkText = { ...createDefaultTextLayer(), template: 'Proof {date}' }
+  mocks.apiFetch.mockImplementation(async url => url === '/api/settings' ? { defaultWatermarkText } : {})
+  const { state } = await mountEditor({ premium })
+  expect(state.watermarkTextLayer).toEqual(premium ? defaultWatermarkText : null)
+  expect(state.watermarkImageEnabled).toBe(!premium)
+  if (premium) {
+    await state.generateLink()
+    expect(requestBody().watermarkText).toEqual(defaultWatermarkText)
+  }
+})

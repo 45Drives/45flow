@@ -130,7 +130,9 @@
               </DetailRow>
               <DetailRow label="Watermark">
                 <span v-if="currentWatermark" class="truncate" :title="currentWatermarkFile || undefined">
-                  On<template v-if="currentWatermarkFile"> · {{ fileNameOf(currentWatermarkFile) }}</template>
+                  On<template v-if="isPremiumActive && link?.personalWatermark"> · Personal copies</template>
+                  <template v-else-if="currentText"> · Text</template>
+                  <template v-else-if="currentWatermarkFile"> · {{ fileNameOf(currentWatermarkFile) }}</template>
                 </span>
                 <span v-else>Off</span>
               </DetailRow>
@@ -192,7 +194,7 @@
               :link-id="link.id" :api-fetch="props.apiFetch" :reload-signal="transcodeStatusReload" />
             <LinkRecipientCopies v-if="isPremiumActive && link?.id && link.type !== 'upload' && link.access_mode === 'restricted'"
               :key="`recipient-copies-${link.id}`" class="mt-6" :link-id="Number(link.id)" :link-title="link.title || ''"
-              :api-fetch="props.apiFetch" />
+              :api-fetch="props.apiFetch" :project-id="link.project_id" :preview-image="readWatermarkPreview" @saved="fetchDetailsFor" />
           </div>
 
           <!-- Review (C2 approvals) -->
@@ -593,8 +595,8 @@
                     <FlowSwitch v-model="draftAutoShareUploads" label="Add uploads to shared files" />
                   </DetailRow>
                   <DetailRow label="Watermark uploads"
-                    :description="link?.watermark ? 'Apply this link\'s watermark to files uploaded through it.' : 'This link has no watermark configured.'">
-                    <FlowSwitch v-model="draftAutoWatermarkUploads" label="Watermark uploads" :disabled="!link?.watermark" />
+                    :description="canMarkUploads ? 'Apply this link\'s watermark to incoming files.' : 'Configure a shared watermark in Playback first.'">
+                    <FlowSwitch v-model="draftAutoWatermarkUploads" label="Watermark uploads" :disabled="!canMarkUploads && !draftAutoWatermarkUploads" />
                   </DetailRow>
                 </template>
                 <DetailRow label="Proxy files for uploads" description="The server makes proxy files for each video uploaded through this link.">
@@ -644,7 +646,7 @@
                 </DetailRow>
                 <DetailRow v-if="draftShareEnabled && (draftGenerateReviewProxy || draftWatermarkEnabled)" label="Reprocess proxy files"
                   :description="`Regenerates proxy files and streams with the settings above. ${clientTranscodeEnabled ? 'Uses this computer\'s hardware (client-side transcoding is on).' : 'The server does the processing.'}`">
-                  <button type="button" class="btn btn-secondary btn-sm whitespace-nowrap" :disabled="reprocessingMedia" @click="reprocessMedia()">
+                  <button type="button" class="btn btn-secondary btn-sm whitespace-nowrap" :disabled="reprocessingMedia || !!textProblem || (personalCopies && link?.access_mode !== 'restricted')" @click="reprocessMedia()">
                     {{ reprocessingMedia ? 'Processing…' : 'Reprocess' }}
                   </button>
                 </DetailRow>
@@ -716,10 +718,10 @@
       />
 
       <!-- Watermark Customization Modal -->
-      <FlowModal :model-value="watermarkConfigModalOpen" title="Configure Watermark" size="xl" @close="watermarkConfigModalOpen = false">
+      <FlowModal :model-value="watermarkConfigModalOpen" title="Configure Watermark" size="xl" @close="cancelWatermarkConfig">
           
           <!-- Watermark file selection -->
-          <div class="mb-4 space-y-2 p-4 border border-default rounded-lg bg-default/20">
+          <div v-if="!isPremiumActive || imageEnabled" class="mb-4 space-y-2 p-4 border border-default rounded-lg bg-default/20">
             <div class="flex flex-col gap-2">
               <label class="text-sm font-semibold">Watermark File Name</label>
               <input
@@ -777,24 +779,32 @@
           </div>
 
           <!-- Watermark Customizer (premium) or basic preview (free) -->
-          <template v-if="draftWatermarkFile || draftWatermarkLocalFile">
+          <template v-if="isPremiumActive || draftWatermarkFile || draftWatermarkLocalFile">
             <WatermarkCustomizer v-if="isPremiumActive"
               v-model="draftWatermarkSettings"
+              v-model:text-layer="draftText"
+              v-model:image-enabled="imageEnabled"
+              allow-text
+              :preview-sample="{ link: draftTitle }"
               :watermarkPreviewUrl="watermarkPreviewUrl || null"
             />
             <WatermarkPreview v-else
               :previewUrl="watermarkPreviewUrl || ''"
               label="Watermark (bottom-right)"
             />
+            <FlowNotice v-if="textProblem" tone="warning" size="sm" class="mt-2">{{ textProblem }}</FlowNotice>
+            <FlowNotice v-else-if="personalCopies" tone="info" size="sm" class="mt-2">
+              Each invited person gets a separate copy with their details filled in.
+            </FlowNotice>
           </template>
           <div v-else class="p-4 text-center text-sm opacity-70">
             Select a watermark file to configure customization settings.
           </div>
           
           <!-- Save/Regenerate Actions -->
-          <template v-if="draftWatermarkFile || draftWatermarkLocalFile" #footer>
+          <template #footer>
             <button class="btn btn-dismiss" @click="cancelWatermarkConfig">Cancel</button>
-            <button class="btn btn-primary" @click="saveWatermarkConfig">
+            <button class="btn btn-primary" :disabled="!!textProblem || (!draftText && (!imageEnabled || !draftWatermarkFile.trim()))" @click="saveWatermarkConfig">
               Apply Settings
             </button>
           </template>
@@ -862,6 +872,8 @@ import { useEgressSwitches } from '../../composables/useEgressSwitches'
 import { useLinkReview } from '../../composables/useLinkReview'
 import { reviewStateView } from '../../utils/reviewStatus'
 import WatermarkCustomizer from '../WatermarkCustomizer.vue'
+import { isUsableTextLayer, normalizeTextLayer, templateUsesRecipientVariables, type TextWatermarkLayer } from '../../types/watermark'
+import { buildRecipientLinkFields, buildRecipientPolicy, buildSpec } from '../../utils/watermarkRequest'
 import WatermarkPreview from '../WatermarkPreview.vue'
 import type { LinkItem, AccessRow, Status, ExistingUser } from '../../typings/electron'
 import type { WatermarkSettings, Default45FlowWatermark } from '../../types/watermark'
@@ -1139,7 +1151,7 @@ const uploadDirMissing = computed(() =>
 )
 
 const saveDisabled = computed(() =>
-  saving.value ||
+  saving.value || !!textProblem.value ||
   (editMode.value && (!accessSatisfied.value || !passwordSatisfied.value || !capabilitiesSatisfied.value || !hasUnsavedChanges.value))
 )
 
@@ -1206,6 +1218,48 @@ const originalWatermarkFile = ref('')
 type LocalFile = { path: string; name: string; size: number; dataUrl?: string | null }
 const draftWatermarkLocalFile = ref<LocalFile | null>(null)
 const draftWatermarkSettings = ref<WatermarkSettings>(createDefaultWatermarkSettings())
+const draftText = ref<TextWatermarkLayer | null>(null)
+const imageEnabled = ref(true)
+const supportsTextEdit = ref(false)
+const currentText = computed(() => isPremiumActive.value ? props.link?.watermarkText ?? null : null)
+const activeText = computed(() => isPremiumActive.value && draftWatermarkEnabled.value && isUsableTextLayer(draftText.value)
+  ? normalizeTextLayer(draftText.value) : null)
+const personalCopies = computed(() => {
+  if (!isPremiumActive.value || !draftWatermarkEnabled.value) return false
+  if (activeText.value) return templateUsesRecipientVariables(activeText.value.template) ||
+    (!!props.link?.personalWatermark && currentText.value?.template === activeText.value.template)
+  return !!props.link?.personalWatermark && !currentText.value && !!draftWatermarkFile.value &&
+    draftAccessMode.value === 'restricted'
+})
+const textProblem = computed(() => {
+  if (!draftWatermarkEnabled.value || !draftText.value) return ''
+  if (!supportsTextEdit.value) return 'Update Houston Broadcaster to edit text watermarks.'
+  if (!activeText.value) return 'Enter watermark text.'
+  if (personalCopies.value && !draftShareEnabled.value) return 'Use shared text for upload links.'
+  if (personalCopies.value && draftAccessMode.value !== 'restricted') return 'Limit access to invited people or switch to a shared watermark.'
+  return ''
+})
+const sharedText = computed(() => personalCopies.value ? null : activeText.value)
+const canMarkUploads = computed(() => draftWatermarkEnabled.value && !personalCopies.value)
+function watermarkFields(qualities: string[]) {
+  const enabled = draftWatermarkEnabled.value
+  const image = enabled && !activeText.value
+  const text = activeText.value
+  return {
+    watermark: enabled,
+    watermarkFile: image && !personalCopies.value ? draftWatermarkFile.value.trim() : null,
+    watermarkSettings: image && !personalCopies.value && isPremiumActive.value ? JSON.parse(JSON.stringify(draftWatermarkSettings.value)) : null,
+    watermarkProxyQualities: enabled ? qualities : [],
+    ...(personalCopies.value
+      ? buildRecipientLinkFields(buildRecipientPolicy(buildSpec({
+          imageEnabled: image, imageFile: draftWatermarkFile.value.trim(), imageSettings: draftWatermarkSettings.value, textLayer: text,
+        }), []))
+      : {
+          ...(text ? { watermarkText: text } : {}),
+          ...(isPremiumActive.value && props.link?.personalWatermark ? { recipientWatermarks: { enabled: false } } : {}),
+        }),
+  }
+}
 const watermarkConfigModalOpen = ref(false)
 const showDefaultWatermarksForEdit = ref(true)
 const existingWatermarkFilesForEdit = ref<string[]>([])
@@ -1486,16 +1540,20 @@ const downloadUrl = computed(() => {
 const currentGenerateReviewProxy = computed(() => !!(props.link?.generateReviewProxy))
 const currentProxyQualities = computed(() => normalizeQualities(props.link?.proxyQualities))
 const currentWatermark = computed(() => !!(props.link?.watermark))
-const currentWatermarkFile = computed(() => String(props.link?.watermarkFile || '').trim())
+const currentWatermarkFile = computed(() => currentText.value ? '' : String(props.link?.watermarkFile || '').trim())
+const watermarkDirty = computed(() => {
+  if (draftWatermarkEnabled.value !== currentWatermark.value) return true
+  if (!draftWatermarkEnabled.value) return false
+  if (activeText.value || currentText.value) {
+    return JSON.stringify(activeText.value) !== JSON.stringify(currentText.value && normalizeTextLayer(currentText.value))
+  }
+  return !!draftWatermarkLocalFile.value || draftWatermarkFile.value.trim() !== (originalWatermarkFile.value || currentWatermarkFile.value)
+    || (isPremiumActive.value && JSON.stringify(draftWatermarkSettings.value) !== JSON.stringify(props.link?.watermarkSettings ?? createDefaultWatermarkSettings()))
+})
 const mediaSettingsDirty = computed(() => {
   if (!!draftGenerateReviewProxy.value !== currentGenerateReviewProxy.value) return true
   if (!sameValues(normalizeQualities(draftProxyQualities.value), originalProxyQualities.value)) return true
-  if (!sameValues(normalizeQualities(draftProxyQualities.value), originalProxyQualities.value)) return true
-  if (!!draftWatermarkEnabled.value !== currentWatermark.value) return true
-  if ((draftWatermarkFile.value || '').trim() !== (originalWatermarkFile.value || currentWatermarkFile.value)) return true
-  if ((draftWatermarkFile.value || '').trim() !== (originalWatermarkFile.value || currentWatermarkFile.value)) return true
-  if (draftWatermarkLocalFile.value) return true
-  return false
+  return watermarkDirty.value
 })
 
 
@@ -1555,13 +1613,22 @@ function assignMediaSettingsFromSource(src: any) {
   }
 
   const wmVal = src.watermark
-  if (typeof wmVal === 'boolean') target.watermark = wmVal
+  if (typeof wmVal === 'boolean') {
+    target.watermark = wmVal
+    if (!wmVal || src.watermarkText) target.watermarkFile = null
+    target.watermarkSettings = null
+  }
+  if ('watermarkText' in src) {
+    supportsTextEdit.value = true
+    target.watermarkText = src.watermarkText
+    target.personalWatermark = !!src.personalWatermark
+  }
 
   const wmFile = src.watermarkFile ?? src.watermark_file
   if (wmFile != null) target.watermarkFile = String(wmFile || '')
 
   const wmSettings = src.watermarkSettings ?? src.watermark_settings
-  if (wmSettings && typeof wmSettings === 'object') target.watermarkSettings = wmSettings
+  if (isPremiumActive.value && wmSettings && typeof wmSettings === 'object') target.watermarkSettings = wmSettings
 }
 
 const _videoExts = new Set([
@@ -1647,7 +1714,7 @@ async function analyzeMediaNeedsForPaths(opts: {
   }
 }
 
-async function hydrateMediaSettingsFromArtifacts() {
+async function hydrateMediaSettingsFromArtifacts(inferWatermark: boolean) {
   if (!props.link) return
   if (!detailsToken.value) return
   if (!Array.isArray(files.value) || files.value.length === 0) return
@@ -1697,7 +1764,7 @@ async function hydrateMediaSettingsFromArtifacts() {
   const target: any = props.link as any
   if (foundProxy) target.generateReviewProxy = true
   if (mergedQualities.size) target.proxyQualities = Array.from(mergedQualities)
-  if (foundWatermark) target.watermark = true
+  if (inferWatermark && foundWatermark) target.watermark = true
 }
 
 async function fetchAvailableProjects() {
@@ -1717,6 +1784,8 @@ function seedDraftMediaSettings() {
   originalProxyQualities.value = draftProxyQualities.value.slice()
   originalProxyQualities.value = draftProxyQualities.value.slice()
   draftWatermarkEnabled.value = currentWatermark.value
+  draftText.value = currentText.value
+  imageEnabled.value = !draftText.value
   draftWatermarkFile.value = currentWatermarkFile.value
   originalWatermarkFile.value = currentWatermarkFile.value
   originalWatermarkFile.value = currentWatermarkFile.value
@@ -1742,6 +1811,7 @@ function clearLocalWatermark() {
   draftWatermarkLocalFile.value = null
 }
 
+let restoreWatermarkDraft: (() => void) | undefined
 async function openWatermarkConfigModal() {
   // Wait for details fetch to finish so watermarkFile/watermarkSettings are available
   if (detailsLoading.value) {
@@ -1751,17 +1821,17 @@ async function openWatermarkConfigModal() {
       }, { immediate: true })
     })
   }
-  // Ensure watermark file is synced from link details (handles case where details loaded after beginEdit)
-  if (!draftWatermarkFile.value && currentWatermarkFile.value) {
-    draftWatermarkFile.value = currentWatermarkFile.value
-    originalWatermarkFile.value = currentWatermarkFile.value
-  }
-  // Initialize with stored settings from the link if available, otherwise defaults
-  const storedSettings = (props.link as any)?.watermarkSettings
-  if (storedSettings && typeof storedSettings === 'object' && storedSettings.position) {
-    draftWatermarkSettings.value = JSON.parse(JSON.stringify(storedSettings))
-  } else {
-    draftWatermarkSettings.value = createDefaultWatermarkSettings()
+  const file = draftWatermarkFile.value
+  const local = draftWatermarkLocalFile.value
+  const text = draftText.value
+  imageEnabled.value = !isPremiumActive.value || (!text && !!(file || local))
+  const settings: WatermarkSettings = JSON.parse(JSON.stringify(draftWatermarkSettings.value))
+  restoreWatermarkDraft = () => {
+    draftWatermarkFile.value = file
+    draftWatermarkLocalFile.value = local
+    draftText.value = text
+    imageEnabled.value = !text
+    draftWatermarkSettings.value = settings
   }
   watermarkConfigModalOpen.value = true
   // Refresh available watermark files and preview when modal opens
@@ -1773,19 +1843,16 @@ async function openWatermarkConfigModal() {
 
 function cancelWatermarkConfig() {
   watermarkConfigModalOpen.value = false
-  // Reset to current values
-  draftWatermarkFile.value = currentWatermarkFile.value
-  draftWatermarkLocalFile.value = null
-  // Restore stored settings from the link if available
-  const storedSettings = (props.link as any)?.watermarkSettings
-  if (storedSettings && typeof storedSettings === 'object' && storedSettings.position) {
-    draftWatermarkSettings.value = JSON.parse(JSON.stringify(storedSettings))
-  } else {
-    draftWatermarkSettings.value = createDefaultWatermarkSettings()
-  }
+  restoreWatermarkDraft?.()
+  restoreWatermarkDraft = undefined
 }
 
 async function saveWatermarkConfig() {
+  restoreWatermarkDraft = undefined
+  if (activeText.value) {
+    draftWatermarkFile.value = ''
+    draftWatermarkLocalFile.value = null
+  }
   // Apply the watermark settings to the draft state
   // User will need to click the main "Save All" button to persist
   draftWatermarkEnabled.value = true
@@ -1802,23 +1869,29 @@ async function saveWatermarkConfig() {
   )
 }
 
-async function fetchWatermarkPreviewForEdit(relPath: string) {
+async function readWatermarkPreview(relPath: string): Promise<string | null> {
   try {
     const base = connectionMeta?.value?.apiBase ?? ''
     const token = connectionMeta?.value?.token ?? ''
     const url = `${base}/api/files/watermark-preview?path=${encodeURIComponent(relPath)}`
     const res = await fetch(url, { headers: { 'Authorization': `Bearer ${token}` } })
-    if (!res.ok) { existingWatermarkPreviewUrlForEdit.value = null; return }
+    if (!res.ok) return null
     const blob = await res.blob()
-    existingWatermarkPreviewUrlForEdit.value = await new Promise<string>((resolve, reject) => {
+    return await new Promise<string>((resolve, reject) => {
       const reader = new FileReader()
       reader.onloadend = () => resolve(reader.result as string)
       reader.onerror = reject
       reader.readAsDataURL(blob)
     })
-  } catch {
-    existingWatermarkPreviewUrlForEdit.value = null
+  } catch (error) {
+    console.warn('Could not load watermark preview', error)
+    return null
   }
+}
+
+async function fetchWatermarkPreviewForEdit(relPath: string) {
+  const url = await readWatermarkPreview(relPath)
+  if (draftWatermarkFile.value === relPath) existingWatermarkPreviewUrlForEdit.value = url
 }
 
 watch(() => draftWatermarkFile.value, (v) => {
@@ -1919,7 +1992,7 @@ async function loadExistingWatermarkFilesForEdit() {
     // then fall back to localStorage last-used
     const allFiles = [...serverWatermarks, ...validDefaultWatermarksForEdit.value.map(w => w.path)]
     if (projectId !== ((props.link as any)?.project_id ?? null) && draftWatermarkFile.value && !allFiles.includes(draftWatermarkFile.value)) draftWatermarkFile.value = ''
-    if (!draftWatermarkLocalFile.value && !draftWatermarkFile.value) {
+    if (!draftText.value && !draftWatermarkLocalFile.value && !draftWatermarkFile.value) {
       const detected = canonicalWatermarkSelection(currentWatermarkFile.value || '', defaults)
       if (detected && allFiles.includes(detected)) {
         draftWatermarkFile.value = detected
@@ -2271,16 +2344,18 @@ const accessChoice = computed<AccessChoice>({
 const watermarkEditHelp = computed(() => {
   if (linkHasVideoFiles.value && !draftGenerateReviewProxy.value) return 'Turn on proxy files to watermark videos.'
   if (draftWatermarkEnabled.value) {
+    if (draftText.value) return personalCopies.value ? 'Personal text copies.' : 'Shared text watermark.'
     const name = draftWatermarkLocalFile.value?.name || fileNameOf(draftWatermarkFile.value)
-    return name ? `Using ${name}.` : 'Click Configure… to choose an image.'
+    return name ? `Using ${name}.` : isPremiumActive.value ? 'Click Configure… to choose an image or text.' : 'Click Configure… to choose an image.'
   }
-  return 'Place an image over shared media.'
+  return isPremiumActive.value ? 'Choose an image or text.' : 'Place an image in the bottom-right corner.'
 })
 
 // What's stopping a save and which edit tab fixes it. The first is shown in the footer; every tab with one gets a dot.
 const editProblems = computed<{ tab: EditTab; message: string }[]>(() => {
   if (!editMode.value) return []
   const out: { tab: EditTab; message: string }[] = []
+  if (textProblem.value) out.push({ tab: 'playback', message: textProblem.value })
   if (!draftShareEnabled.value && !draftUploadEnabled.value) out.push({ tab: 'details', message: 'Turn on Review, Upload or both.' })
   if (draftShareEnabled.value && draftFilePaths.value.length === 0) out.push({ tab: 'files', message: 'Choose at least one file to share.' })
   if (uploadDirMissing.value) out.push({ tab: 'uploads', message: 'Choose a folder for uploads.' })
@@ -2568,7 +2643,7 @@ async function startRemoteTranscodeForVersion(v: any) {
 
   // Download watermark if the link uses one
   let localWatermarkPath: string | null = null
-  const linkWm = (props.link as any)?.target?.watermarkFile || (props.link as any)?.watermarkFile
+  const linkWm = currentWatermark.value && !props.link?.personalWatermark ? currentWatermarkFile.value : null
   if (linkWm) {
     try {
       localWatermarkPath = await window.electron.downloadWatermark({
@@ -2590,7 +2665,9 @@ async function startRemoteTranscodeForVersion(v: any) {
     proxyQualities: Array.isArray(linkQualities) ? linkQualities.slice() : ['original'],
     generateHls: true,
     watermarkPath: localWatermarkPath,
-    watermarkSettings: isPremiumActive.value ? JSON.parse(JSON.stringify((props.link as any)?.target?.watermarkSettings || null)) || undefined : undefined,
+    watermarkText: props.link?.personalWatermark ? null : currentText.value,
+    watermarkLinkTitle: props.link?.title || '',
+    watermarkSettings: isPremiumActive.value && props.link?.watermarkSettings ? JSON.parse(JSON.stringify(props.link.watermarkSettings)) : undefined,
     apiBase,
     apiToken,
     apiFetch: props.apiFetch,
@@ -2993,10 +3070,7 @@ async function reprocessMedia() {
       generateReviewProxy: !!draftGenerateReviewProxy.value,
       adaptiveHls: !!draftGenerateReviewProxy.value || !!draftWatermarkEnabled.value,
       proxyQualities: draftGenerateReviewProxy.value ? nextProxyQualities : [],
-      watermark: !!draftWatermarkEnabled.value,
-      watermarkFile: draftWatermarkEnabled.value ? draftWatermarkFile.value.trim() : null,
-      watermarkProxyQualities: draftWatermarkEnabled.value ? nextProxyQualities : [],
-      watermarkSettings: draftWatermarkEnabled.value ? JSON.parse(JSON.stringify(draftWatermarkSettings.value)) : null,
+      ...watermarkFields(nextProxyQualities),
       overwrite: true,
       ...(useClientTranscoding ? { clientTranscode: true } : {}),
     }
@@ -3011,6 +3085,8 @@ async function reprocessMedia() {
       const target = props.link as any
       target.generateReviewProxy = !!draftGenerateReviewProxy.value
       target.watermark = !!draftWatermarkEnabled.value
+      target.watermarkText = activeText.value
+      target.personalWatermark = personalCopies.value
       target.watermarkFile = draftWatermarkFile.value.trim() || null
       target.watermarkSettings = draftWatermarkEnabled.value ? JSON.parse(JSON.stringify(draftWatermarkSettings.value)) : null
       target.proxyQualities = nextProxyQualities
@@ -3039,7 +3115,7 @@ async function reprocessMedia() {
       if (transcodeEntries.length) {
         // Download watermark once, shared across all transcodes
         let localWatermarkPath: string | null = null
-        const linkWm = draftWatermarkEnabled.value ? draftWatermarkFile.value.trim() : null
+        const linkWm = canMarkUploads.value && !activeText.value ? draftWatermarkFile.value.trim() : null
         if (linkWm) {
           try {
             localWatermarkPath = await window.electron.downloadWatermark({
@@ -3061,6 +3137,8 @@ async function reprocessMedia() {
             proxyQualities: draftGenerateReviewProxy.value ? nextProxyQualities : ['original'],
             generateHls: true,
             watermarkPath: localWatermarkPath,
+            watermarkText: sharedText.value,
+            watermarkLinkTitle: props.link?.title || '',
             watermarkSettings: isPremiumActive.value ? wmSettings : undefined,
             skipWatermarkCleanup: true,
             apiBase,
@@ -3943,6 +4021,7 @@ async function deleteVersion(v: any) {
 
 async function fetchDetailsFor() {
   if (!props.link) return
+  supportsTextEdit.value = false
   detailsLoading.value = true
   files.value = []
   auditActivity.value = []
@@ -3970,13 +4049,15 @@ async function fetchDetailsFor() {
     selectDefaultVersionFile()
     suppressVersionWatch = false
 
-    await hydrateMediaSettingsFromArtifacts()
+    await hydrateMediaSettingsFromArtifacts(typeof resp?.link?.watermark !== 'boolean')
 
     if (selectedVersionFileId.value) await loadVersions(selectedVersionFileId.value)
 
     // If user entered edit mode before details finished loading, re-seed watermark drafts
     // so that the Configure Watermark modal picks up the correct file and settings.
-    if (editMode.value) {
+    if (editMode.value && !saving.value) {
+      draftText.value = currentText.value
+      imageEnabled.value = !draftText.value
       if (!draftWatermarkFile.value && currentWatermarkFile.value) {
         draftWatermarkFile.value = currentWatermarkFile.value
         originalWatermarkFile.value = currentWatermarkFile.value
@@ -4005,8 +4086,9 @@ async function fetchDetailsFor() {
 async function loadCategories() {
   if (!effectiveToken.value || !props.link?.id) return
   try {
-    const categories = await getCategoriesForLink(effectiveToken.value, Number(props.link.id))
-    linkCategories.value = categories || []
+    const token = effectiveToken.value
+    const categories = await getCategoriesForLink(token, Number(props.link.id), true)
+    if (effectiveToken.value === token) linkCategories.value = categories || []
   } catch (err) {
     console.warn('[LinkDetails] Failed to load categories:', err)
   }
@@ -4477,7 +4559,10 @@ async function saveAll() {
     const passwordChanged = passwordWillSet || passwordWillClear
 
     const autoShareChanged = !!draftAutoShareUploads.value !== !!props.link.auto_share_uploads
-    const autoWatermarkChanged = !!draftAutoWatermarkUploads.value !== !!props.link.auto_watermark_uploads
+    const markUploads = draftShareEnabled.value
+      ? draftAutoWatermarkUploads.value && (canMarkUploads.value || !watermarkDirty.value)
+      : draftWatermarkEnabled.value
+    const autoWatermarkChanged = draftUploadEnabled.value && markUploads !== !!props.link.auto_watermark_uploads
     const autoTranscodeChanged =
       !!draftAutoTranscodeUploads.value !== !!props.link.auto_transcode_uploads ||
       (draftAutoTranscodeUploads.value &&
@@ -4488,10 +4573,7 @@ async function saveAll() {
       titleChanged || notesChanged || accessModeChanged || allowCommentsChanged || authModeChanged || passwordChanged || capabilitiesChanged || autoShareChanged || autoWatermarkChanged || autoTranscodeChanged || projectChanged
     const shouldUpdateFiles = draftShareEnabled.value && filesDirty.value
     const shouldPatchMediaSettings = mediaSettingsDirty.value
-    const watermarkChanged =
-      (!!draftWatermarkEnabled.value !== currentWatermark.value) ||
-      ((draftWatermarkFile.value || '').trim() !== (originalWatermarkFile.value || currentWatermarkFile.value)) ||
-      !!draftWatermarkLocalFile.value
+    const watermarkChanged = watermarkDirty.value
     const deferMediaPatchUntilAfterFiles = shouldUpdateFiles && shouldPatchMediaSettings
     const shouldUpdateDetails =
       shouldUpdateDetailsCore || (shouldPatchMediaSettings && !deferMediaPatchUntilAfterFiles)
@@ -4502,7 +4584,7 @@ async function saveAll() {
     const wantsProxy = wantsHls && draftGenerateReviewProxy.value
     const nextProxyQualities = normalizeQualities(draftProxyQualities.value)
 
-    if (draftWatermarkEnabled.value && draftWatermarkLocalFile.value && watermarkChanged) {
+    if (!activeText.value && draftWatermarkEnabled.value && draftWatermarkLocalFile.value && watermarkChanged) {
       const up = await uploadDraftLocalWatermark()
       if (!up.ok) {
         pushNotification(
@@ -4551,11 +4633,11 @@ async function saveAll() {
       )
       return
     }
-    if (draftWatermarkEnabled.value && watermarkChanged && !draftWatermarkFile.value.trim()) {
+    if (draftWatermarkEnabled.value && watermarkChanged && !activeText.value && !draftWatermarkFile.value.trim()) {
       pushNotification(
         new Notification(
-          'Watermark File Required',
-          'Enter a watermark file name.',
+          'Watermark Required',
+          isPremiumActive.value ? 'Choose a watermark image or enter text.' : 'Enter a watermark file name.',
           'warning',
           8000
         )
@@ -4620,8 +4702,13 @@ async function saveAll() {
       }
 
       // Include autoWatermarkUploads if it changed
-      if (!!draftAutoWatermarkUploads.value !== !!props.link.auto_watermark_uploads) {
-        body.autoWatermarkUploads = !!draftAutoWatermarkUploads.value
+      if (autoWatermarkChanged) {
+        body.autoWatermarkUploads = markUploads
+        if (markUploads && canMarkUploads.value) {
+          body.uploadWatermarkText = sharedText.value
+          body.uploadWatermarkFile = sharedText.value ? null : draftWatermarkFile.value.trim()
+          body.uploadWatermarkSettings = isPremiumActive.value && !sharedText.value ? draftWatermarkSettings.value : null
+        }
       }
 
       // Include autoTranscodeUploads/proxy qualities if changed
@@ -4646,10 +4733,7 @@ async function saveAll() {
         body.proxyQualities = draftGenerateReviewProxy.value ? nextProxyQualities : []
         // Only send watermark fields if watermark actually changed
         if (watermarkChanged) {
-          body.watermark = !!draftWatermarkEnabled.value
-          body.watermarkFile = draftWatermarkEnabled.value ? draftWatermarkFile.value.trim() : null
-          body.watermarkProxyQualities = draftWatermarkEnabled.value ? nextProxyQualities : []
-          body.watermarkSettings = draftWatermarkEnabled.value ? JSON.parse(JSON.stringify(draftWatermarkSettings.value)) : null
+          Object.assign(body, watermarkFields(nextProxyQualities))
           if (clientTranscodeEnabled.value) body.clientTranscode = true
         } else {
           body.saveSettingsOnly = true
@@ -4697,7 +4781,7 @@ async function saveAll() {
     let filesResp: any | null = null
     if (shouldUpdateFiles) {
       const body: any = { filePaths: draftFilePaths.value.map(toRel) }
-      if (wantsHls) {
+      if (wantsHls && !(deferMediaPatchUntilAfterFiles && watermarkChanged)) {
         body.adaptiveHls = true
         body.generateReviewProxy = wantsProxy
         if (clientTranscodeEnabled.value) body.clientTranscode = true
@@ -4735,11 +4819,7 @@ async function saveAll() {
         generateReviewProxy: !!draftGenerateReviewProxy.value,
         adaptiveHls: !!draftGenerateReviewProxy.value || !!draftWatermarkEnabled.value,
         proxyQualities: draftGenerateReviewProxy.value ? nextProxyQualities : [],
-        watermark: !!draftWatermarkEnabled.value,
-        watermarkFile: draftWatermarkEnabled.value ? draftWatermarkFile.value.trim() : null,
-        watermarkProxyQualities: draftWatermarkEnabled.value ? nextProxyQualities : [],
-        watermarkSettings: draftWatermarkEnabled.value ? JSON.parse(JSON.stringify(draftWatermarkSettings.value)) : null,
-        ...(watermarkChanged ? {} : { saveSettingsOnly: true }),
+        ...(watermarkChanged ? watermarkFields(nextProxyQualities) : { saveSettingsOnly: true }),
         ...(watermarkChanged && clientTranscodeEnabled.value ? { clientTranscode: true } : {}),
       }
 
@@ -4809,7 +4889,7 @@ async function saveAll() {
     }
 
     // Track transcode progress when files were added or watermark changed
-    const trackingResp = shouldUpdateFiles ? filesResp : (watermarkChanged ? (mediaResp || detailsResp) : null)
+    const trackingResp = watermarkChanged ? (mediaResp || detailsResp) : shouldUpdateFiles ? filesResp : null
     if (trackingResp && (trackingResp?.hasTranscodes || (shouldUpdateFiles && (wantsHls || wantsProxy)))) {
       if (clientTranscodeEnabled.value && trackingResp?.hasTranscodes) {
         // Client-side transcoding: run remote transcodes for each video file
@@ -4830,7 +4910,7 @@ async function saveAll() {
 
         if (transcodeEntries.length) {
           let localWatermarkPath: string | null = null
-          const linkWm = draftWatermarkEnabled.value ? draftWatermarkFile.value.trim() : null
+          const linkWm = canMarkUploads.value && !activeText.value ? draftWatermarkFile.value.trim() : null
           if (linkWm) {
             try {
               localWatermarkPath = await window.electron.downloadWatermark({
@@ -4851,6 +4931,8 @@ async function saveAll() {
               proxyQualities: draftGenerateReviewProxy.value ? nextProxyQualities : ['original'],
               generateHls: true,
               watermarkPath: localWatermarkPath,
+              watermarkText: sharedText.value,
+              watermarkLinkTitle: draftTitle.value,
               watermarkSettings: isPremiumActive.value ? wmSettings : undefined,
               skipWatermarkCleanup: true,
               apiBase,
@@ -4914,11 +4996,15 @@ async function saveAll() {
     }
     if (passwordWillSet) updatedPayload.passwordRequired = true
     if (passwordWillClear) updatedPayload.passwordRequired = false
-    if (mediaSettingsDirty.value) {
+    if (autoWatermarkChanged) updatedPayload.auto_watermark_uploads = markUploads
+    if (shouldPatchMediaSettings) {
       updatedPayload.generateReviewProxy = !!draftGenerateReviewProxy.value
       updatedPayload.proxyQualities = draftGenerateReviewProxy.value ? nextProxyQualities : []
       updatedPayload.watermark = !!draftWatermarkEnabled.value
-      updatedPayload.watermarkFile = draftWatermarkEnabled.value ? draftWatermarkFile.value.trim() : null
+      updatedPayload.watermarkText = activeText.value
+      updatedPayload.personalWatermark = personalCopies.value
+      updatedPayload.watermarkFile = draftWatermarkEnabled.value && !activeText.value ? draftWatermarkFile.value.trim() : null
+      updatedPayload.watermarkSettings = updatedPayload.watermarkFile && isPremiumActive.value ? JSON.parse(JSON.stringify(draftWatermarkSettings.value)) : null
       updatedPayload.watermarkProxyQualities = draftWatermarkEnabled.value ? nextProxyQualities : []
     }
 
@@ -5067,6 +5153,8 @@ watch(
       return
     }
     if (!v) {
+      draftText.value = null
+      imageEnabled.value = true
       draftWatermarkFile.value = ''
       draftWatermarkLocalFile.value = null
     }

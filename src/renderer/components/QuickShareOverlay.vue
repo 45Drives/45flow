@@ -272,7 +272,7 @@
                 Each invited person gets their own copy with their details filled in, and only ever sees that copy.
               </FlowNotice>
               <FlowNotice v-else-if="textUsesRecipient" tone="warning" size="sm" class="mt-2">
-                {recipient}, {email} and {company} need the link limited to invited people. Otherwise they're left blank.
+                Limit access to invited people or remove {recipient}, {email} and {company}.
               </FlowNotice>
             </div>
           </DisclosurePanel>
@@ -384,6 +384,7 @@
 
 <script setup lang="ts">
 import { loadProjectWatermarks, canonicalWatermarkSelection } from '../composables/projectWatermarks'
+import { readGlobalWatermark } from '../utils/globalWatermark'
 import { uploadErrorMessage } from '../utils/uploadErrorMessage'
 import { writeClipboard } from '../clipboard'
 import { ref, computed, inject, watch, onMounted, onBeforeUnmount, toRaw } from 'vue'
@@ -863,6 +864,7 @@ const expiresSec = computed(() => {
 })
 
 const canProceed = computed(() => {
+  if (textUsesRecipient.value && !usePersonalCopies.value) return false
   if (accessMode.value === 'open_password' && !password.value) return false
   if (accessMode.value === 'restricted' && !accessUsers.value.length && !accessGroups.value.length) return false
   if (hasVideo.value && proxyQualities.value.length === 0) return false
@@ -872,6 +874,7 @@ const canProceed = computed(() => {
 })
 
 const shareBlockReason = computed(() => {
+  if (textUsesRecipient.value && !usePersonalCopies.value) return 'Limit access to invited people or remove recipient variables.'
   if (!activeProject.value) return 'Choose a project.'
   if (!destFolder.value.trim()) return 'Choose a folder on the server.'
   if (destIsFilesystemRoot.value) return 'Choose a folder other than the filesystem root (/).'
@@ -1068,21 +1071,20 @@ async function loadDefaultWatermarkSettings() {
     if (settings?.projectRoot) {
       configuredProjectRoot.value = String(settings.projectRoot).trim()
     }
-    if (settings?.defaultWatermarkId) {
-      // Apply watermark customization settings if available (premium feature)
-      if (settings.defaultWatermarkSettings && typeof settings.defaultWatermarkSettings === 'object') {
-        watermarkSettings.value = { ...createDefaultWatermarkSettings(), ...settings.defaultWatermarkSettings }
-      }
-      
+    const draft = readGlobalWatermark(settings, isPremiumActive.value)
+    watermarkTextLayer.value = draft.text
+    watermarkImageEnabled.value = draft.imageEnabled
+    watermarkSettings.value = draft.settings
+    if (draft.text) {
+      selectedExistingWatermark.value = ''
+      watermarkEnabled.value = hasMedia.value
+    } else if (draft.imageId) {
       // Load list first so dropdown has options
       await loadExistingWatermarkFiles()
       // Convert ID to path so it matches dropdown values
-      const resolvedPath = resolveWatermarkPathForApi(settings.defaultWatermarkId)
+      const resolvedPath = resolveWatermarkPathForApi(draft.imageId)
       selectedExistingWatermark.value = resolvedPath
-      // Only enable if there are video files
-      if (hasVideo.value) {
-        watermarkEnabled.value = true
-      }
+      watermarkEnabled.value = hasMedia.value
       
       // Load the preview for the selected watermark
       await fetchExistingWatermarkPreview(resolvedPath)
@@ -1920,7 +1922,9 @@ async function startUploadAndShare() {
             proxyQualities: pQualities,
             generateHls: true,
             watermarkPath: localWatermarkPath,
-            watermarkSettings: localWatermarkPath ? JSON.parse(JSON.stringify(watermarkSettings.value)) : undefined,
+            watermarkSettings: localWatermarkPath && isPremiumActive.value ? JSON.parse(JSON.stringify(watermarkSettings.value)) : undefined,
+            watermarkText: clientTextLayer,
+            watermarkLinkTitle: linkTitle.value || '',
             skipWatermarkCleanup: true,
             apiBase: connectionMeta.value.apiBase || '',
             apiToken: connectionMeta.value.token || '',

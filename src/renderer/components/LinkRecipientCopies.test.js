@@ -3,7 +3,8 @@ import { createApp, nextTick } from 'vue'
 
 vi.mock('../ui/FlowNotice.vue', () => ({ default: { template: '<div><slot /></div>' } }))
 vi.mock('../ui/FlowSwitch.vue', () => ({ default: { template: '<div />' } }))
-vi.mock('./WatermarkCustomizer.vue', () => ({ default: { template: '<div />' } }))
+vi.mock('../composables/useApi', () => ({ useApi: () => ({ apiFetch: async () => ({ presets: [] }) }) }))
+vi.mock('@45drives/houston-common-ui', () => ({ pushNotification: vi.fn(), Notification: vi.fn() }))
 
 import LinkRecipientCopies from './LinkRecipientCopies.vue'
 
@@ -32,6 +33,30 @@ function response(state) {
 afterEach(() => {
   app?.unmount()
   host?.remove()
+})
+
+it('switches personal copies to a library image without adding default text', async () => {
+  const apiFetch = vi.fn(async (path) => path.startsWith('/api/watermarks')
+    ? { items: [{ source: 'project', path: 'logo.png', name: 'Logo' }] }
+    : response('ready'))
+  host = document.createElement('div')
+  document.body.appendChild(host)
+  app = createApp(LinkRecipientCopies, { linkId: 42, projectId: 2, apiFetch })
+  app.mount(host)
+  await flush()
+  const click = label => [...host.querySelectorAll('button')].find(b => b.textContent.trim() === label).click()
+  click('Edit watermark')
+  await flush()
+  host.querySelector('[data-testid="wm-image-toggle"]').click()
+  await flush()
+  const picker = host.querySelector('[aria-label="Personal watermark image"]')
+  picker.value = 'logo.png'
+  picker.dispatchEvent(new Event('change'))
+  await flush()
+  click('Save')
+  await flush()
+  const [, options] = apiFetch.mock.calls.find(([, opts]) => opts?.method === 'PUT')
+  expect(JSON.parse(options.body).defaultSpec).toMatchObject({ image: { file: 'logo.png' }, text: null })
 })
 
 it('retries failed recipient copies and reloads their status', async () => {

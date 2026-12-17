@@ -593,7 +593,7 @@ Click the disclosure arrow to expand or collapse this section. These links are m
 2. **Open a project** (or create a new one) from the Projects screen.
 3. **The project view loads**, showing only that project's links.
 4. **Create links, add files and manage client access** — all within the open project.
-5. Click **"Projects"** in the breadcrumb (or **"Back to Projects"**) to return to the project list.
+5. Click **"Back to Projects"** at the top left to return to the project list.
 
 ### Creating a Project
 
@@ -687,7 +687,7 @@ Original files in the project folder are never deleted. Click **"Delete Permanen
 The **Dashboard** is your central hub. It has two views:
 
 - **Projects screen** — The project list, with **"+ New Project"**, **"Show archived projects"** and (when any exist) the **Links Without a Project** section.
-- **Project view** — Opens when you click a project. The header shows a **"Projects ›"** breadcrumb, the project name, and **"Project folder:"** with the folder path and notes. Below are the action cards and the project's links.
+- **Project view** — Opens when you click a project. The header shows **"Back to Projects"** above the project name and **"Project folder:"** with the folder path and notes. Below are the action cards and the project's links.
 
 ![Project view](images/dashboard-overview-491b9c30e4.png)
 
@@ -743,7 +743,7 @@ Next to the project name, the **Quick Share** box is a reminder that you can dro
 
 ### Links Table
 
-Below the action cards, the project view lists the project's links with search, filters and status. Above the table, **"Edit Project"** opens the Edit Project dialog and **"Back to Projects"** returns to the project list. See [Managing Links](#13-managing-links).
+Below the action cards, the project view lists the project's links with search, filters and status. Above the table, **"Edit Project"** opens the Edit Project dialog. See [Managing Links](#13-managing-links).
 
 ### Logging Out
 
@@ -793,7 +793,7 @@ Starting values for every new link. You can still change them on each link.
 | **Make proxy files** | Create smaller copies of videos that stream smoothly in the browser. |
 | **Proxy sizes for uploads** | The proxy files the server makes for uploaded videos when the upload doesn't choose its own: **720p**, **1080p**, **Original**. |
 | **Server encoding** | How the server makes proxy files: **Faster** (sooner, slightly larger and softer files), **Balanced**, or **Higher quality** (takes longer). |
-| **Watermark videos** | Stamp an image on videos in new links. See [Watermark Settings](#watermark-settings--video-and-image-support). |
+| **Watermark videos** | Choose a default image (bottom-right in Community), or custom image placement or text in Pro. See [Watermark Settings](#watermark-settings--video-and-image-support). |
 
 ### Share Addresses
 
@@ -1331,7 +1331,7 @@ Every 45Flow link can let your client **review** files (view, download and comme
 7. **Send link by email**
 8. **Generate Flow link**
 
-The **Project** selector in the top-right corner shows which project the link belongs to. Changing it moves the file browser to that project's folder. Click **"Back"** (top) or **"Back to Project"** (bottom) to leave without creating a link.
+The **Project** selector in the top-right corner shows which project the link belongs to. Changing it moves the file browser to that project's folder. Click **"Back to Project"** at the top left to leave without creating a link.
 
 ![Picking files on the Create Link screen](images/share-select-files-08e9448a9d.png)
 
@@ -1459,9 +1459,9 @@ The **Live Preview** shows the result with sample values (for example *"Preview 
 
 ![Text watermark settings](images/watermark-text-cdf1a53159.png)
 
-`{recipient}`, `{email}` and `{company}` only have values for invited people. On a link that anyone can open, they are left blank and 45Flow shows a warning.
+`{recipient}`, `{email}` and `{company}` require an invite-only link. For automatic uploads use plain text, `{link}` or `{date}`. **Add Files** has no link or recipient yet, so only `{date}` is available there.
 
-You can add a text watermark when creating a link or in QuickShare. Editing a link changes its image watermark only; for invite-only links, change the text from **Personal watermarked copies** in **Link Details → Files** (see below).
+To change an existing link, open **Link Details → Edit → Playback**, turn on **Watermark** and click **Configure…**. Select **Text watermark** without choosing an image. Use `{link}` or `{date}` for shared text. For `{recipient}`, `{email}` or `{company}`, limit access to invited people first. Click **Apply Settings**, then **Save & close**. You can also edit personal copies under **Link Details → Files**.
 
 ### Personal Watermarked Copies (Pro)
 
@@ -1473,7 +1473,7 @@ Give each invited person their own copy, stamped with their own details. If a co
 
 ![A personal watermarked copy on the share page](images/video-player-2cceda06e7.png)
 
-To check progress, open **Link Details → Files**. The **Personal watermarked copies** section lists each person with a status: **Preparing N/M**, **Ready**, **Failed** (hover for the reason) or **No watermark**, plus a summary such as *"3 of 4 ready."* From there you can turn personal copies on or off and click **Edit the watermark text**.
+To check progress, open **Link Details → Files**. The **Personal watermarked copies** section lists each person with a status: **Preparing N/M**, **Ready**, **Failed** (hover for the reason) or **No watermark**, plus a summary such as *"3 of 4 ready."* From there you can turn personal copies on or off and click **Edit watermark** to choose an image or text.
 
 > **Tip:** Fill in each client's **Email** and **Company** in [Client Access](#18-client-access) so those variables have something to show.
 
@@ -1532,7 +1532,7 @@ The link now appears in the project's links list. Click **"Reset"** to clear the
 
 Upload videos, images, audio, documents and other files from your computer into a project folder on the server, ready to share later.
 
-Open a project and click **"Add Files"**. Everything happens on one screen: add files, check where they go, set media options, and click **"Upload N Files"**. Click **"Back to Project"** at any time to return to the project. In a browser, the server always processes videos after they upload.
+Open a project and click **"Add Files"**. Everything happens on one screen: add files, check where they go, set media options, and click **"Upload N Files"**. Click **"Back to Project"** at the top left to return to the project at any time. In a browser, the server always processes videos after they upload.
 
 ![Add Files screen](images/upload-local-step1-6e87eb87ec.png)
 
@@ -1559,7 +1559,7 @@ Open a project and click **"Add Files"**. Everything happens on one screen: add 
 When the list includes videos or images, a **Video options** (or **Image options** / **Media options**) section appears below the destination:
 
 - **Proxy Files** — Choose proxy file qualities (720p, 1080p, Full Res MP4) to generate for your videos. These proxy files are used when you share the files later via links. A browser stream is always generated.
-- **Watermark Media** — Apply a watermark overlay to uploaded videos and images (Pro: full customization of position, size, opacity and tiling; Community: basic bottom-right watermark).
+- **Watermark Media** — Apply an image in the bottom-right corner in Community. In Pro, choose an image or text and customize its appearance.
 
 A line under the options shows whether videos are processed on this computer (client-side transcoding) or on the server.
 
@@ -1875,7 +1875,7 @@ Showing two videos at once uses about twice the data of one. Choose **Data Saver
 
 - Comments are grouped by file. Replies sit under the comment they answer.
 - Click **Resolve** or **Reopen**. Resolved comments show **Resolved at *date and time***. Changes sync between an open review panel and the public link without a manual refresh; reconnecting refreshes changes missed while offline.
-- Pick a **category** from the menu on each comment. Click **Manage…** next to the Category filter to add, rename and colour categories (suggestions include *Bug / Issue*, *Feedback*, *Question*, *Follow-up*, *Review* and *Approved*), then **Save Categories**.
+- Click **Manage…** beside the Category filter. Type a name, choose a colour and click **Save Categories**. Use **Add** to enter several names before saving. Pick a category on each comment, or select several comments and use **Set category…**. Choose **No category** to clear it.
 - Tick several comments (or the box at the top to select everything shown) to **Resolve**, **Reopen** or **Set category…** in one step.
 - **View drawing** opens the frame with the reviewer's drawing on top, plus the comment's author, timecode, version and frame number.
 - **Delete** asks you to confirm and says whether the drawing and replies will go too.
@@ -1914,7 +1914,7 @@ In Link Details, click **"Edit"**. The **Edit *link name*** window has up to fiv
 | **Access** | **Who can open it**, the invited clients and teams, and **Who approves** (see below). |
 | **Files** | How many files are shared. **Manage files…** adds or removes files; **Show the file list** lists their paths. |
 | **Uploads** | The folder uploads are saved to; whether uploads are shared back, watermarked or given proxy files (and which sizes); and *(Pro)* the **File requirements**. |
-| **Playback** | **Proxy files** on/off and **Qualities** (720p, 1080p, Full Res (MP4)), the **Watermark** (click **Configure…** for the image, position, size and opacity — full control in Pro), and **Reprocess proxy files** to rebuild proxy files and streams with the new settings (the server does the processing). |
+| **Playback** | Choose **Proxy files** and **Qualities** (720p, 1080p, Full Res (MP4)). Use **Watermark → Configure…** to select an image or, on Pro, shared or personalized text. **Reprocess proxy files** rebuilds proxy files and streams with the new settings. |
 
 **Access tab in detail:**
 
@@ -2110,7 +2110,7 @@ Click **"Add client"**.
 | | **Company** | Used for `{company}` in personal watermarks. |
 | | **Tags** | Comma-separated, handy for searching (e.g. `agency, vip`). |
 | | **Comment colour** | Colour of this client's comments. |
-| **Access** | **Default role** | Picked for them when you invite them to a new link. |
+| **Access** | **Default role** | Picked for new invitations. Click **Manage roles** while adding or editing a client to change the available roles without closing the form. |
 | | **Teams** | Add them to existing teams, or click **New team**. |
 
 Click **"Add client"** to save. **Clear form** starts over. When you add a client from a link's invite picker, the dialog is **Add & invite a client** and the button **"Add & invite client"** also invites them to that link.
@@ -2354,7 +2354,7 @@ When connected to multiple servers, a **server selector dropdown** appears in th
 
 You can use 45Flow from a web browser on any computer that is on the same network (or VPN) as your server, with nothing to install. The web app is the same 45Flow you know from the desktop app: sign in, create links, upload files and share them.
 
-> **The web app is a Pro feature.** On a server without a Pro license, opening the web address shows a short page explaining this. Everything keeps working in the desktop app.
+> **Browser access requires Pro.** Active trials and paid Pro Legacy licenses also qualify. Community users manage the server from the desktop app. Installing the web package alone does not unlock browser access.
 
 ### Opening the Web App
 
@@ -2434,7 +2434,7 @@ The web app is served by the same nginx that serves your share links, from `/app
 
 Restart the service after changing a setting: `sudo systemctl restart houston-broadcaster`.
 
-- **Installing and updating.** When the desktop app installs Broadcaster for the first time, it also tries to install **45flow-web** on both Community and Pro servers. Installing the files does not grant browser access. If setup warns that the web app could not be installed, you can continue using the desktop app. Check the server's 45Drives repositories and install **45flow-web** separately. The files live in `/opt/45drives/45flow-web`. To see which version is running, open `https://<your-server>/app/version.json`.
+- **Installing and updating.** Desktop setup installs Broadcaster, not **45flow-web**. Broadcaster automatically installs the missing package from the server's 45Drives repositories for active Pro licenses and trials with update access. Pro Legacy retains access to an installed copy but does not trigger automatic installation. Administrators can install or update **45flow-web** using the server's package manager. The files live in `/opt/45drives/45flow-web`. Check the version at `https://<your-server>/app/version.json`.
 - **Seeing who is signed in.** Administrators can list and end sessions through the server API (`/api/admin/sessions`); see the session contract in the houston-broadcaster documentation.
 - **After an update.** Restarting or updating houston-broadcaster does **not** sign browsers out.
 
@@ -2445,7 +2445,7 @@ Restart the service after changing a setting: `sudo systemctl restart houston-br
 | Browser warning about the connection | The self-signed certificate. Check the address, then continue. |
 | "The 45Flow web app is a Pro feature" | The server has no Pro license, or a trial has ended. Activate a license in the desktop app, or ask your administrator. |
 | A blocked or "403 Forbidden" page | You are not on the local network or VPN, or your network is not in the allowed list. |
-| "404 Not Found" at `/app/` | The web app package isn't installed yet. A licensed server installs it automatically (it retries every 15 minutes and needs internet access), or install the **45flow-web** package yourself. Also check the server's nginx has been updated. |
+| "404 Not Found" at `/app/` | Check whether **45flow-web** is installed and nginx is up to date. Broadcaster retries missing packages every 15 minutes on eligible servers. If the error persists, check the server's 45Drives repositories. |
 | Sign-in fails with an error | Check the username and password. A server that has not been updated to the version with web sign-in will not accept browser sign-ins. |
 | "You were signed out after a period of inactivity" | Normal. Sign in again. |
 

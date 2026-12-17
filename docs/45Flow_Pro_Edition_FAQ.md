@@ -64,7 +64,7 @@ It's built for video and media work. Clients can play videos in their web browse
 | Piece | What it is |
 |---|---|
 | **The 45Flow app** | A program you install on your Windows, Mac or Linux computer. |
-| **The 45Flow web app** ⭐ | The same 45Flow, opened in a web browser on your office network. No install. |
+| **The 45Flow web app** ⭐ | Open 45Flow in a browser on your office network or VPN. No workstation install required. |
 | **Your server** | The 45Drives storage box (or any supported Linux machine) where your files live. 45Flow sets up the software it needs on it for you. |
 
 Your **clients never install anything**. They just open the link you send them in their web browser.
@@ -277,7 +277,7 @@ The server doesn't have an active license (or the trial ended). Turn on Pro in t
 
 ### I get "404 Not Found" at /app/ right after turning on Pro.
 
-The server adds the web app by itself after Pro is turned on. This can take **up to about 15 minutes**, and the server needs internet access. Try again shortly.
+Broadcaster checks for **45flow-web** when you activate Pro. With an active Pro license or trial and update access, it installs the missing package from the server's 45Drives repositories. If installation fails, it retries **every 15 minutes**. Ask your administrator to check repository access if the error persists. Pro Legacy keeps browser access but does not trigger automatic installation.
 
 ### Will the browser sign me out?
 
@@ -806,7 +806,7 @@ Pro updates are automatic:
 
 ### How do I update the web app?
 
-You don't. It updates on the server. Just reload the page.
+Your administrator updates **45flow-web** through the server's package manager. Reload the page afterward. Broadcaster's automatic installer only installs a missing package.
 
 ### How does the server get updated?
 
@@ -833,7 +833,7 @@ Type the server's address into **"Or enter the server address"** instead.
 | "Your connection is not private" | Normal on an office server. Check the address and continue. |
 | "The 45Flow web app is a Pro feature" | Turn on Pro in the desktop app, or your trial has ended. |
 | "403 Forbidden" or a blocked page | You're not in the office or on the VPN. Connect to the VPN. |
-| "404 Not Found" | Pro was just turned on. Wait about 15 minutes and try again. |
+| "404 Not Found" | After activation, retry in 15 minutes. If the error persists, ask your administrator to check **45flow-web** and the server's repositories. |
 | "You were signed out after a period of inactivity" | Normal. Sign in again. |
 
 ### My client can't open an internet link.

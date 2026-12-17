@@ -338,7 +338,7 @@
                 class="w-full px-2 py-1.5 text-sm border border-default rounded bg-default"
                 @input="patchText({ template: ($event.target as HTMLInputElement).value })" />
               <div class="flex flex-wrap gap-1">
-                <button v-for="v in WATERMARK_TEXT_VARIABLES" :key="v.token" type="button"
+                <button v-for="v in variables" :key="v.token" type="button"
                   class="px-2 py-0.5 text-[11px] border border-default rounded-full bg-default hover:bg-default/60"
                   :title="`Insert ${v.label}`" @click="insertVariable(v.token)">{{ v.label }}</button>
               </div>
@@ -507,6 +507,7 @@ const props = withDefaults(defineProps<{
   /** Text layer (Pro); null = no text. Only editable when allowText is set. */
   textLayer?: TextWatermarkLayer | null
   allowText?: boolean
+  textContext?: 'local' | 'shared' | 'personal'
   /** Values shown for template variables in the preview */
   previewSample?: TemplateSample | null
   /** Image layer on (Pro editor: image and text are exclusive) */
@@ -518,6 +519,7 @@ const props = withDefaults(defineProps<{
   watermarkPreviewUrl: null,
   textLayer: null,
   allowText: false,
+  textContext: 'shared',
   previewSample: null,
   imageEnabled: true,
   allowImage: true,
@@ -531,6 +533,9 @@ const emit = defineEmits<{
 
 // ── Text layer ──────────────────────────────────────────────────────────
 const text = computed(() => (props.allowText ? props.textLayer : null))
+const variables = computed(() => props.textContext === 'local'
+  ? WATERMARK_TEXT_VARIABLES.filter(v => v.token === '{date}')
+  : WATERMARK_TEXT_VARIABLES)
 // With text allowed, the image and text watermarks are exclusive cards; otherwise image only.
 const imageOn = computed(() => props.allowImage && (!props.allowText || (props.imageEnabled && !text.value)))
 let lastText: TextWatermarkLayer | null = null
@@ -547,7 +552,9 @@ function emitText(next: TextWatermarkLayer | null) {
 }
 function toggleText(on: boolean) {
   if (on) {
-    emitText(props.textLayer || lastText || createDefaultTextLayer())
+    const initial = createDefaultTextLayer()
+    if (props.textContext !== 'personal') initial.template = 'Confidential – {date}'
+    emitText(props.textLayer || lastText || initial)
     emit('update:imageEnabled', false)
   } else {
     lastText = props.textLayer

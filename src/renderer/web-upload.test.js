@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createWebUploadApi } from './web-upload'
+import { createDefaultTextLayer } from './types/watermark'
 
 const json = (body, status = 200) => ({ ok: status < 400, status, json: async () => body })
 
@@ -14,6 +15,28 @@ describe('browser file upload', () => {
   })
 
   const opts = (src) => ({ src, apiBase: 'https://srv', apiToken: 'tok', dest: '/tank/in' })
+
+  it('sends a text-only image job through browser completion', async () => {
+    const src = api.getPathForFile(new File(['abc'], 'photo.jpg'))
+    const watermarkText = createDefaultTextLayer()
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(json({ ok: true, sessionId: 's', supportsWatermarkText: true, chunkSize: 3, totalChunks: 1 }))
+      .mockResolvedValueOnce(json({ ok: true }))
+      .mockResolvedValueOnce(json({ ok: true, fileId: 1, assetVersionId: 2, transcodes: { queued: ['watermark_image'] } }))
+    vi.stubGlobal('fetch', fetch)
+    const { done } = await api.httpUploadStart({ ...opts(src), watermark: true, watermarkText })
+    await expect(done).resolves.toMatchObject({ ok: true })
+    expect(JSON.parse(fetch.mock.calls.at(-1)[1].body)).toEqual({ watermark: true, watermarkText })
+  })
+
+  it('drops the session before sending bytes to a server that would ignore text', async () => {
+    const src = api.getPathForFile(new File(['abc'], 'photo.jpg'))
+    const fetch = vi.fn().mockResolvedValue(json({ ok: true, sessionId: 'old', chunkSize: 3, totalChunks: 1 }))
+    vi.stubGlobal('fetch', fetch)
+    const { done } = await api.httpUploadStart({ ...opts(src), watermark: true, watermarkText: createDefaultTextLayer() })
+    await expect(done).resolves.toMatchObject({ ok: false, error: expect.stringContaining('Update the server') })
+    expect(fetch.mock.calls.map(([, req]) => req.method)).toEqual(['POST', 'DELETE'])
+  })
 
   it('uploads a chosen file in chunks, then finalizes and announces the ingest', async () => {
     const file = new File(['abcde'], 'clip.mp4', { type: 'video/mp4' })

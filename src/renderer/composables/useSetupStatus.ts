@@ -1,5 +1,6 @@
 import { computed, reactive, ref } from 'vue'
 import { BACKGROUND_REQUEST } from '../background-request'
+import type { GlobalWatermarkFields } from '../utils/globalWatermark'
 
 export interface SetupStatus {
   ready: boolean
@@ -11,7 +12,7 @@ export interface SetupStatus {
   adminGroup?: { required: boolean; exists: boolean; members: string[]; currentUserIsMember: boolean }
   malwareScan?: { required: boolean; scannerAvailable: boolean; locked: boolean; scanner?: 'clamscan' | 'clamd' | null; definitionsAvailable?: boolean; detail?: string | null }
   shareAddress?: { externalBase: string | null; httpsPort: number }
-  watermarks?: { globalEnabled: boolean; globalDir: string }
+  watermarks?: { globalEnabled: boolean; globalDir: string | null } & GlobalWatermarkFields
   projects?: { count: number }
 }
 

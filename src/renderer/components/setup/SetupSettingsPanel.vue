@@ -75,8 +75,12 @@
           <p class="text-sm break-all mb-2">{{ globalDir || 'No folder selected' }}</p>
           <FolderPicker v-model="globalDir" :api-fetch="apiFetch" :base="status.storageRoot?.path" :start-dir="status.storageRoot?.path" :auto-detect-roots="false" hide-project-controls compact />
         </FlowField>
-        <SettingsSaveBar :dirty="watermarksDirty" :busy="busy" :error="error">
-          <FlowButton variant="success" :disabled="busy || !watermarksDirty || (globalEnabled && !globalDir)" @click="saveWatermarks">Save watermarks</FlowButton>
+        <p v-if="folderDirty" class="text-xs text-muted">Save the folder to refresh available images. Defaults from a removed folder will be cleared.</p>
+        <GlobalWatermarkEditor v-if="status.watermarks && 'defaultWatermarkId' in status.watermarks"
+          :key="status.watermarks.globalDir + ':' + status.watermarks.globalEnabled"
+          v-model="draft" :allow-text="allowText" :busy="busy" :connection-id="connectionId" />
+        <SettingsSaveBar :dirty="watermarksDirty" :busy="busy" :error="error || watermarkError">
+          <FlowButton variant="success" :disabled="busy || !!watermarkError || !watermarksDirty || (globalEnabled && !globalDir)" @click="saveWatermarks">Save watermarks</FlowButton>
         </SettingsSaveBar>
       </template>
       <p v-if="section === 'staff'" class="sr-only" role="status" aria-live="polite">{{ saved }}</p>
@@ -98,6 +102,8 @@ import FlowNotice from '../../ui/FlowNotice.vue'
 import FlowField from '../../ui/FlowField.vue'
 import FlowSwitch from '../../ui/FlowSwitch.vue'
 import SettingsSaveBar from '../SettingsSaveBar.vue'
+import GlobalWatermarkEditor from '../GlobalWatermarkEditor.vue'
+import { useGlobalWatermark } from '../../composables/useGlobalWatermark'
 
 const props = defineProps<{ section: SetupSection; connectionId?: string; initialStatus?: SetupStatus; wizard?: boolean }>()
 const emit = defineEmits<{ refreshed: [status: SetupStatus]; restarting: [value: boolean]; 'can-continue': [value: boolean] }>()
@@ -119,7 +125,9 @@ const saved = ref('')
 const requireScan = ref(true)
 const globalEnabled = ref(false)
 const globalDir = ref('')
-const watermarksDirty = computed(() => !!status.value && (globalEnabled.value !== !!status.value.watermarks?.globalEnabled
+const { draft, allowText, load: loadDefault, error: watermarkError, dirty: defaultDirty, payload } = useGlobalWatermark()
+const watermarksDirty = computed(() => folderDirty.value || defaultDirty.value)
+const folderDirty = computed(() => !!status.value && (globalEnabled.value !== !!status.value.watermarks?.globalEnabled
   || globalDir.value !== (status.value.watermarks?.globalDir || '')))
 function updated(data: SetupStatus) { status.value = data; emit('refreshed', data) }
 async function refresh(includeStatus = !props.initialStatus) {
@@ -136,6 +144,7 @@ async function refresh(includeStatus = !props.initialStatus) {
     requireScan.value = !!data.malwareScan?.required
     globalEnabled.value = !!data.watermarks?.globalEnabled
     globalDir.value = data.watermarks?.globalDir || ''
+    loadDefault(data.watermarks || {})
     if (props.section === 'staff') {
       accounts.value = staff.accounts || []
       members.value = staff.members || []
@@ -189,7 +198,12 @@ async function saveWatermarks() {
   const root = status.value?.storageRoot?.path?.replace(/\/+$/, '') || ''
   const dir = '/' + globalDir.value.replace(/^\/+|\/+$/g, '')
   if (globalEnabled.value && (!root || (dir !== root && !dir.startsWith(root + '/')))) { error.value = 'Choose a watermark folder inside the storage root.'; return }
-  await action(async () => { await apiFetch('/api/admin/setup/settings', { method: 'POST', body: JSON.stringify({ globalWatermarkEnabled: globalEnabled.value, ...(globalEnabled.value ? { globalWatermarkDir: dir } : {}) }) }) }, 'Watermark settings saved.')
+  if (watermarkError.value) return
+  const body = {
+    ...(folderDirty.value ? { globalWatermarkEnabled: globalEnabled.value, ...(globalEnabled.value ? { globalWatermarkDir: dir } : {}) } : {}),
+    ...(defaultDirty.value ? payload.value : {}),
+  }
+  await action(async () => { await apiFetch('/api/admin/setup/settings', { method: 'POST', body: JSON.stringify(body) }) }, 'Watermark settings saved.')
 }
 onMounted(() => refresh(!props.initialStatus))
 </script>
