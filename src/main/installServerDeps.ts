@@ -1,7 +1,7 @@
 // installServerDeps.ts
 import path from "path";
 import { NodeSSH } from "node-ssh";
-import { checkSSH, setupSshKey, ensureBroadcasterInstalled, ensureWebCompanionInstalled, connectWithKey, ensure45DrivesCommunityRepoViaScript } from "./setupSsh";
+import { checkSSH, setupSshKey, ensureBroadcasterInstalled, connectWithKey, ensure45DrivesCommunityRepoViaScript } from "./setupSsh";
 import { getAgentSocket, getKeyDir, ensureKeyPair, regeneratePemKeyPair } from "./crossPlatformSsh";
 import { RUN_ROOT_PRELUDE, execWithSudo, shellQuote } from "./remoteSudo";
 
@@ -207,22 +207,6 @@ fi
                 );
             }
 
-            // Wait until bootstrap releases package locks. Only fresh installs
-            // provision the static UI; Broadcaster still controls hosted access.
-            const finishSetup = async () => {
-                if (!configResult.alreadyInstalled) {
-                    send("web", "Installing 45Flow web app…");
-                    const installed = await ensureWebCompanionInstalled(ssh, password).catch(() => false);
-                    if (!installed) {
-                        return {
-                            success: true,
-                            warning: "Broadcaster is ready, but 45Flow could not install 45flow-web. You can continue using the desktop app. Check the server’s package repositories and install 45flow-web to enable browser access.",
-                        };
-                    }
-                }
-                return { success: true };
-            };
-
             // 5) Wait for health / bootstrap completion with bounded time
             //    Bootstrap can take 5-10 min on fresh installs (installs Node, nginx,
             //    ClamAV, ffmpeg, certs, etc.). Use a two-phase approach:
@@ -252,7 +236,7 @@ fi
                         `bash -lc 'curl -fsS http://127.0.0.1:${apiPort}/healthz >/dev/null 2>&1 && exit 0; exit 1;'`
                     );
                     if ((retryHealth.code ?? 1) === 0) {
-                        return await finishSetup();
+                        return { success: true };
                     }
                     send("error", "Timed out waiting for bootstrap to finish.");
                     return {
@@ -282,7 +266,7 @@ fi
             }
 
             // If we got here: health check succeeded.
-            return await finishSetup();
+            return { success: true };
         } finally {
             ssh.dispose();
         }

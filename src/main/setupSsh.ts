@@ -152,30 +152,6 @@ export async function setupSshKey(
 }
 
 
-/** Separate transaction so an unavailable companion cannot block Broadcaster. */
-export async function ensureWebCompanionInstalled(ssh: NodeSSH, password?: string) {
-  const script = `
-set -euo pipefail
-${RUN_ROOT_PRELUDE}
-
-if command -v rpm >/dev/null 2>&1; then
-  if rpm -q 45flow-web >/dev/null 2>&1; then exit 0; fi
-  if command -v dnf >/dev/null 2>&1; then
-    run_root dnf -y --setopt=install_weak_deps=False install 45flow-web
-  else
-    run_root yum -y install 45flow-web
-  fi
-elif command -v dpkg-query >/dev/null 2>&1; then
-  if dpkg-query -W -f='\${Status}' 45flow-web 2>/dev/null | grep -qx 'install ok installed'; then exit 0; fi
-  run_root env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends --no-upgrade 45flow-web
-else
-  exit 2
-fi
-`.trim();
-  const res = await execWithSudo(ssh, script, password);
-  return res.code === 0;
-}
-
 /** Ensure houston-broadcaster is installed on remote */
 export async function ensureBroadcasterInstalled(
   ssh: NodeSSH,
