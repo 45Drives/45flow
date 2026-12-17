@@ -17,6 +17,7 @@
                 v-model="newCategoryName"
                 type="text"
                 placeholder="Category name"
+                maxlength="100"
                 class="flex-1 px-3 py-2 border border-default rounded-md text-sm text-default bg-default focus:outline-none focus:ring-2 focus:ring-primary"
                 @keyup.enter="submitNewCategory"
               />
@@ -53,7 +54,7 @@
             <div v-if="draftCategories.length === 0" class="text-sm text-muted italic">No categories yet</div>
             <div v-else class="space-y-2">
               <div
-                v-for="category in draftCategories"
+                v-for="(category, index) in draftCategories"
                 :key="category.id || category.tempId"
                 class="flex items-center gap-3 p-2 bg-well/40 rounded-md"
               >
@@ -66,7 +67,14 @@
                     @input="(e) => updateCategoryColor((category.id || category.tempId)!, (e.target as HTMLInputElement).value)"
                   />
                 </div>
-                <span class="flex-1 text-sm text-default">{{ category.name }}</span>
+                <input
+                  v-model="category.name"
+                  type="text"
+                  :aria-label="`Rename category ${index + 1}`"
+                  maxlength="100"
+                  :disabled="isSaving"
+                  class="input-textlike min-w-0 flex-1 text-sm"
+                />
                 <button
                   @click="removeCategory((category.id || category.tempId)!)"
                   class="btn btn-danger text-xs px-2 py-1 h-fit"
@@ -76,6 +84,7 @@
                 </button>
               </div>
             </div>
+            <p v-if="renameError" role="alert" class="mt-1 text-sm text-flow-danger">{{ renameError }}</p>
           </div>
 
         <template #footer>
@@ -87,7 +96,7 @@
           </button>
           <button
             @click="saveCategories"
-            :disabled="isSaving"
+            :disabled="isSaving || !!renameError"
             class="btn btn-success"
           >
             {{ isSaving ? 'Saving...' : 'Save Categories' }}
@@ -97,7 +106,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useCommentCategories } from '../../composables/useCommentCategories';
 import { pushNotification, Notification } from '@45drives/houston-common-ui';
 import FlowModal from '../../ui/FlowModal.vue';
@@ -128,9 +137,16 @@ interface DraftCategory {
   isNew?: boolean;
   isDeleted?: boolean;
   colorChanged?: boolean;
+  originalName?: string;
 }
 
 const draftCategories = ref<DraftCategory[]>([]);
+const renameError = computed(() => {
+  const names = draftCategories.value.map(c => c.name.trim().toLowerCase());
+  if (names.includes('')) return 'Enter a name for each category.';
+  if (new Set(names).size !== names.length) return 'Category names must be unique.';
+  return '';
+});
 const newCategoryName = ref('');
 const newCategoryColor = ref('#4ECDC4');
 const isSaving = ref(false);
@@ -146,7 +162,7 @@ watch(
       nextTempId = 1;
       // Staged categories have no server id yet, so give each row a stable local key.
       draftCategories.value = (props.categories || []).map(c =>
-        c.id == null ? { ...c, tempId: `temp-${nextTempId++}`, isNew: true } : { ...c }
+        c.id == null ? { ...c, tempId: `temp-${nextTempId++}`, isNew: true } : { ...c, originalName: c.name }
       );
       originalCategoryIds.value = (props.categories || []).map(c => c.id).filter((id): id is number => typeof id === 'number');
       defaultCategories.value = getDefaultCategories();
@@ -158,7 +174,7 @@ watch(
 );
 
 function categoryExists(name: string): boolean {
-  return draftCategories.value.some((c) => !c.isDeleted && c.name.toLowerCase() === name.toLowerCase());
+  return draftCategories.value.some((c) => !c.isDeleted && c.name.trim().toLowerCase() === name.toLowerCase());
 }
 
 function addCategory(categoryName: string, color: string | null = null) {
@@ -215,7 +231,8 @@ function removeCategory(id: number | string) {
 }
 
 async function saveCategories() {
-  if (isSaving.value) return;
+  if (isSaving.value || renameError.value) return;
+  for (const category of draftCategories.value) category.name = category.name.trim();
   if (newCategoryName.value.trim()) {
     submitNewCategory();
     if (addError.value) return;
@@ -252,12 +269,18 @@ async function saveCategories() {
         const created = await apiCreateCategory(props.token, props.linkId, category.name, category.color);
         if (!created?.id) throw new Error(`Could not create ${category.name}.`);
         category.id = created.id;
+        category.originalName = created.name;
         category.isNew = false;
         originalCategoryIds.value.push(created.id);
         addedCount++;
-      } else if (category.colorChanged && category.id) {
-        const updated = await apiUpdateCategory(props.token, category.id, undefined, category.color || undefined);
+      } else if (category.id && (category.colorChanged || category.name !== category.originalName)) {
+        const updated = await apiUpdateCategory(
+          props.token, category.id,
+          category.name !== category.originalName ? category.name : undefined,
+          category.colorChanged ? category.color ?? undefined : undefined
+        );
         if (!updated) throw new Error(`Could not update ${category.name}.`);
+        category.originalName = updated.name;
         category.colorChanged = false;
         updatedCount++;
       }

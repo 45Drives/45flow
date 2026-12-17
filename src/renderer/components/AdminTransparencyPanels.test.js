@@ -50,10 +50,21 @@ describe('AdminScannerPanel', () => {
         expect(mocks.apiFetch).toHaveBeenCalledWith('/api/admin/scanner', { exposeServerMessage: true })
         for (const text of ['ClamAV 1.5.2', 'Version 28180', '12 scanned', '1 infected', '2 not fully scanned',
             '2 too large to scan', 'Eicar-Test-Signature', 'deleted', 'Infected files are deleted',
-            'Files up to 2 GB are scanned in full', 'Larger files can\'t be scanned', '1 second per 5 MB']) {
+            'ClamAV scans files up to 2 GB', 'YARA-X', 'FFprobe', '1 second per 5 MB']) {
             expect(host.textContent).toContain(text)
         }
         expect(host.textContent).not.toContain('out of date')
+    })
+
+    it('shows managed rules and distinguishes an unavailable video probe', async () => {
+        mocks.apiFetch.mockResolvedValueOnce({
+            ...scannerReport(), ffprobeAvailable: false,
+            yara: { status: 'ready', version: '1.25.0', count: 309, revision: 'e0a0be54aa1e' },
+        })
+        await mount(AdminScannerPanel)
+        expect(host.textContent).toContain('ReversingLabs e0a0be54')
+        expect(host.textContent).toContain('309 rules')
+        expect(host.textContent).toContain('FFprobe unavailable')
     })
 
     it('warns when signatures are stale and updates are not scheduled', async () => {

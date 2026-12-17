@@ -1125,7 +1125,7 @@ Open **Server → Scanner status** to inspect malware scanning. Administrators o
 
 ![Scanner status with signature age, update schedule and recent scan results](images/settings-scanner-status-fc2d853db5.png)
 
-**Scanner** — Every uploaded file is checked with ClamAV before it reaches your shares. This shows the engine version, how old the virus signatures are, the last database update, whether automatic signature updates are scheduled, and whether scanning is required. If signatures aren't updated automatically, it shows the command to turn that on.
+**Scanner** — When scanning is enabled, the server checks uploads before they reach your shares. This shows the ClamAV engine version, how old the virus signatures are, the last database update, whether automatic signature updates are scheduled, and whether scanning is required. If signatures aren't updated automatically, it shows the command to turn that on.
 
 **Last 90 days** — Counts of files scanned, clean, infected, errors and not fully scanned (for example files over 2 GB, which are too large to scan). **Recent files that weren't clean** lists each one with the link it came through and whether it was kept or deleted. **What the scanner checks, and what it can't** explains the limits.
 
@@ -1876,6 +1876,7 @@ Showing two videos at once uses about twice the data of one. Choose **Data Saver
 - Comments are grouped by file. Replies sit under the comment they answer.
 - Click **Resolve** or **Reopen**. Resolved comments show **Resolved at *date and time***. Changes sync between an open review panel and the public link without a manual refresh; reconnecting refreshes changes missed while offline.
 - Click **Manage…** beside the Category filter. Type a name, choose a colour and click **Save Categories**. Use **Add** to enter several names before saving. Pick a category on each comment, or select several comments and use **Set category…**. Choose **No category** to clear it.
+- To rename a category, edit its name under **Current Categories** and click **Save Categories**. Existing comments keep their assignments. Names must be unique and cannot be blank.
 - Tick several comments (or the box at the top to select everything shown) to **Resolve**, **Reopen** or **Set category…** in one step.
 - **View drawing** opens the frame with the reviewer's drawing on top, plus the comment's author, timecode, version and frame number.
 - **Delete** asks you to confirm and says whether the drawing and replies will go too.
@@ -2511,7 +2512,9 @@ A: Click **"Delete"** in the link's action column. A confirmation modal shows a 
 A: When you delete a project, its links are **not deleted** unless you choose to delete them. Kept links appear in the **Links Without a Project** section below your project list. You can move them into another project later from the link edit screen.
 
 **Q: How are uploaded files scanned for security?**  
-A: When a malware scanner is installed and **Require malware scanning for uploads** is on, every uploaded file is checked with ClamAV before it reaches the destination folder. Infected files are deleted. Files over 2 GB are too large to scan fully; they're kept and reported as *not fully scanned*. See [Upload Security](#upload-security) and [Scanner Status](#scanner-status).
+A: When scanning is enabled, ClamAV checks files within its limits. Above 2047 MiB, supported servers use YARA-X to look for known patterns and FFprobe to check for a video stream in video uploads. A ClamAV detection or YARA-X rule match deletes the upload. Otherwise, oversized files are kept and reported as *not fully scanned*, even if rules are missing or a supplemental check fails. A video stream is not proof that a file is safe.
+
+**Settings > Scanning & privacy** shows YARA-X readiness, rule count, the ReversingLabs revision and installation date, or indicates custom rules. Managed rules update with approved server package releases, not with ClamAV signature updates. The installation date is not the publication date of the rules. See [Upload Security](#upload-security) and [Scanner Status](#scanner-status).
 
 **Q: Where are my logs stored?**  
 A: **Client logs** are stored in your local application data directory (shown in the Log Viewer's Client tab). **Server logs** (audit entries) are stored on the server in `/var/lib/45flow/studioShare.db` and `/var/lib/45flow/logs/ops.log`. In a browser, **Browser Logs** are kept for the current tab only. You can view both from the Log Viewer — use the Client/Server tabs to switch.

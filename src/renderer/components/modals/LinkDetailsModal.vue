@@ -1847,26 +1847,14 @@ function cancelWatermarkConfig() {
   restoreWatermarkDraft = undefined
 }
 
-async function saveWatermarkConfig() {
+function saveWatermarkConfig() {
   restoreWatermarkDraft = undefined
   if (activeText.value) {
     draftWatermarkFile.value = ''
     draftWatermarkLocalFile.value = null
   }
-  // Apply the watermark settings to the draft state
-  // User will need to click the main "Save All" button to persist
   draftWatermarkEnabled.value = true
-  
   watermarkConfigModalOpen.value = false
-  
-  pushNotification(
-    new Notification(
-      'Watermark Configuration Applied',
-      'Click "Save & Close" to persist changes and regenerate outputs',
-      'info',
-      4000
-    )
-  )
 }
 
 async function readWatermarkPreview(relPath: string): Promise<string | null> {

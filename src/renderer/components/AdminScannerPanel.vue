@@ -10,8 +10,8 @@
 
         <template v-if="report">
             <p class="text-sm text-muted mb-3">
-                Every file uploaded to this server is checked with ClamAV before it reaches your shares.
-                This shows what the scanner is, how current it is, and what it found.
+                When scanning is enabled, uploads are checked before they reach your shares.
+                A supplemental check is not a full antivirus scan.
             </p>
 
             <FlowNotice v-if="!engine.available" tone="danger" size="sm" live class="mb-2">
@@ -35,6 +35,22 @@
                     <span :class="TONE_CLASS[row.tone]">{{ row.value }}</span>
                 </div>
             </div>
+
+            <template v-if="report.yara">
+                <p class="flow-subhead">Files above 2047 MiB</p>
+                <FlowNotice v-if="report.yara.status !== 'ready'" tone="warning" size="sm" class="mb-2">
+                    {{ report.yara.status === 'not_configured' ? 'YARA-X rules are not configured.' : 'YARA-X failed its readiness check.' }}
+                    Oversized uploads may be accepted without a malware check.
+                </FlowNotice>
+                <p v-else class="text-sm">
+                    YARA-X {{ report.yara.version }} · {{ report.yara.count }} rules ·
+                    {{ report.yara.revision ? `ReversingLabs ${report.yara.revision.slice(0, 8)}` : 'Local rules' }}
+                    <span v-if="report.yara.installedAt"> · Installed {{ formatTs(report.yara.installedAt) }}</span>
+                </p>
+                <p class="text-sm" :class="report.ffprobeAvailable ? 'text-muted' : TONE_CLASS.warning">
+                    {{ report.ffprobeAvailable ? 'FFprobe available for video stream checks.' : 'FFprobe unavailable. Video stream checks may be incomplete.' }}
+                </p>
+            </template>
 
             <p class="flow-subhead">Last {{ stats.days }} days</p>
             <div class="flex flex-wrap gap-2 mb-3" aria-label="Scan totals">
@@ -63,6 +79,9 @@
                             <td><FlowChip size="sm" :tone="RESULT_TONES[r.result || ''] || 'neutral'">{{ RESULT_LABELS[r.result || ''] || r.result }}</FlowChip></td>
                             <td class="text-xs">
                                 {{ r.signature && r.result === 'infected' ? r.signature : reasonLabel(r.result, r.reason) }}
+                                <span v-if="r.checks && r.checks.yara !== 'no_match' && r.checks.ffprobe !== 'not_applicable'">
+                                    · {{ r.checks.ffprobe === 'video_found' ? 'FFprobe found a video stream' : 'FFprobe incomplete' }}
+                                </span>
                                 <span class="text-muted">· {{ SOURCE_LABELS[r.source || ''] || r.source || 'upload' }}{{ r.linkId ? ` · link ${r.linkId}` : '' }}</span>
                                 <span class="text-muted">· {{ r.action === 'deleted_from_quarantine' ? 'deleted' : 'kept' }}</span>
                             </td>
@@ -78,15 +97,17 @@
                     <li>Files are scanned in quarantine, before they reach the share folder.</li>
                     <li><strong>Infected files are deleted</strong> straight away. The uploader is told the file failed the
                         scan, and it never appears in your shares.</li>
-                    <li>Files up to {{ formatMb(report.limits.maxFileSizeMb) }} are scanned in full.
-                        <strong>Larger files can't be scanned</strong>: ClamAV doesn't support it. They're accepted and
-                        shown as "not fully scanned".</li>
+                    <li>ClamAV scans files up to {{ formatMb(report.limits.maxFileSizeMb) }}.
+                        Above 2047 MiB, updated servers check local YARA-X rules when configured
+                        and use FFprobe to look for a video stream in video uploads.
+                        Rule matches block uploads. Otherwise, even incomplete checks allow the file through
+                        as "not fully scanned". A video stream does not prove a file is safe.</li>
                     <li>Large files take a while. A 1.4 GB video took under 2 minutes on our test server. The uploader
                         waits on "Scanning for malware…", and files are scanned one at a time, so other uploads wait too.</li>
                     <li>Archives are opened and scanned up to {{ formatMb(report.limits.maxScanSizeMb) }} of content,
                         {{ report.limits.maxFiles.toLocaleString() }} files and {{ report.limits.maxRecursion }} levels of nesting.</li>
                     <li>Password-protected archives and documents can't be looked inside.</li>
-                    <li>A scan is rejected if it runs longer than {{ Math.round(report.limits.timeoutMs / 1000) }} seconds
+                    <li>A ClamAV scan is rejected if it runs longer than {{ Math.round(report.limits.timeoutMs / 1000) }} seconds
                         plus 1 second per {{ report.limits.minMbPerSec ?? 5 }} MB of the file.</li>
                     <li>Scanning is {{ report.required ? 'required: if ClamAV can\'t run, uploads are rejected' : 'optional: if ClamAV can\'t run, uploads are accepted without a scan' }}.</li>
                 </ul>
@@ -121,11 +142,17 @@ type Engine = {
     freshclam: { timer: UnitState; daemon: UnitState; scheduled: boolean }
 }
 type RecentScan = {
+    checks?: { yara: string; ffprobe: string } | null
     ts: string; result: string | null; reason: string | null; signature: string | null
     file: string | null; source: string | null; action: string | null; linkId: number | null
 }
 type Report = {
     engine: Engine
+    yara?: {
+        status: 'ready' | 'not_configured' | 'unavailable'
+        version?: string; count?: number; revision?: string | null; installedAt?: string | null
+    }
+    ffprobeAvailable?: boolean
     required: boolean
     limits: { maxFileSizeMb: number; maxScanSizeMb: number; maxFiles: number; maxRecursion: number; timeoutMs: number; minMbPerSec?: number }
     stats: {
@@ -144,7 +171,12 @@ const SOURCE_LABELS: Record<string, string> = {
     upload_link: 'upload link', upload_link_chunked: 'upload link', desktop_upload: 'desktop app',
 }
 const REASON_LABELS: Record<string, string> = {
-    'skipped:over_size_limit': 'too large to scan (over 2 GB)',
+    'skipped:over_size_limit': 'too large to scan with ClamAV',
+    'skipped:large_yara_not_configured': 'over ClamAV limit; YARA-X rules not configured',
+    'skipped:large_yara_incomplete': 'over ClamAV limit; YARA-X scan incomplete',
+    'skipped:large_probe_incomplete': 'no YARA-X match; FFprobe could not confirm a video stream',
+    'skipped:large_video_checked': 'no YARA-X match; FFprobe found a video stream',
+    'skipped:large_yara_checked': 'over ClamAV limit; no YARA-X match',
     'skipped:over_scan_size_limit': 'archive content over the scan limit',
     'skipped:too_many_files_in_archive': 'archive with too many files',
     'skipped:archive_nested_too_deep': 'archive nested too deep',

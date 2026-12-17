@@ -24,6 +24,10 @@ it('saves a typed category and assigns it through the staff review route', async
   const categories = []
   const comment = { id: 8, file_id: 1, body: 'Check mix', file_name: 'review.mp4', resolved: false }
   mocks.apiFetch.mockImplementation(async (url, init) => {
+    if (url.endsWith('/categories/12') && init?.method === 'PUT') {
+      Object.assign(categories[0], JSON.parse(init.body))
+      return { ok: true, category: categories[0] }
+    }
     if (url.endsWith('/categories')) {
       if (init?.method === 'POST') {
         const category = { id: 12, ...JSON.parse(init.body) }
@@ -56,6 +60,23 @@ it('saves a typed category and assigns it through the staff review route', async
   expect(mocks.apiFetch).toHaveBeenCalledWith('/api/links/19/comments/8', {
     method: 'PATCH', body: JSON.stringify({ category_id: 12 }),
   })
+  expect(select.value).toBe('12')
+  click('Manage…')
+  await flush()
+  const rename = document.querySelector('[aria-label="Rename category 1"]')
+  rename.value = '  '
+  rename.dispatchEvent(new Event('input'))
+  await flush()
+  expect(document.querySelector('[role="alert"]').textContent).toContain('Enter a name')
+  rename.value = '  Mix  '
+  rename.dispatchEvent(new Event('input'))
+  await flush()
+  click('Save Categories')
+  await flush()
+  expect(mocks.apiFetch).toHaveBeenCalledWith('/api/token/category-test/categories/12', {
+    method: 'PUT', body: JSON.stringify({ name: 'Mix' }),
+  })
+  expect(select.selectedOptions[0].textContent).toContain('Mix')
   expect(select.value).toBe('12')
   document.querySelector('.styled-checkbox').click()
   await flush()
