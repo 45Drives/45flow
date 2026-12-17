@@ -729,6 +729,15 @@ function dismissGroup(groupKey: string) {
     color: #f3f4f6;
 }
 
+.drawer-header .btn-dismiss {
+    --flow-dismiss-fg: #fff;
+    --flow-dismiss-bg: #451523;
+    --flow-dismiss-hover-bg: #611d31;
+    --flow-dismiss-border: #fff;
+    --flow-dismiss-hover-border: #fff;
+    font-weight: 600;
+}
+
 .drawer-header {
     position: sticky;
     top: 0;

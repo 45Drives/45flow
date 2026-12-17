@@ -30,7 +30,7 @@ Pick the variant by what the button *does*, never by the colour you want.
 |---|---|---|
 | `primary` | The main action on a screen or dialog (one per area). | `btn btn-primary` |
 | `secondary` | Other actions. | `btn btn-secondary` |
-| `dismiss` | Close, Cancel, Back to …, Log out — leaves without changing anything. Fixed tonal red in every theme. (A wizard's "Back" to the previous step is `secondary`.) | `btn btn-dismiss` |
+| `dismiss` | Close, Cancel, Log out — leaves without changing anything. Fixed tonal red in every theme. Use `secondary` for a wizard's previous step and `ProjectBackButton` for neutral top-left project navigation. | `btn btn-dismiss` |
 | `danger` | Removes, deletes, disables or stops something (data, access, a running job). houston's rose. | `btn btn-danger` |
 | `success` | Positive confirmation such as Enable or Save & close. | `btn btn-success` |
 | `ghost` / `outline` / `icon` | Quiet tertiary actions. | houston classes |
@@ -201,6 +201,8 @@ Theme-coloured accents stay on `bg-primary`, `text-primary`, `border-primary`. B
 ## Stacking layers
 
 Use the named Tailwind layers instead of `z-[N]`: `z-raised` (10), `z-header` (30), `z-dropdown` (50), `z-dock` (50), `z-banner` (1200), `z-overlay` (1500), `z-modal` (2000, managed by FlowModal), `z-popover` (3500), `z-tour` (4000), `z-critical` (5000).
+
+Houston notification toasts use the popover layer so they remain visible above nested dialogs. Keep the override on the teleported wrapper, not just its live region.
 
 A deliberate full-screen layer that isn't a dialog (drag-and-drop target, tour spotlight) keeps its own markup and gets `data-flow-overlay` so the guard knows it's intentional.
 

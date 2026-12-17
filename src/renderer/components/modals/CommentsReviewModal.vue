@@ -760,8 +760,9 @@ function categoryBadgeStyle(color: string | null | undefined) {
 async function loadCategories() {
   if (!linkToken.value || !props.link?.id) return
   try {
-    const categories = await getCategoriesForLink(linkToken.value, Number(props.link.id))
-    linkCategories.value = categories || []
+    const generation = loadGeneration
+    const categories = await getCategoriesForLink(linkToken.value, Number(props.link.id), true)
+    if (generation === loadGeneration) linkCategories.value = categories || []
   } catch (err) {
     console.warn('[CommentsReview] Failed to load categories:', err)
   }
@@ -849,15 +850,19 @@ function applyCategoryLocally(ids: number[], catId: number | null) {
   }
 }
 
-function patchCategory(commentId: number, catId: number | null) {
-  return apiFetch(`/api/token/${encodeURIComponent(linkToken.value)}/comments/${commentId}`, {
+async function patchCategory(commentId: number, catId: number | null) {
+  const response = await apiFetch(`/api/links/${props.link!.id}/comments/${commentId}`, {
     method: 'PATCH',
     body: JSON.stringify({ category_id: catId }),
   })
+  if (!response?.ok || response.comment?.category_id !== catId) {
+    throw new Error(response?.error || 'Could not update comment category')
+  }
+  return response
 }
 
 async function updateCommentCategory(commentId: number, categoryId: string) {
-  if (!linkToken.value) return
+  if (!props.link?.id) return
   const catId = categoryId === '' ? null : Number(categoryId)
   try {
     await patchCategory(commentId, catId)
@@ -883,7 +888,7 @@ async function runForEach(ids: number[], fn: (id: number) => Promise<any>) {
 }
 
 async function applyBulkCategory() {
-  if (selectedCommentIds.value.size === 0 || !linkToken.value || bulkCategoryId.value === '') {
+  if (selectedCommentIds.value.size === 0 || !props.link?.id || bulkCategoryId.value === '') {
     bulkCategoryId.value = ''
     return
   }
@@ -909,11 +914,26 @@ async function applyBulkCategory() {
 function onCategoriesUpdated(categories: Array<{ id?: number; name: string; color: string | null }>) {
   // Unsaved categories have no id yet and can't be assigned to comments
   linkCategories.value = categories.filter((c): c is { id: number; name: string; color: string | null } => c.id != null)
+  const byId = new Map(linkCategories.value.map(c => [c.id, c]))
+  for (const comment of comments.value) {
+    if (comment.category_id == null) continue
+    const category = byId.get(comment.category_id)
+    comment.category_id = category?.id ?? null
+    comment.category_name = category?.name ?? null
+    comment.category_color = category?.color ?? null
+  }
+  if (Number(categoryFilter.value) && !byId.has(Number(categoryFilter.value))) categoryFilter.value = ''
 }
 
-function applyResolvedLocally(updated: Pick<CommentExport, 'id' | 'resolved' | 'resolved_at' | 'resolved_by'>) {
+function applyResolvedLocally(updated: Pick<CommentExport, 'id' | 'resolved' | 'resolved_at' | 'resolved_by'>
+  & Partial<Pick<CommentExport, 'category_id' | 'category_name' | 'category_color'>>) {
   for (const c of comments.value) {
     if (c.id !== updated.id) continue
+    if (updated.category_id !== undefined) {
+      c.category_id = updated.category_id
+      c.category_name = updated.category_name ?? null
+      c.category_color = updated.category_color ?? null
+    }
     const changed = !!c.resolved !== !!updated.resolved
     c.resolved = !!updated.resolved
     c.resolved_at = updated.resolved_at
@@ -1140,6 +1160,7 @@ watch(() => props.link?.id, (id, prev) => {
   if (id === prev) return
   clearFilters()
   comments.value = []
+  linkCategories.value = []
   stats.value = null
   error.value = null
   selectedCommentIds.value = new Set()

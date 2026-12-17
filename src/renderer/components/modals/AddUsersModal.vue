@@ -235,7 +235,11 @@
 
       <fieldset class="client-form__grid">
         <legend class="client-form__legend">Access</legend>
-        <FlowField label="Default role" help="Picked for them when you invite them to a new link.">
+        <FlowField label="Default role" :error="rolesError">
+          <template #help>
+            Picked for new invitations.
+            <button type="button" class="text-primary underline" @click="openRoles()">Manage roles</button>
+          </template>
           <template #default="{ id, describedBy }">
             <select :id="id" v-model="newUserDefaultRoleId" :aria-describedby="describedBy" :disabled="rolesLoading || !roles.length"
               class="input-textlike w-full px-3 py-2">
@@ -320,7 +324,11 @@
             </div>
           </template>
         </FlowField>
-        <FlowField label="Default role" help="Picked for them when you invite them to a new link.">
+        <FlowField label="Default role" :error="rolesError">
+          <template #help>
+            Picked for new invitations.
+            <button type="button" class="text-primary underline" @click="openRoles()">Manage roles</button>
+          </template>
           <template #default="{ id, describedBy }">
             <select :id="id" v-model="editForm.default_role_id" :aria-describedby="describedBy" :disabled="rolesLoading || !roles.length"
               class="input-textlike w-full px-3 py-2">
@@ -752,6 +760,10 @@ async function fetchRoles() {
     const data = await props.apiFetch('/api/roles', { method: 'GET' })
     const list = Array.isArray(data?.roles) ? data.roles : (Array.isArray(data) ? data : [])
     roles.value = list as Role[]
+    const available = (id: number | null) => id == null || roles.value.some(role => role.id === id)
+    if (!available(newUserDefaultRoleId.value)) newUserDefaultRoleId.value = null
+    if (!available(editForm.value.default_role_id)) editForm.value.default_role_id = null
+    if (!available(newUserRoleId.value)) newUserRoleId.value = null
   } catch (e: any) {
     roles.value = []
     rolesError.value = e?.message || 'Failed to load roles.'

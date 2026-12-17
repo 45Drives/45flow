@@ -17,6 +17,11 @@
   color: #b4bcc8 !important;
 }
 
+/* NotificationView teleports a z-30 stacking context, not just the live region. */
+body > .fixed.z-30:has(> [aria-live="assertive"].fixed.inset-0) {
+  z-index: var(--flow-z-popover);
+}
+
 /* Keep NotificationView toasts below the 4rem app header so they never cover header controls. */
 @media (min-width: 640px) {
   body > .fixed.z-30 > [aria-live="assertive"].fixed.inset-0 {

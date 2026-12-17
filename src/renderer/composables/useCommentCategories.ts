@@ -33,9 +33,9 @@ export function useCommentCategories() {
   /**
    * Get all categories for a link (cached)
    */
-  async function getCategoriesForLink(token: string, linkId: number) {
+  async function getCategoriesForLink(token: string, linkId: number, refresh = false) {
     // Always hand back a copy — callers must not observe later cache mutations.
-    if (categoryCache[linkId]) {
+    if (!refresh && categoryCache[linkId]) {
       return [...categoryCache[linkId]];
     }
 
@@ -46,10 +46,10 @@ export function useCommentCategories() {
         categoryCache[linkId] = res.categories;
         return [...res.categories];
       }
-      return [];
+      throw new Error(res?.message || res?.error || 'Failed to fetch categories');
     } catch (err) {
       console.error('Failed to fetch categories:', err);
-      return [];
+      throw err;
     } finally {
       isLoadingCategories.value = false;
     }
@@ -113,7 +113,7 @@ export function useCommentCategories() {
       return null;
     } catch (err) {
       console.error('Failed to update category:', err);
-      return null;
+      throw err;
     }
   }
 
@@ -138,7 +138,7 @@ export function useCommentCategories() {
       return false;
     } catch (err) {
       console.error('Failed to delete category:', err);
-      return false;
+      throw err;
     }
   }
 

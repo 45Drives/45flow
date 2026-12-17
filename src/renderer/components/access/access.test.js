@@ -3,6 +3,7 @@ import { createApp, h, nextTick } from 'vue'
 import RolesPanel from './RolesPanel.vue'
 import TeamsPanel from './TeamsPanel.vue'
 import LinkAccessList from './LinkAccessList.vue'
+import AddUsersModal from '../modals/AddUsersModal.vue'
 import { initials, normalizeHex, pickLinkRoleId, usernameFromName } from './accessUi'
 
 vi.mock('../../composables/useTourManager', () => ({ useTourManager: () => ({ requestTour: vi.fn(), cancelTour: vi.fn() }) }))
@@ -82,6 +83,26 @@ describe('accessUi helpers', () => {
     expect(usernameFromName('李雷')).toBe('')
     expect(usernameFromName('a'.repeat(50)).length).toBe(32)
   })
+})
+
+it.each([['Add client', 'add'], ['Edit', 'edit']])('opens Roles without discarding the %s draft', async (action, mode) => {
+  const apiFetch = async url => url === '/api/users'
+    ? [{ id: 2, username: 'sample', name: 'Sample' }]
+    : { groups: [], roles: [] }
+  mount(AddUsersModal, { modelValue: true, apiFetch })
+  await flush()
+  buttonByText(action).click()
+  await flush()
+  const selector = `#${mode}-client-form input`
+  const name = document.querySelector(selector)
+  name.value = 'Sample Client'
+  name.dispatchEvent(new Event('input'))
+  buttonByText('Manage roles').click()
+  await flush()
+  expect(buttonByText('New role')).toBeDefined()
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  await flush()
+  expect(document.querySelector(selector).value).toBe('Sample Client')
 })
 
 describe('RolesPanel', () => {

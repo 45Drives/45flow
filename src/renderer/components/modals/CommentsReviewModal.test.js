@@ -5,15 +5,11 @@ import CommentsReviewModal from './CommentsReviewModal.vue'
 const mocks = vi.hoisted(() => ({ apiFetch: vi.fn(), notify: vi.fn() }))
 vi.mock('../../composables/useApi', () => ({ useApi: () => ({ apiFetch: mocks.apiFetch }) }))
 vi.mock('../../composables/useTimeFormat', () => ({ useTimeFormat: () => ({ hour12: { value: false } }) }))
-vi.mock('../../composables/useCommentCategories', () => ({
-  useCommentCategories: () => ({ getCategoriesForLink: vi.fn().mockResolvedValue([]) }),
-}))
 vi.mock('@45drives/houston-common-ui', () => ({
   pushNotification: mocks.notify,
   Notification: class { constructor(title, message) { Object.assign(this, { title, message }) } },
 }))
 vi.mock('./AnnotationViewerModal.vue', () => ({ default: {} }))
-vi.mock('./CategoryManagementModal.vue', () => ({ default: {} }))
 
 let app, host
 async function flush() { for (let i = 0; i < 12; i++) await nextTick() }
@@ -22,6 +18,55 @@ afterEach(() => {
   host?.remove()
   mocks.apiFetch.mockReset()
   mocks.notify.mockReset()
+})
+
+it('saves a typed category and assigns it through the staff review route', async () => {
+  const categories = []
+  const comment = { id: 8, file_id: 1, body: 'Check mix', file_name: 'review.mp4', resolved: false }
+  mocks.apiFetch.mockImplementation(async (url, init) => {
+    if (url.endsWith('/categories')) {
+      if (init?.method === 'POST') {
+        const category = { id: 12, ...JSON.parse(init.body) }
+        categories.push(category)
+        return { ok: true, category }
+      }
+      return { ok: true, categories: [...categories] }
+    }
+    if (init?.method === 'PATCH') return { ok: true, comment: { ...comment, ...JSON.parse(init.body) } }
+    return { ok: true, comments: [comment], stats: { total: 1, resolved: 0, unresolved: 1 } }
+  })
+  host = document.createElement('div')
+  document.body.appendChild(host)
+  app = createApp(CommentsReviewModal, { modelValue: true, link: { id: 19, token: 'category-test' } })
+  app.mount(host)
+  await flush()
+  const click = text => [...document.querySelectorAll('button')].find(b => b.textContent.trim() === text).click()
+  click('Manage…')
+  await flush()
+  const name = document.querySelector('[placeholder="Category name"]')
+  name.value = 'Sound'
+  name.dispatchEvent(new Event('input'))
+  click('Save Categories')
+  await flush()
+  const select = document.querySelector('.crm-category select')
+  expect(select.textContent).toContain('Sound')
+  select.value = '12'
+  select.dispatchEvent(new Event('change'))
+  await flush()
+  expect(mocks.apiFetch).toHaveBeenCalledWith('/api/links/19/comments/8', {
+    method: 'PATCH', body: JSON.stringify({ category_id: 12 }),
+  })
+  expect(select.value).toBe('12')
+  document.querySelector('.styled-checkbox').click()
+  await flush()
+  const bulk = document.querySelector('[aria-label="Set category for selected comments"]')
+  bulk.value = 'null'
+  bulk.dispatchEvent(new Event('change'))
+  await flush()
+  expect(mocks.apiFetch).toHaveBeenCalledWith('/api/links/19/comments/8', {
+    method: 'PATCH', body: JSON.stringify({ category_id: null }),
+  })
+  expect(select.value).toBe('')
 })
 
 it('shows the server resolution timestamp and clears it on reopening', async () => {

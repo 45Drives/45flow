@@ -4,10 +4,7 @@
 			<div class="dashboard-top" :class="{ 'dashboard-top--project': activeProject }">
 				<div class="dashboard-intro">
 					<template v-if="activeProject">
-						<nav class="dashboard-crumbs" aria-label="Breadcrumb">
-							<button type="button" class="dashboard-crumb-link" @click="backToProjects">Projects</button>
-							<span aria-hidden="true">›</span>
-						</nav>
+						<ProjectBackButton @click="backToProjects">Back to Projects</ProjectBackButton>
 						<div class="flex items-center gap-2 min-w-0">
 							<h2 class="dashboard-title truncate">{{ activeProject.name }}</h2>
 							<span v-if="activeProject.archived" class="flow-chip flow-chip--muted text-xs shrink-0">Archived</span>
@@ -179,8 +176,7 @@
 
 		<!-- ═══════════ Project Detail View (Links) ═══════════ -->
 		<div v-else class="dashboard-content-wrap" data-tour="manage-links">
-			<div class="flex items-center justify-between gap-2 mb-2 px-1">
-				<button class="btn btn-dismiss" @click="backToProjects">Back to Projects</button>
+			<div class="flex justify-end mb-2 px-1">
 				<button class="btn btn-secondary" @click="startEditProject">Edit Project</button>
 			</div>
 
@@ -507,6 +503,7 @@
 
 <script setup lang="ts">
 import FlowCard from '../ui/FlowCard.vue'
+import ProjectBackButton from '../components/ProjectBackButton.vue'
 import FlowModal from '../ui/FlowModal.vue'
 import FlowNotice from '../ui/FlowNotice.vue'
 import FlowField from '../ui/FlowField.vue'

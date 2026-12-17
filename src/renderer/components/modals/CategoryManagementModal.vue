@@ -167,7 +167,7 @@ function addCategory(categoryName: string, color: string | null = null) {
     return;
   }
 
-  if (categoryExists(categoryName)) {
+  if (categoryExists(categoryName.trim())) {
     addError.value = 'Category already exists';
     return;
   }
@@ -215,6 +215,11 @@ function removeCategory(id: number | string) {
 }
 
 async function saveCategories() {
+  if (isSaving.value) return;
+  if (newCategoryName.value.trim()) {
+    submitNewCategory();
+    if (addError.value) return;
+  }
   if (props.staged) {
     const staged = draftCategories.value.map(c => ({ name: c.name, color: c.color }));
     emit('categoriesUpdated', staged);
@@ -232,7 +237,10 @@ async function saveCategories() {
     return;
   }
 
-  if (!props.token || props.linkId === undefined || props.linkId === null) return;
+  if (!props.token || !props.linkId) {
+    addError.value = 'Link details are unavailable. Reopen the link and try again.';
+    return;
+  }
   
   isSaving.value = true;
   try {
@@ -242,13 +250,15 @@ async function saveCategories() {
     for (const category of draftCategories.value) {
       if (category.isNew) {
         const created = await apiCreateCategory(props.token, props.linkId, category.name, category.color);
-        if (created?.id) {
-          category.id = created.id;
-          category.isNew = false;
-        }
+        if (!created?.id) throw new Error(`Could not create ${category.name}.`);
+        category.id = created.id;
+        category.isNew = false;
+        originalCategoryIds.value.push(created.id);
         addedCount++;
       } else if (category.colorChanged && category.id) {
-        await apiUpdateCategory(props.token, category.id, undefined, category.color || undefined);
+        const updated = await apiUpdateCategory(props.token, category.id, undefined, category.color || undefined);
+        if (!updated) throw new Error(`Could not update ${category.name}.`);
+        category.colorChanged = false;
         updatedCount++;
       }
     }
@@ -257,7 +267,8 @@ async function saveCategories() {
     const deletedIds = originalCategoryIds.value.filter(id => !currentIds.has(id));
     
     for (const id of deletedIds) {
-      await apiDeleteCategory(props.token, id);
+      if (!await apiDeleteCategory(props.token, id)) throw new Error('Could not remove the category.');
+      originalCategoryIds.value = originalCategoryIds.value.filter(savedId => savedId !== id);
     }
     const removedCount = deletedIds.length;
     
