@@ -57,13 +57,19 @@ describe('repository packaging', () => {
     }
   })
 
-  it('ci-prepare rewrites every debian changelog to the version update-repo publishes', () => {
+  it('ci-prepare updates DEB and RPM changelogs once per package revision', () => {
     work = fs.mkdtempSync(path.join(os.tmpdir(), '45flow-web-prepare-'))
     fs.mkdirSync(path.join(work, 'scripts/web'), { recursive: true })
     fs.copyFileSync(path.join(root, 'scripts/web/ci-prepare.sh'), path.join(work, 'scripts/web/ci-prepare.sh'))
     fs.writeFileSync(path.join(work, 'package.json'), '{\n  "name": "45flow",\n  "version": "2.0.0-beta.1"\n}\n')
     fs.writeFileSync(path.join(work, 'manifest.json'), read('manifest.json').replace('"build_number": "1"', '"build_number": "3"'))
     const debBuilds = manifest.builds.filter((b) => b.group !== 'rocky')
+    const specs = manifest.builds.filter(b => b.group === 'rocky').map(build => {
+      const spec = path.join(work, 'packaging', build.os_name, 'main.spec.j2')
+      fs.mkdirSync(path.dirname(spec), { recursive: true })
+      fs.writeFileSync(spec, 'Name: 45flow-web\n%changelog\n* Wed Nov 04 2026 Test - 1.0.9-1\n- previous release\n')
+      return spec
+    })
     for (const build of debBuilds) {
       fs.mkdirSync(path.join(work, 'packaging', build.os_name), { recursive: true })
       fs.writeFileSync(path.join(work, 'packaging', build.os_name, 'changelog'), 'previous release\n')
@@ -85,6 +91,10 @@ describe('repository packaging', () => {
     const first = fs.readFileSync(path.join(work, 'packaging', debBuilds[0].os_name, 'changelog'), 'utf8')
     execFileSync('sh', ['scripts/web/ci-prepare.sh', git('rev-parse', 'HEAD'), '2.0.0-beta.1'], { cwd: work, stdio: 'pipe' })
     expect(fs.readFileSync(path.join(work, 'packaging', debBuilds[0].os_name, 'changelog'), 'utf8')).toBe(first)
+    for (const spec of specs) {
+      const log = fs.readFileSync(spec, 'utf8').split('%changelog\n')[1]
+      expect(log).toMatch(/^\* \w{3} \w{3} \d{2} \d{4} 45Drives <info@45drives\.com> - 2\.0\.0~beta\.1-3\n- 45Flow browser UI 2\.0\.0-beta\.1\.\n\* Wed Nov 04 2026 Test - 1\.0\.9-1\n- previous release\n$/)
+    }
   })
 
   it('commits synchronized web metadata with a desktop version bump', () => {
@@ -93,9 +103,10 @@ describe('repository packaging', () => {
     for (const file of ['scripts/web/ci-prepare.sh', 'scripts/release/release.sh', 'package.json', 'manifest.json']) {
       fs.copyFileSync(path.join(root, file), path.join(work, file))
     }
-    for (const build of manifest.builds.filter((b) => b.group !== 'rocky')) {
+    for (const build of manifest.builds) {
       fs.mkdirSync(path.join(work, 'packaging', build.os_name), { recursive: true })
-      fs.copyFileSync(path.join(root, 'packaging', build.os_name, 'changelog'), path.join(work, 'packaging', build.os_name, 'changelog'))
+      const file = `packaging/${build.os_name}/${build.group === 'rocky' ? 'main.spec.j2' : 'changelog'}`
+      fs.copyFileSync(path.join(root, file), path.join(work, file))
     }
     fs.writeFileSync(path.join(work, 'unrelated.txt'), 'original\n')
     const git = (...args) => execFileSync('git', args, { cwd: work, encoding: 'utf8', stdio: 'pipe' }).trim()
@@ -116,6 +127,8 @@ describe('repository packaging', () => {
     expect(updatedManifest.changelog.version).toBe(version)
     const committed = git('show', '--format=', '--name-only', 'HEAD').split('\n')
     expect(committed).toContain('manifest.json')
+    expect(committed).toContain('packaging/rocky-el8/main.spec.j2')
+    expect(committed).toContain('packaging/rocky-el9/main.spec.j2')
     expect(committed).not.toContain('unrelated.txt')
     expect(git('diff', '--cached', '--name-only')).toBe('unrelated.txt')
     for (const build of manifest.builds.filter((b) => b.group !== 'rocky')) {

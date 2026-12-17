@@ -1,5 +1,5 @@
 #!/bin/sh
-# Verify the pinned release source and sync manifest.json and the debian changelogs
+# Verify the pinned release source and sync manifest.json and the DEB/RPM changelogs
 # to the app version.
 # POSIX tools only: the package runner has git but no node.
 #   ci-prepare.sh <expected_sha> <expected_version>
@@ -47,5 +47,16 @@ EOF
   chmod 644 "$tmp"
   mv "$tmp" "$changelog"
   trap - EXIT HUP INT TERM
+done
+rpm_date="$(LC_ALL=C date '+%a %b %d %Y')"
+for spec in packaging/rocky-el8/main.spec.j2 packaging/rocky-el9/main.spec.j2; do
+  [ "$(grep -cx '%changelog' "$spec")" = 1 ] || { echo "Expected one %changelog in $spec" >&2; exit 1; }
+  first="$(sed -n '/^%changelog$/{n;p;}' "$spec")"
+  case "$first" in
+    "* "*" - $pkg_version-$build_number") continue ;;
+  esac
+  sed -i "/^%changelog$/a\\
+* $rpm_date 45Drives <info@45drives.com> - $pkg_version-$build_number\\
+- 45Flow browser UI $version." "$spec"
 done
 echo "45flow-web $pkg_version-$build_number from $expected_sha"

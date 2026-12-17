@@ -57,6 +57,7 @@ bump_version() {
     package.json manifest.json
     packaging/ubuntu-focal/changelog packaging/ubuntu-jammy/changelog
     packaging/debian-bookworm/changelog packaging/debian-trixie/changelog
+    packaging/rocky-el8/main.spec.j2 packaging/rocky-el9/main.spec.j2
   )
   
   if ! command -v node &>/dev/null; then
