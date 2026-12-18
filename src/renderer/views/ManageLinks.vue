@@ -314,7 +314,7 @@
 							class="hover:bg-black/10 dark:hover:bg-white/10 transition border border-default h-12"
 							:class="{ 'flow-tone-info': selectedIds.has(it.id), 'opacity-50': it.archived }">
 							<td class="p-1 border border-default align-middle text-center select-cell cursor-pointer" @click="toggleSelect(it)">
-								<input type="checkbox" class="input-checkbox pointer-events-none" :aria-label="`Select link ${it.title || it.token}`" :checked="selectedIds.has(it.id)" />
+								<input type="checkbox" class="input-checkbox pointer-events-none" :aria-label="`Select link ${it.title || fallbackTitle(it)}`" :checked="selectedIds.has(it.id)" />
 							</td>
 
 							<td class="p-1 border border-default align-middle thumb-td">
