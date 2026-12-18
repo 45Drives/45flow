@@ -758,7 +758,7 @@ Click the **Settings** (gear) icon in the top bar. Settings has a **Find a setti
 - **Sharing** — New link defaults, Share addresses, Internet sharing, HTTPS certificate, Branding *(Pro)*, and Watermarks *(administrators)*.
 - **People & access** — Two-step sign-in, plus Staff users, Admin networks and Content ownership for administrators.
 - **Email & alerts** *(administrators)* — Email (SMTP), Staff alerts, Security alerts and Email delivery.
-- **Server** — Updates, Server health and Maintenance. Administrators also see Storage, File browsing, Upload security, Scanner status and Outbound connections.
+- **Server** — Updates, Server health and Maintenance. Administrators also see Storage, File browsing, Bandwidth, Upload security, Scanner status and Outbound connections.
 - **This app** — Preferences and Video processing *(desktop app only)*.
 - **Help** (or **Pro & help**) — Help & tours, and **Go Pro** when the server is unlicensed, on a trial or in legacy mode.
 
@@ -1010,6 +1010,14 @@ The watermark picker lists built-in images, the enabled global folder, and image
 To share images across projects, open **Settings → Watermarks**, turn on **Enable global watermark folder**, select a folder inside the storage root, and choose **Save watermarks**. Turning the switch off hides global-folder images without deleting files. New images uploaded for a project are stored with that project.
 
 ![Watermarks](images/settings-watermarks-6a07c447b1.png)
+
+### Bandwidth
+
+Administrators can set separate upload and download speeds under **Settings → Server → Bandwidth**. Enter whole megabits per second (Mbps) and click **Save changes**. Blank means unlimited. For example, 80 Mbps allows about 10 MB/s in total, not per file.
+
+In **Create Link** or **Edit Link**, set a lower limit for everyone using that link. **Quick Share** offers a download limit for the resulting link. Leave a link field blank to use the server limit. Simultaneous transfers share each limit, and a link cannot raise the server limit.
+
+The upload limit covers desktop, web and recipient uploads. Download limits cover shared files and ZIP archives, not video playback. Limits are available on Free and Pro.
 
 ### File Browsing
 

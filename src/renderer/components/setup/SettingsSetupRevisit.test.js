@@ -29,6 +29,33 @@ afterEach(() => {
   vi.useRealTimers()
 })
 describe('revisiting skipped setup from Settings', () => {
+  it('validates bandwidth and saves only the two server limits', async () => {
+    const token = `header.${btoa(JSON.stringify({ amr: ['pam'], exp: Date.now() / 1000 + 600 }))}.signature`
+    mocks.connection = ref({ connectionId: 'server-one', token })
+    mocks.apiFetch.mockReset().mockResolvedValue({ uploadMbps: 20, downloadMbps: null })
+    window.electron = { isWeb: true }
+    host = document.createElement('div')
+    app = createApp(SettingsModal, { initialSection: 'bandwidth' })
+    app.mount(host)
+    await vi.waitFor(() => expect(host.querySelectorAll('input[placeholder="Unlimited"]')).toHaveLength(2))
+    const [up, down] = host.querySelectorAll('input[placeholder="Unlimited"]')
+    const save = host.querySelector('footer button')
+    expect(up.value).toBe('20')
+    up.value = ''
+    up.dispatchEvent(new Event('input'))
+    down.value = '1.5'
+    down.dispatchEvent(new Event('input'))
+    await nextTick()
+    expect(save.disabled).toBe(true)
+    down.value = '12'
+    down.dispatchEvent(new Event('input'))
+    await nextTick()
+    save.click()
+    await vi.waitFor(() => expect(mocks.apiFetch).toHaveBeenCalledWith('/api/settings', {
+      method: 'POST', body: JSON.stringify({ uploadMbps: null, downloadMbps: 12 }),
+    }))
+  })
+
   it('preserves manually expanded and collapsed groups across navigation and search', async () => {
     vi.useFakeTimers()
     const token = `header.${btoa(JSON.stringify({ amr: ['pam'], exp: Date.now() / 1000 + 600 }))}.signature`

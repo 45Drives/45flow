@@ -64,7 +64,7 @@ function requestBody() {
 }
 
 it('blocks conflicting limits and sends exact byte allowances on a free combined link', async () => {
-  mocks.apiFetch.mockImplementation(async url => url === '/api/projects' ? { supportsUploadLimits: true } : {})
+  mocks.apiFetch.mockImplementation(async url => url === '/api/projects' ? { supportsUploadLimits: true, supportsBandwidthLimits: true } : {})
   const { state, host } = await mountEditor({ premium: false, sharing: true, watermark: false })
   const [file, total] = host.querySelectorAll('input[placeholder="No link limit"]')
   file.value = '500 MB'
@@ -75,10 +75,19 @@ it('blocks conflicting limits and sends exact byte allowances on a free combined
   expect(state.canGenerate).toBe(false)
   total.value = '1.5 TB'
   total.dispatchEvent(new Event('input'))
+  const [up, down] = host.querySelectorAll('input[placeholder="Use server limit"]')
+  up.value = '0'
+  up.dispatchEvent(new Event('input'))
+  expect(state.canGenerate).toBe(false)
+  up.value = '8'
+  down.value = '25'
+  for (const input of [up, down]) input.dispatchEvent(new Event('input'))
   await state.generateLink()
+  expect(requestBody()).toMatchObject({ uploadMbps: 8, downloadMbps: 25 })
   expect(requestBody()).toMatchObject({ uploadFileBytes: 500000000, uploadTotalBytes: 1500000000000 })
   state.resetAll()
   expect(state.limitsDraft).toEqual({ file: '', total: '' })
+  expect(state.speeds).toEqual({ upload: '', download: '' })
 })
 
 it('restores never-expiring links and saved proxy choices after reset', async () => {

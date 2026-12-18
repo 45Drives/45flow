@@ -190,6 +190,9 @@
         <LinkEmailComposer ref="emailComposer" v-model="emailEnabled" :people="composerPeople" :email-off="egress.isOff('smtp')" :disabled="busy"
           @update:recipients="(v) => (emailRecipients = v)" @update:invalid="(v) => (emailInvalid = v)" />
 
+        <BandwidthEditor v-if="supportsBandwidth" v-model="speeds" :upload="false" download
+          :disabled="busy" :error="bandwidth.error" />
+
         <!-- ── Advanced Options (collapsible) ── -->
         <Disclosure v-if="hasMedia" v-slot="{ open }" as="div" class="border border-default rounded-lg bg-default" data-tour="qs-advanced">
           <DisclosureButton class="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left rounded-lg hover:bg-well/30 transition" data-tour="qs-advanced-btn">
@@ -420,6 +423,8 @@ import EmailInvitationPanel, { type InvitePerson } from './EmailInvitationPanel.
 import LinkEmailComposer from './LinkEmailComposer.vue'
 import { useEgressSwitches } from '../composables/useEgressSwitches'
 import VideoOptionsPanel from './VideoOptionsPanel.vue'
+import BandwidthEditor from './BandwidthEditor.vue'
+import { bandwidthDraft, parseBandwidth } from '../utils/bandwidth'
 import WatermarkCustomizer from './WatermarkCustomizer.vue'
 import WatermarkPreview from './WatermarkPreview.vue'
 import WatermarkImagePicker from './WatermarkImagePicker.vue'
@@ -460,10 +465,11 @@ const pickedProject = computed(() => projectOptions.value.find(p => p.id === pic
 const activeProject = computed<ProjectOption | null>(() => rawActiveProject.value || pickedProject.value)
 
 async function loadProjectOptions() {
-  if (rawActiveProject.value) return
   projectsLoading.value = true
   try {
     const data = await apiFetch('/api/projects')
+    supportsBandwidth.value = data?.supportsBandwidthLimits === true
+    if (rawActiveProject.value) return
     projectOptions.value = (data?.projects || [])
       .filter((p: any) => !p.is_disabled && !p.archived && p.root_dir)
       .map((p: any) => ({ id: Number(p.id), name: String(p.name), root_dir: String(p.root_dir) }))
@@ -865,7 +871,11 @@ const expiresSec = computed(() => {
   return raw * UNIT_TO_SECONDS[expiresUnit.value]
 })
 
+const supportsBandwidth = ref(false)
+const speeds = ref(bandwidthDraft())
+const bandwidth = computed(() => parseBandwidth(speeds.value))
 const canProceed = computed(() => {
+  if (bandwidth.value.error) return false
   if (textUsesRecipient.value && !usePersonalCopies.value) return false
   if (accessMode.value === 'open_password' && !password.value) return false
   if (accessMode.value === 'restricted' && !accessUsers.value.length && !accessGroups.value.length) return false
@@ -875,6 +885,7 @@ const canProceed = computed(() => {
 })
 
 const shareBlockReason = computed(() => {
+  if (bandwidth.value.error) return bandwidth.value.error
   if (textUsesRecipient.value && !usePersonalCopies.value) return 'Limit access to invited people or remove recipient variables.'
   if (!activeProject.value) return 'Choose a project.'
   if (!destFolder.value.trim()) return 'Choose a folder on the server.'
@@ -914,6 +925,8 @@ function resetWizard() {
   expiresUnit.value = 'days'
   linkTitle.value = ''
   linkDefaultsLoaded = false
+  supportsBandwidth.value = false
+  speeds.value = bandwidthDraft()
   usePublicBase.value = false
   accessMode.value = 'restricted'
   password.value = ''
@@ -1629,6 +1642,7 @@ async function startUploadAndShare() {
     uploadPhase.value = 'generating'
 
     const body: any = {
+      ...(supportsBandwidth.value ? { downloadMbps: bandwidth.value.body.downloadMbps } : {}),
       expiresInSeconds: expiresSec.value,
       projectBase: projectBase.value || undefined,
       baseMode: usePublicBase.value ? 'externalPreferred' : 'local',

@@ -85,7 +85,7 @@
                         </template>
 
                         <!-- Loading state: shown until settings arrive from the server -->
-                        <div v-if="!settingsLoaded && (activeSection === 'sharing' || activeSection === 'linkOptions' || activeSection === 'fileBrowsing')" class="flex flex-col items-center justify-center gap-3 py-12">
+                        <div v-if="!settingsLoaded && (activeSection === 'sharing' || activeSection === 'linkOptions' || activeSection === 'fileBrowsing' || activeSection === 'bandwidth')" class="flex flex-col items-center justify-center gap-3 py-12">
                             <template v-if="loadError">
                                 <FlowNotice tone="danger" title="Couldn't load settings">{{ loadError }}</FlowNotice>
                                 <button class="btn btn-secondary" type="button" :disabled="busy" @click="reload">Try again</button>
@@ -98,6 +98,12 @@
                                 <span class="text-sm text-muted">Loading settings…</span>
                             </template>
                         </div>
+
+                        <template v-if="activeSection === 'bandwidth' && settingsLoaded">
+                            <BandwidthEditor v-if="bandwidthSupported" v-model="speeds" server upload download
+                                :disabled="busy" :error="bandwidth.error" />
+                            <FlowNotice v-else tone="info">Update Houston Broadcaster to set bandwidth limits.</FlowNotice>
+                        </template>
 
                         <template v-if="activeSection === 'fileBrowsing' && settingsLoaded">
                             <div v-if="showFlowFolderDefault !== null" class="settings-group">
@@ -1283,6 +1289,8 @@ import SettingRow from "../SettingRow";
 import BrandingSettingsPanel from "../BrandingSettingsPanel.vue";
 import { useBrandingSettings } from "../../composables/useBrandingSettings";
 import { useApi } from "../../composables/useApi";
+import BandwidthEditor from '../BandwidthEditor.vue';
+import { bandwidthDraft, parseBandwidth } from '../../utils/bandwidth';
 import { DEFAULT_PROXY_QUALITY } from "../../composables/useLinkOptions";
 import AdminNetworksPanel from "../AdminNetworksPanel.vue";
 import AdminSmtpPanel from "../AdminSmtpPanel.vue";
@@ -1456,7 +1464,7 @@ const settingsTourSteps = computed<TourStep[]>(() => [
 ])
 
 // ── Section navigation ──────────────────────────────────────────────────
-type Section = SetupSection | 'sharing' | 'publicSharing' | 'app' | 'performance' | 'maintenance' | 'help' | 'certificate' | 'linkOptions' | 'branding' | 'health' | 'upgrade' | 'adminNetworks' | 'adminMail' | 'adminSecurity' | 'staffMfa' | 'fileBrowsing' | 'updates' | 'staffAlerts' | 'securityAlerts' | 'mailProblems' | 'outbound' | 'ownership';
+type Section = SetupSection | 'bandwidth' | 'sharing' | 'publicSharing' | 'app' | 'performance' | 'maintenance' | 'help' | 'certificate' | 'linkOptions' | 'branding' | 'health' | 'upgrade' | 'adminNetworks' | 'adminMail' | 'adminSecurity' | 'staffMfa' | 'fileBrowsing' | 'updates' | 'staffAlerts' | 'securityAlerts' | 'mailProblems' | 'outbound' | 'ownership';
 
 type SectionMeta = {
     label: string
@@ -1470,6 +1478,11 @@ type SectionMeta = {
 }
 
 const SECTION_META: Record<Section, SectionMeta> = {
+    bandwidth: {
+        label: 'Bandwidth', icon: SignalIcon, savable: true,
+        description: 'Limit the combined upload and download speeds for this server.',
+        keywords: 'upload download speed transfer limit network mbps',
+    },
     storage: { label: 'Storage', icon: ServerIcon, description: 'The storage root that contains every project folder.', keywords: 'root filesystem mount disk free space folder change' },
     staff: { label: 'Staff users', icon: ShieldCheckIcon, description: 'Choose which existing server users can administer 45Flow.', keywords: 'group membership local users staff access' },
     uploads: { label: 'Upload security', icon: BugAntIcon, description: 'Install a malware scanner and choose the upload scanning policy.', keywords: 'uploads clamav scanner install malware virus require skip' },
@@ -1630,7 +1643,7 @@ const navGroups = computed(() => {
             label: 'Server',
             items: [
                 item('updates'), item('health'),
-                ...(adminSession.value ? [item('storage'), item('fileBrowsing'), item('uploads'), item('adminSecurity'), item('outbound')] : []),
+                ...(adminSession.value ? [item('storage'), item('fileBrowsing'), item('bandwidth'), item('uploads'), item('adminSecurity'), item('outbound')] : []),
                 item('maintenance'),
             ],
         },
@@ -1905,6 +1918,9 @@ const SPEED_PROFILE_CHOICES = [
 ] as const;
 type SpeedProfile = typeof SPEED_PROFILE_CHOICES[number]['id'];
 const speedProfileSupported = ref(false);
+const bandwidthSupported = ref(false);
+const speeds = ref(bandwidthDraft());
+const bandwidth = computed(() => parseBandwidth(speeds.value));
 const transcodeSpeedProfile = ref<SpeedProfile>('balanced');
 const defaultExpiryValue = ref<number>(1);
 const defaultExpiryUnit = ref<'hours' | 'days' | 'weeks'>('days');
@@ -2515,6 +2531,7 @@ function coreSnapshot() {
         defaultLinkAccess.value, externalHttpsPort.value, externalAuto.value, externalBase.value.trim(),
         internalAuto.value, internalBase.value.trim(), defaultRestrictAccess.value, defaultAllowComments.value,
         defaultProxyQualities.value, transcodeSpeedProfile.value, defaultExpiryNever.value,
+        speeds.value,
         showFlowFolderDefault.value,
         defaultExpiryNever.value ? null : [defaultExpiryValue.value, defaultExpiryUnit.value],
     ]);
@@ -2652,6 +2669,7 @@ const internalPreview = computed(() => {
 const validationError = computed(() => {
     // Don't show validation errors until settings are loaded from server
     if (!settingsLoaded.value) return null;
+    if (activeSection.value === 'bandwidth') return bandwidth.value.error || null;
     if (watermarkError.value) return watermarkError.value;
 
     if (brandingDirty.value && branding.validationError.value) return branding.validationError.value;
@@ -2741,6 +2759,8 @@ async function reload() {
         proxyQualitiesSupported.value = "defaultProxyQualities" in data;
         defaultProxyQualities.value = Array.isArray(data.defaultProxyQualities) ? data.defaultProxyQualities : null;
         speedProfileSupported.value = "transcodeSpeedProfile" in data;
+        bandwidthSupported.value = 'uploadMbps' in data && 'downloadMbps' in data;
+        speeds.value = bandwidthDraft(data.uploadMbps, data.downloadMbps);
         transcodeSpeedProfile.value = SPEED_PROFILE_CHOICES.some(c => c.id === data.transcodeSpeedProfile)
             ? data.transcodeSpeedProfile : 'balanced';
         projectRoot.value = typeof data.projectRoot === "string" ? data.projectRoot : "";
@@ -2773,7 +2793,7 @@ async function save() {
     busy.value = true;
     savingSettings.value = true;
     try {
-        const payload: any = {
+        const payload: any = activeSection.value === 'bandwidth' ? bandwidth.value.body : {
             defaultLinkAccess: defaultLinkAccess.value,
             externalHttpsPort: externalHttpsPort.value,
 

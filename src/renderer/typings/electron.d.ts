@@ -47,6 +47,8 @@ export type LinkItem = {
   upload_file_bytes?: number | null
   upload_total_bytes?: number | null
   uploaded_bytes?: number
+  upload_mbps?: number | null
+  download_mbps?: number | null
   share_enabled?: boolean
   auto_share_uploads?: boolean
   auto_watermark_uploads?: boolean

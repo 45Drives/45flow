@@ -156,6 +156,7 @@ describe('LinkDetailsModal edit: Review and Upload switches', () => {
     const upload = {
       ...link, type: 'upload', share_enabled: false, upload_enabled: true, target: { dirRel: 'incoming' },
       upload_file_bytes: 2000000000, upload_total_bytes: 10000000000, uploaded_bytes: 500000000,
+      upload_mbps: 12, download_mbps: null,
     }
     host = document.createElement('div')
     document.body.appendChild(host)
@@ -168,6 +169,10 @@ describe('LinkDetailsModal edit: Review and Upload switches', () => {
     await flush()
     const [file, total] = modal.querySelectorAll('input[placeholder="No link limit"]')
     expect(file.value).toBe('2 GB')
+    const speed = modal.querySelector('input[placeholder="Use server limit"]')
+    expect(speed.value).toBe('12')
+    speed.value = ''
+    speed.dispatchEvent(new Event('input'))
     total.value = ''
     total.dispatchEvent(new Event('input'))
     await flush()
@@ -175,6 +180,7 @@ describe('LinkDetailsModal edit: Review and Upload switches', () => {
     await flush()
     const patch = mocks.apiFetch.mock.calls.find(([, options]) => options?.method === 'PATCH')
     expect(JSON.parse(patch[1].body)).toMatchObject({ uploadFileBytes: 2000000000, uploadTotalBytes: null })
+    expect(JSON.parse(patch[1].body)).toMatchObject({ uploadMbps: null })
   })
 
   it.each(['free', 'open', 'restricted'])('respects text watermark availability and save mode (%s)', async mode => {

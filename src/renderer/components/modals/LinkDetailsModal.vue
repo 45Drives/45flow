@@ -95,6 +95,13 @@
                 :email-off="egress.isOff('smtp')" />
             </template>
 
+            <template v-if="(hasUploadCapability && link?.upload_mbps) || (hasShareCapability && link?.download_mbps)">
+              <p class="flow-subhead">Bandwidth</p>
+              <div class="flow-group">
+                <DetailRow v-if="hasUploadCapability && link?.upload_mbps" label="Upload speed">{{ link.upload_mbps }} Mbps</DetailRow>
+                <DetailRow v-if="hasShareCapability && link?.download_mbps" label="Download speed">{{ link.download_mbps }} Mbps</DetailRow>
+              </div>
+            </template>
             <template v-if="hasShareCapability">
               <p class="flow-subhead">Shared files</p>
               <div class="flow-group">
@@ -498,6 +505,10 @@
                   </button>
                   <FlowSwitch :model-value="draftUploadEnabled" label="Upload" @update:model-value="setDraftUpload" />
                 </DetailRow>
+                <DetailRow v-if="supportsBandwidth && (draftUploadEnabled || draftShareEnabled)" label="Bandwidth" stacked>
+                  <BandwidthEditor v-model="speeds" :upload="draftUploadEnabled" :download="draftShareEnabled"
+                    :disabled="saving" :error="bandwidth.error" />
+                </DetailRow>
               </div>
               <FlowNotice v-if="!draftShareEnabled && !draftUploadEnabled" tone="danger" size="sm" class="mt-2">
                 Turn on Review, Upload or both.
@@ -870,6 +881,8 @@ import ForkVersionModal, { type ForkSource } from './ForkVersionModal.vue'
 import PathInput from '../PathInput.vue'
 import UploadSpecRulesEditor from '../UploadSpecRulesEditor.vue'
 import UploadLimitsEditor from '../UploadLimitsEditor.vue'
+import BandwidthEditor from '../BandwidthEditor.vue'
+import { bandwidthDraft, parseBandwidth } from '../../utils/bandwidth'
 import { limitText, parseUploadLimits, uploadLimitsDraft } from '../../utils/uploadLimits'
 import { describeSpecRules, hasAnySpecRule, withSpecDefaults, type UploadSpecRules } from '../../utils/uploadSpec'
 import LinkTranscodeStatus from '../LinkTranscodeStatus.vue'
@@ -1141,6 +1154,7 @@ const hasUnsavedChanges = computed(() => {
   if (approverDirty.value) return true
   if (uploadSpecDirty.value) return true
   if (limitsDirty.value) return true
+  if (bandwidthDirty.value) return true
   return false
 })
 
@@ -1152,6 +1166,7 @@ const capabilitiesSatisfied = computed(() => {
   if (draftShareEnabled.value && draftFilePaths.value.length === 0) return false
   // If upload is enabled, destination directory must be set
   if (uploadDirMissing.value) return false
+  if (bandwidth.value.error) return false
   if (draftUploadEnabled.value && limits.value.error) return false
   if (canEditUploadSpec.value && uploadSpecInvalid.value) return false
   return true
@@ -1177,6 +1192,13 @@ const draftUploadEnabled = ref(false)
 const draftShareEnabled = ref(true)
 const draftAutoShareUploads = ref(false)
 const limitsDraft = ref(uploadLimitsDraft())
+const supportsBandwidth = computed(() => props.link?.upload_mbps !== undefined && props.link.download_mbps !== undefined)
+const speeds = ref(bandwidthDraft())
+const bandwidth = computed(() => parseBandwidth(speeds.value, draftUploadEnabled.value, draftShareEnabled.value))
+const bandwidthDirty = computed(() => supportsBandwidth.value && (
+  (draftUploadEnabled.value && bandwidth.value.body.uploadMbps !== props.link?.upload_mbps) ||
+  (draftShareEnabled.value && bandwidth.value.body.downloadMbps !== props.link?.download_mbps)
+))
 const uploadedBytes = ref(props.link?.uploaded_bytes)
 const limits = computed(() => parseUploadLimits(limitsDraft.value))
 const limitsDirty = computed(() => draftUploadEnabled.value && props.link?.uploaded_bytes != null && (
@@ -2366,6 +2388,7 @@ const editProblems = computed<{ tab: EditTab; message: string }[]>(() => {
   if (!draftShareEnabled.value && !draftUploadEnabled.value) out.push({ tab: 'details', message: 'Turn on Review, Upload or both.' })
   if (draftShareEnabled.value && draftFilePaths.value.length === 0) out.push({ tab: 'files', message: 'Choose at least one file to share.' })
   if (uploadDirMissing.value) out.push({ tab: 'uploads', message: 'Choose a folder for uploads.' })
+  if (bandwidth.value.error) out.push({ tab: 'details', message: bandwidth.value.error })
   if (draftUploadEnabled.value && limits.value.error) out.push({ tab: 'uploads', message: limits.value.error })
   if (canEditUploadSpec.value && uploadSpecInvalid.value) out.push({ tab: 'uploads', message: 'Fix the file requirements.' })
   if (!accessSatisfied.value) out.push({ tab: 'access', message: 'Invite at least one client or team.' })
@@ -4256,6 +4279,7 @@ function beginEdit(tab: EditTab = 'details') {
   draftUploadEnabled.value = !!props.link.upload_enabled
   draftShareEnabled.value = !!props.link.share_enabled
   draftAutoShareUploads.value = !!props.link.auto_share_uploads
+  speeds.value = bandwidthDraft(props.link.upload_mbps, props.link.download_mbps)
   limitsDraft.value = uploadLimitsDraft(props.link)
   draftAutoWatermarkUploads.value = !!props.link.auto_watermark_uploads
   draftAutoTranscodeUploads.value = !!props.link.auto_transcode_uploads
@@ -4359,6 +4383,7 @@ function cancelEdit() {
   draftUploadEnabled.value = !!props.link?.upload_enabled
   draftShareEnabled.value = !!props.link?.share_enabled
   draftAutoShareUploads.value = !!props.link?.auto_share_uploads
+  speeds.value = bandwidthDraft(props.link?.upload_mbps, props.link?.download_mbps)
   limitsDraft.value = uploadLimitsDraft(props.link)
   draftAutoWatermarkUploads.value = !!props.link?.auto_watermark_uploads
   draftAutoTranscodeUploads.value = !!props.link?.auto_transcode_uploads
@@ -4386,7 +4411,7 @@ function onApplyFilePaths(paths: string[]) {
 }
 
 async function saveAll() {
-  if (!props.link) return
+  if (!props.link || bandwidth.value.error) return
 
   // Optional: prevent duplicate clicks
   if (saving.value) return
@@ -4584,7 +4609,7 @@ async function saveAll() {
           JSON.stringify([...(props.link.auto_transcode_proxy_qualities || [])].sort()))
     const projectChanged = (draftProjectId.value ?? null) !== ((props.link as any).project_id ?? null)
     const shouldUpdateDetailsCore =
-      limitsDirty.value ||
+      limitsDirty.value || bandwidthDirty.value ||
       titleChanged || notesChanged || accessModeChanged || allowCommentsChanged || authModeChanged || passwordChanged || capabilitiesChanged || autoShareChanged || autoWatermarkChanged || autoTranscodeChanged || projectChanged
     const shouldUpdateFiles = draftShareEnabled.value && filesDirty.value
     const shouldPatchMediaSettings = mediaSettingsDirty.value
@@ -4712,6 +4737,10 @@ async function saveAll() {
       }
 
       if (limitsDirty.value) Object.assign(body, limits.value.body)
+      if (bandwidthDirty.value) {
+        if (draftUploadEnabled.value) body.uploadMbps = bandwidth.value.body.uploadMbps
+        if (draftShareEnabled.value) body.downloadMbps = bandwidth.value.body.downloadMbps
+      }
 
       // Include autoShareUploads if it changed
       if (!!draftAutoShareUploads.value !== !!props.link.auto_share_uploads) {
@@ -5013,6 +5042,10 @@ async function saveAll() {
     }
     if (passwordWillSet) updatedPayload.passwordRequired = true
     if (passwordWillClear) updatedPayload.passwordRequired = false
+    if (bandwidthDirty.value) {
+      if (draftUploadEnabled.value) updatedPayload.upload_mbps = bandwidth.value.body.uploadMbps
+      if (draftShareEnabled.value) updatedPayload.download_mbps = bandwidth.value.body.downloadMbps
+    }
     if (limitsDirty.value) {
       updatedPayload.upload_file_bytes = limits.value.body.uploadFileBytes
       updatedPayload.upload_total_bytes = limits.value.body.uploadTotalBytes

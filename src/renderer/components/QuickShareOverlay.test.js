@@ -85,6 +85,19 @@ afterEach(() => {
 })
 
 describe('Quick Share preflight wiring', () => {
+  it('blocks a non-media share with an invalid download speed and resets it on the next drop', async () => {
+    mocks.apiFetch.mockResolvedValue({ supportsBandwidthLimits: true, defaultRestrictAccess: false })
+    await state.loadProjectOptions()
+    expect(state.supportsBandwidth).toBe(true)
+    state.speeds.download = '-10'
+    await state.startUploadAndShare()
+    expect(mocks.httpUploadStart).not.toHaveBeenCalled()
+    expect(state.shareBlockReason).toContain('Mbps')
+    state.resetWizard()
+    await nextTick()
+    expect(state.speeds.download).toBe('')
+  })
+
   it('does not upload the allowed PDF when another file is rejected', async () => {
     mocks.apiFetch.mockResolvedValue({
       ok: true, allAllowed: false,

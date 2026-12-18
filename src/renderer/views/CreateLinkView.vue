@@ -406,6 +406,11 @@
 							</div>
 						</section>
 
+						<section v-if="supportsBandwidth && linkKind" class="border-t border-default pt-3">
+							<h3 class="text-base font-semibold mb-2">Bandwidth</h3>
+							<BandwidthEditor v-model="speeds" :upload="opts.uploadEnabled.value" :download="opts.shareEnabled.value"
+								:disabled="loading" :error="bandwidth.error" />
+						</section>
 						<section v-if="opts.uploadEnabled.value && supportsUploadLimits" class="border-t border-default pt-3">
 							<h3 class="text-base font-semibold mb-2">Upload limits</h3>
 							<UploadLimitsEditor v-model="limitsDraft" :disabled="loading" :error="limits.error" />
@@ -565,6 +570,8 @@ import LinkEmailComposer from '../components/LinkEmailComposer.vue'
 import { useEgressSwitches } from '../composables/useEgressSwitches'
 import UploadSpecRulesEditor from '../components/UploadSpecRulesEditor.vue'
 import UploadLimitsEditor from '../components/UploadLimitsEditor.vue'
+import BandwidthEditor from '../components/BandwidthEditor.vue'
+import { bandwidthDraft, parseBandwidth } from '../utils/bandwidth'
 import { parseUploadLimits, uploadLimitsDraft } from '../utils/uploadLimits'
 import { hasAnySpecRule, type UploadSpecRules } from '../utils/uploadSpec'
 import EmailInvitationPanel, { type InvitePerson } from '../components/EmailInvitationPanel.vue'
@@ -642,6 +649,9 @@ const autoWatermarkUploads = ref(false)
 const autoTranscodeUploads = ref(true)
 const uploadSpecRules = ref<UploadSpecRules | null>(null)
 const supportsUploadLimits = ref(false)
+const supportsBandwidth = ref(false)
+const speeds = ref(bandwidthDraft())
+const bandwidth = computed(() => parseBandwidth(speeds.value, opts.uploadEnabled.value, opts.shareEnabled.value))
 const limitsDraft = ref(uploadLimitsDraft())
 const limits = computed(() => parseUploadLimits(limitsDraft.value))
 const uploadSpecInvalid = ref(false)
@@ -810,6 +820,7 @@ const linkKind = computed<'both' | 'share' | 'upload' | null>(() => {
 const canGenerate = computed(() => {
 	if (textUsesRecipient.value && (!personalCopies.value || watermarkUploads.value)) return false
 	if (!linkKind.value) return false
+	if (bandwidth.value.error) return false
 	if (opts.passwordRequired.value) return false
 	if (!opts.accessSatisfied.value) return false
 	if (opts.uploadEnabled.value && !uploadDest.value.trim()) return false
@@ -1149,11 +1160,13 @@ async function fetchProjects() {
 	try {
 		const data = await apiFetch('/api/projects')
 		supportsUploadLimits.value = data.supportsUploadLimits === true
+		supportsBandwidth.value = data.supportsBandwidthLimits === true
 		projects.value = data.projects || []
 	} catch {}
 }
 
 async function generateLink() {
+	if (bandwidth.value.error) return
 	if (opts.uploadEnabled.value && limits.value.error) return
 	if (opts.uploadEnabled.value && autoTranscodeUploads.value && autoTranscodeProxyQualities.value.length === 0) {
 		error.value = 'Select at least one proxy resolution for auto-transcode.'
@@ -1171,6 +1184,7 @@ async function generateLink() {
 
 		body.uploadEnabled = opts.uploadEnabled.value
 		body.shareEnabled = opts.shareEnabled.value
+		if (supportsBandwidth.value) Object.assign(body, bandwidth.value.body)
 
 		// Seed the default set when comments are on and the user never customised categories.
 		if (body.allowComments && !body.commentCategories) {
@@ -1536,6 +1550,7 @@ function resetAll() {
 	autoWatermarkUploads.value = false
 	uploadSpecRules.value = null
 	limitsDraft.value = uploadLimitsDraft()
+	speeds.value = bandwidthDraft()
 	uploadSpecInvalid.value = false
 	shareFiles.value = []
 	watermarkEnabled.value = false
