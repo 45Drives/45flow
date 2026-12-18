@@ -4,7 +4,7 @@
 			<div class="dashboard-top" :class="{ 'dashboard-top--project': activeProject }">
 				<div class="dashboard-intro">
 					<template v-if="activeProject">
-						<ProjectBackButton @click="backToProjects">Back to Projects</ProjectBackButton>
+						<ProjectBackButton dismiss @click="backToProjects">Back to Projects</ProjectBackButton>
 						<div class="flex items-center gap-2 min-w-0">
 							<h2 class="dashboard-title truncate">{{ activeProject.name }}</h2>
 							<span v-if="activeProject.archived" class="flow-chip flow-chip--muted text-xs shrink-0">Archived</span>
