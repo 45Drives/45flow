@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, nextTick } from 'vue'
 import AdminScannerPanel from './AdminScannerPanel.vue'
 import AdminEgressPanel from './AdminEgressPanel.vue'
+import AdminSecurityOverview from './AdminSecurityOverview.vue'
 
 const mocks = vi.hoisted(() => ({ apiFetch: vi.fn() }))
 vi.mock('../composables/useApi', () => ({ useApi: () => ({ apiFetch: mocks.apiFetch }) }))
@@ -41,6 +42,31 @@ const scannerReport = (engine = {}, stats = {}) => ({
             file: 'eicar.txt', source: 'upload_link', action: 'deleted_from_quarantine', linkId: 7 }],
         ...stats,
     },
+})
+
+describe('AdminSecurityOverview', () => {
+    it('distinguishes a stale reading, a warning and missing checks, then clears results on denied refresh', async () => {
+        mocks.apiFetch.mockResolvedValueOnce({
+            checkedAt: new Date(Date.now() - 360000).toISOString(),
+            sections: { certificate: { status: 'attention', lines: ['Certificate expired'] } },
+        }).mockRejectedValueOnce(new Error('Admin access required'))
+        await mount(AdminSecurityOverview)
+        expect(host.textContent).toContain('out of date')
+        expect(host.textContent).toContain('Certificate expired')
+        expect(host.querySelectorAll('.flow-chip--warning')).toHaveLength(1)
+        expect(host.textContent.match(/Unknown/g)).toHaveLength(7)
+        Array.from(host.querySelectorAll('button')).find(b => b.textContent.trim() === 'Refresh').click()
+        await flush()
+        expect(host.textContent).toContain('Admin access required')
+        expect(host.textContent).not.toContain('Certificate expired')
+    })
+
+    it('explains how to get the overview on older servers', async () => {
+        mocks.apiFetch.mockRejectedValueOnce({ status: 404 })
+        await mount(AdminSecurityOverview)
+        expect(host.textContent).toContain('Update Houston Broadcaster')
+        expect(host.querySelector('ul')).toBeNull()
+    })
 })
 
 describe('AdminScannerPanel', () => {

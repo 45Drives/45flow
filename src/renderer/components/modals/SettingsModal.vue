@@ -48,6 +48,9 @@
                         <UpdatesSettingsPanel v-if="activeSection === 'updates' && activeConnection"
                             :key="activeConnection.connectionId" :connection-id="activeConnection.connectionId"
                             @open-section="selectSection" />
+                        <AdminSecurityOverview v-if="activeSection === 'securityOverview' && adminSession && activeConnection"
+                            :key="activeConnection.connectionId" :connection-id="activeConnection.connectionId"
+                            @open-section="selectSection" @guide="openUserGuide('security-overview')" />
                         <AdminNetworksPanel v-if="activeSection === 'adminNetworks' && adminSession && activeConnection"
                             :key="activeConnection.connectionId" :connection-id="activeConnection.connectionId" />
                         <SetupSettingsPanel v-if="setupSection && adminSession && activeConnection"
@@ -513,7 +516,7 @@
                                     <button
                                         class="btn btn-secondary text-sm px-3 py-1"
                                         type="button"
-                                        @click="openUserGuide"
+                                        @click="openUserGuide()"
                                     >
                                         Open User Guide
                                     </button>
@@ -1301,6 +1304,7 @@ import TranscodeBackfillPanel from "../TranscodeBackfillPanel.vue";
 import PublicAddressSetup from "../PublicAddressSetup.vue";
 import AdminScannerPanel from "../AdminScannerPanel.vue";
 import AdminEgressPanel from "../AdminEgressPanel.vue";
+import AdminSecurityOverview from "../AdminSecurityOverview.vue";
 import AdminStaffMfaPanel from "../AdminStaffMfaPanel.vue";
 import AdminLoginLockoutsPanel from "../AdminLoginLockoutsPanel.vue";
 import AdminOwnershipInventoryPanel from "../AdminOwnershipInventoryPanel.vue";
@@ -1464,7 +1468,7 @@ const settingsTourSteps = computed<TourStep[]>(() => [
 ])
 
 // ── Section navigation ──────────────────────────────────────────────────
-type Section = SetupSection | 'bandwidth' | 'sharing' | 'publicSharing' | 'app' | 'performance' | 'maintenance' | 'help' | 'certificate' | 'linkOptions' | 'branding' | 'health' | 'upgrade' | 'adminNetworks' | 'adminMail' | 'adminSecurity' | 'staffMfa' | 'fileBrowsing' | 'updates' | 'staffAlerts' | 'securityAlerts' | 'mailProblems' | 'outbound' | 'ownership';
+type Section = SetupSection | 'securityOverview' | 'bandwidth' | 'sharing' | 'publicSharing' | 'app' | 'performance' | 'maintenance' | 'help' | 'certificate' | 'linkOptions' | 'branding' | 'health' | 'upgrade' | 'adminNetworks' | 'adminMail' | 'adminSecurity' | 'staffMfa' | 'fileBrowsing' | 'updates' | 'staffAlerts' | 'securityAlerts' | 'mailProblems' | 'outbound' | 'ownership';
 
 type SectionMeta = {
     label: string
@@ -1478,6 +1482,11 @@ type SectionMeta = {
 }
 
 const SECTION_META: Record<Section, SectionMeta> = {
+    securityOverview: {
+        label: 'Security overview', icon: ShieldCheckIcon,
+        description: 'Review this server’s protection and access settings. Checking them does not change them.',
+        keywords: 'security encryption privilege certificate mfa scanning outbound admin defaults',
+    },
     bandwidth: {
         label: 'Bandwidth', icon: SignalIcon, savable: true,
         description: 'Limit the combined upload and download speeds for this server.',
@@ -1643,7 +1652,7 @@ const navGroups = computed(() => {
             label: 'Server',
             items: [
                 item('updates'), item('health'),
-                ...(adminSession.value ? [item('storage'), item('fileBrowsing'), item('bandwidth'), item('uploads'), item('adminSecurity'), item('outbound')] : []),
+                ...(adminSession.value ? [item('securityOverview'), item('storage'), item('fileBrowsing'), item('bandwidth'), item('uploads'), item('adminSecurity'), item('outbound')] : []),
                 item('maintenance'),
             ],
         },
@@ -1737,8 +1746,8 @@ function replayTour(flag: OnboardingFlag) {
     }
 }
 
-function openUserGuide() {
-    window.open('https://github.com/45Drives/45flow/blob/main/docs/45Flow_User_Guide.md', '_blank', 'noopener,noreferrer');
+function openUserGuide(anchor = '') {
+    window.open('https://github.com/45Drives/45flow/blob/main/docs/45Flow_User_Guide.md' + (anchor ? `#${anchor}` : ''), '_blank', 'noopener,noreferrer');
 }
 
 async function openApiDocs() {

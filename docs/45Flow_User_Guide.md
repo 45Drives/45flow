@@ -758,7 +758,7 @@ Click the **Settings** (gear) icon in the top bar. Settings has a **Find a setti
 - **Sharing** — New link defaults, Share addresses, Internet sharing, HTTPS certificate, Branding *(Pro)*, and Watermarks *(administrators)*.
 - **People & access** — Two-step sign-in, plus Staff users, Admin networks and Content ownership for administrators.
 - **Email & alerts** *(administrators)* — Email (SMTP), Staff alerts, Security alerts and Email delivery.
-- **Server** — Updates, Server health and Maintenance. Administrators also see Storage, File browsing, Bandwidth, Upload security, Scanner status and Outbound connections.
+- **Server** — Updates, Server health and Maintenance. Administrators also see Security overview, Storage, File browsing, Bandwidth, Upload security, Scanner status and Outbound connections.
 - **This app** — Preferences and Video processing *(desktop app only)*.
 - **Help** (or **Pro & help**) — Help & tours, and **Go Pro** when the server is unlicensed, on a trial or in legacy mode.
 
@@ -767,6 +767,19 @@ Click the **Settings** (gear) icon in the top bar. Settings has a **Find a setti
 The group for the current page opens automatically. Groups you open stay open until you close them, including when you move to a page in another group. You can also search by a setting's name or purpose. On smaller screens, choose a page from the selector below search.
 
 Editable forms keep their save button in a fixed bottom bar, with *"You have unsaved changes"* when something is pending. Saving keeps Settings open. Closing Settings or changing pages with unsaved changes asks before discarding them. Preferences and outbound switches apply immediately and do not have a Save button. Explicit actions such as scans, test emails and security confirmations apply when you run them.
+
+### Security overview
+
+Administrators can open **Settings → Server → Security overview** to check the connected server without changing its configuration. Select **Refresh** after making changes or when the snapshot is more than five minutes old.
+
+**Review** flags a setting that deserves attention. **Unknown** means the server could not verify a reading. Neither an unmarked row nor the absence of warnings proves the server is secure.
+
+- **HTTPS and storage:** Check the certificate expiry and verify trust on a recipient's device. Confirm encryption for each storage location with the host administrator. HTTPS protects transfers, not stored files.
+- **Access and links:** Check two-step sign-in, administrator networks and new link defaults. Changing defaults does not alter existing links.
+- **Scanning and outbound calls:** Review scanner availability, signature age and skipped scans. Open **Outbound connections** to see each destination and control optional calls.
+- **Service privileges:** Ask the host administrator to investigate unexpected root privileges or capabilities before using the server for sensitive files.
+
+Use the button beside a reading to open its settings. If the overview is unavailable on an older server, update Houston Broadcaster first.
 
 ### Updates
 
