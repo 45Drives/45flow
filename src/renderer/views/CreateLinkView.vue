@@ -406,6 +406,11 @@
 							</div>
 						</section>
 
+						<section v-if="opts.uploadEnabled.value && supportsUploadLimits" class="border-t border-default pt-3">
+							<h3 class="text-base font-semibold mb-2">Upload limits</h3>
+							<UploadLimitsEditor v-model="limitsDraft" :disabled="loading" :error="limits.error" />
+						</section>
+
 						<!-- ══════ File requirements for uploads (Pro) ══════ -->
 						<section v-if="opts.uploadEnabled.value && isPremiumActive" class="border-t border-default pt-3" data-tour="create-link-upload-spec">
 							<h3 class="text-base font-semibold mb-2">File requirements</h3>
@@ -559,6 +564,8 @@ import CommonLinkControls from '../components/CommonLinkControls.vue'
 import LinkEmailComposer from '../components/LinkEmailComposer.vue'
 import { useEgressSwitches } from '../composables/useEgressSwitches'
 import UploadSpecRulesEditor from '../components/UploadSpecRulesEditor.vue'
+import UploadLimitsEditor from '../components/UploadLimitsEditor.vue'
+import { parseUploadLimits, uploadLimitsDraft } from '../utils/uploadLimits'
 import { hasAnySpecRule, type UploadSpecRules } from '../utils/uploadSpec'
 import EmailInvitationPanel, { type InvitePerson } from '../components/EmailInvitationPanel.vue'
 import LinkAccessMode from '../components/LinkAccessMode.vue'
@@ -634,6 +641,9 @@ const autoShareUploads = ref(false)
 const autoWatermarkUploads = ref(false)
 const autoTranscodeUploads = ref(false)
 const uploadSpecRules = ref<UploadSpecRules | null>(null)
+const supportsUploadLimits = ref(false)
+const limitsDraft = ref(uploadLimitsDraft())
+const limits = computed(() => parseUploadLimits(limitsDraft.value))
 const uploadSpecInvalid = ref(false)
 const autoTranscodeProxyQualities = ref<string[]>(['720p'])
 function toggleAutoTranscodeQuality(quality: string, checked: boolean) {
@@ -804,6 +814,7 @@ const canGenerate = computed(() => {
 	if (!opts.accessSatisfied.value) return false
 	if (opts.uploadEnabled.value && !uploadDest.value.trim()) return false
 	if (opts.uploadEnabled.value && uploadDestIsFilesystemRoot.value) return false
+	if (opts.uploadEnabled.value && limits.value.error) return false
 	if (opts.shareEnabled.value && shareFiles.value.length === 0) return false
 	if (emailInvalid.value.length) return false
 	if (opts.uploadEnabled.value && isPremiumActive.value && uploadSpecInvalid.value) return false
@@ -1137,11 +1148,13 @@ function resolveOutputsExist(action: 'overwrite' | 'keep' | 'cancel') {
 async function fetchProjects() {
 	try {
 		const data = await apiFetch('/api/projects')
+		supportsUploadLimits.value = data.supportsUploadLimits === true
 		projects.value = data.projects || []
 	} catch {}
 }
 
 async function generateLink() {
+	if (opts.uploadEnabled.value && limits.value.error) return
 	if (opts.uploadEnabled.value && autoTranscodeUploads.value && autoTranscodeProxyQualities.value.length === 0) {
 		error.value = 'Select at least one proxy resolution for auto-transcode.'
 		return
@@ -1165,6 +1178,7 @@ async function generateLink() {
 		}
 
 		if (opts.uploadEnabled.value && uploadDest.value.trim()) {
+			if (supportsUploadLimits.value) Object.assign(body, limits.value.body)
 			body.uploadDir = '/' + uploadDest.value.replace(/^\/+/, '')
 			body.autoShareUploads = autoShareUploads.value
 			body.autoWatermarkUploads = autoWatermarkUploads.value
@@ -1521,6 +1535,7 @@ function resetAll() {
 	autoShareUploads.value = false
 	autoWatermarkUploads.value = false
 	uploadSpecRules.value = null
+	limitsDraft.value = uploadLimitsDraft()
 	uploadSpecInvalid.value = false
 	shareFiles.value = []
 	watermarkEnabled.value = false

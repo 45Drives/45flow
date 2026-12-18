@@ -152,6 +152,31 @@ describe('LinkDetailsModal edit: Review and Upload switches', () => {
   const toggle = (name) => [...modal.querySelectorAll('[role="switch"]')].find(s => s.textContent.trim() === name)
   const selectedTab = () => modal.querySelector('[role="tablist"][aria-label="Edit link"] [aria-selected="true"]').textContent.trim()
 
+  it('shows usage and clears a link total without changing the per-file cap', async () => {
+    const upload = {
+      ...link, type: 'upload', share_enabled: false, upload_enabled: true, target: { dirRel: 'incoming' },
+      upload_file_bytes: 2000000000, upload_total_bytes: 10000000000, uploaded_bytes: 500000000,
+    }
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp(LinkDetailsModal, { modelValue: true, link: upload, apiFetch: mocks.apiFetch })
+    app.mount(host)
+    await flush()
+    modal = document.querySelector('.flow-modal__panel')
+    expect(modal.textContent).toContain('500 MB of 10 GB used')
+    button('Edit').click()
+    await flush()
+    const [file, total] = modal.querySelectorAll('input[placeholder="No link limit"]')
+    expect(file.value).toBe('2 GB')
+    total.value = ''
+    total.dispatchEvent(new Event('input'))
+    await flush()
+    button('Save & close').click()
+    await flush()
+    const patch = mocks.apiFetch.mock.calls.find(([, options]) => options?.method === 'PATCH')
+    expect(JSON.parse(patch[1].body)).toMatchObject({ uploadFileBytes: 2000000000, uploadTotalBytes: null })
+  })
+
   it.each(['free', 'open', 'restricted'])('respects text watermark availability and save mode (%s)', async mode => {
     mocks.premium = mode !== 'free'
     const access_mode = mode === 'restricted' ? 'restricted' : 'open'

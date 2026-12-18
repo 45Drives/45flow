@@ -14,6 +14,9 @@
 
 - **Share files via secure links** — Generate expiring, access-controlled links for viewing, downloading, and commenting on files
 - **Upload portals** — Create links that let external collaborators upload files directly to your server
+  - In **Upload limits**, set a maximum per file, a total for the link, or both. Use `500 MB`, `20 GB` or `1.5 TB` (decimal units). Blank fields add no limit. Server limits still apply.
+  - Everyone using a link shares its total. Each separate link has its own allowance. Completed uploads count even after deletion. In-progress uploads reserve space until completion, cancellation or expiry.
+  - On Free and Pro, open **Edit > Uploads** to change the limits. Lowering the total below current usage stops new uploads without removing existing files. These controls require a broadcaster with upload-limit support.
 - **Local uploads** — Transfer files from your workstation to the server with optional review copy generation and watermarking
   - Uploads may show 100% while the server finishes malware checks. Wait for the
     final result before closing the app; an unavailable scanner is not a passed scan.

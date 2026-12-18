@@ -63,6 +63,24 @@ function requestBody() {
   return call && JSON.parse(call[1].body)
 }
 
+it('blocks conflicting limits and sends exact byte allowances on a free combined link', async () => {
+  mocks.apiFetch.mockImplementation(async url => url === '/api/projects' ? { supportsUploadLimits: true } : {})
+  const { state, host } = await mountEditor({ premium: false, sharing: true, watermark: false })
+  const [file, total] = host.querySelectorAll('input[placeholder="No link limit"]')
+  file.value = '500 MB'
+  total.value = '0.4'
+  for (const input of [file, total]) input.dispatchEvent(new Event('input'))
+  await nextTick()
+  expect(host.textContent).toContain('cannot exceed the link total')
+  expect(state.canGenerate).toBe(false)
+  total.value = '1.5 TB'
+  total.dispatchEvent(new Event('input'))
+  await state.generateLink()
+  expect(requestBody()).toMatchObject({ uploadFileBytes: 500000000, uploadTotalBytes: 1500000000000 })
+  state.resetAll()
+  expect(state.limitsDraft).toEqual({ file: '', total: '' })
+})
+
 it('restores never-expiring links and saved proxy choices after reset', async () => {
   mocks.apiFetch.mockImplementation(async url => url === '/api/settings'
     ? { defaultExpirySeconds: null, defaultUseProxyFiles: true, defaultProxyQualities: ['1080p'],

@@ -44,6 +44,9 @@ export type LinkItem = {
   shareMode?: string | null
   thumbnailUrl?: string | null
   upload_enabled?: boolean
+  upload_file_bytes?: number | null
+  upload_total_bytes?: number | null
+  uploaded_bytes?: number
   share_enabled?: boolean
   auto_share_uploads?: boolean
   auto_watermark_uploads?: boolean

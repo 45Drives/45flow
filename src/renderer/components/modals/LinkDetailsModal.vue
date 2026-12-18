@@ -110,6 +110,10 @@
                 <DetailRow label="Saves to">
                   <code class="ld-path" :title="uploadDirectoryPath || undefined">{{ uploadDirectoryPath || 'Not set' }}</code>
                 </DetailRow>
+                <DetailRow v-if="link?.upload_file_bytes" label="Maximum per file">{{ limitText(link.upload_file_bytes) }}</DetailRow>
+                <DetailRow v-if="link?.upload_total_bytes" label="Link total">
+                  {{ limitText(uploadedBytes) || '0 B' }} of {{ limitText(link.upload_total_bytes) }} used
+                </DetailRow>
                 <template v-if="hasShareCapability">
                   <DetailRow label="Add uploads to shared files">{{ link?.auto_share_uploads ? 'On' : 'Off' }}</DetailRow>
                   <DetailRow label="Watermark uploads">{{ link?.auto_watermark_uploads ? 'On' : 'Off' }}</DetailRow>
@@ -590,6 +594,10 @@
                     Currently <code>{{ currentUploadDir || 'not set' }}</code>. Changes when you save.
                   </p>
                 </DetailRow>
+                <DetailRow v-if="link?.uploaded_bytes != null" label="Upload limits" stacked>
+                  <UploadLimitsEditor v-model="limitsDraft" :disabled="saving" :error="limits.error" />
+                  <p class="text-xs text-muted mt-2">Already uploaded: {{ limitText(uploadedBytes) || '0 B' }}</p>
+                </DetailRow>
                 <template v-if="draftShareEnabled">
                   <DetailRow label="Add uploads to shared files" description="Uploaded files appear in this link's shared files.">
                     <FlowSwitch v-model="draftAutoShareUploads" label="Add uploads to shared files" />
@@ -861,6 +869,8 @@ import CategoryManagementModal from './CategoryManagementModal.vue'
 import ForkVersionModal, { type ForkSource } from './ForkVersionModal.vue'
 import PathInput from '../PathInput.vue'
 import UploadSpecRulesEditor from '../UploadSpecRulesEditor.vue'
+import UploadLimitsEditor from '../UploadLimitsEditor.vue'
+import { limitText, parseUploadLimits, uploadLimitsDraft } from '../../utils/uploadLimits'
 import { describeSpecRules, hasAnySpecRule, withSpecDefaults, type UploadSpecRules } from '../../utils/uploadSpec'
 import LinkTranscodeStatus from '../LinkTranscodeStatus.vue'
 import LinkRecipientCopies from '../LinkRecipientCopies.vue'
@@ -1130,6 +1140,7 @@ const hasUnsavedChanges = computed(() => {
   if (accessEditsPending.value) return true
   if (approverDirty.value) return true
   if (uploadSpecDirty.value) return true
+  if (limitsDirty.value) return true
   return false
 })
 
@@ -1141,6 +1152,7 @@ const capabilitiesSatisfied = computed(() => {
   if (draftShareEnabled.value && draftFilePaths.value.length === 0) return false
   // If upload is enabled, destination directory must be set
   if (uploadDirMissing.value) return false
+  if (draftUploadEnabled.value && limits.value.error) return false
   if (canEditUploadSpec.value && uploadSpecInvalid.value) return false
   return true
 })
@@ -1164,6 +1176,13 @@ const draftPassword = ref('')
 const draftUploadEnabled = ref(false)
 const draftShareEnabled = ref(true)
 const draftAutoShareUploads = ref(false)
+const limitsDraft = ref(uploadLimitsDraft())
+const uploadedBytes = ref(props.link?.uploaded_bytes)
+const limits = computed(() => parseUploadLimits(limitsDraft.value))
+const limitsDirty = computed(() => draftUploadEnabled.value && props.link?.uploaded_bytes != null && (
+  limits.value.body.uploadFileBytes !== props.link.upload_file_bytes ||
+  limits.value.body.uploadTotalBytes !== props.link.upload_total_bytes
+))
 const draftAutoWatermarkUploads = ref(false)
 const draftAutoTranscodeUploads = ref(false)
 const draftAutoTranscodeProxyQualities = ref<string[]>(['720p'])
@@ -2347,6 +2366,7 @@ const editProblems = computed<{ tab: EditTab; message: string }[]>(() => {
   if (!draftShareEnabled.value && !draftUploadEnabled.value) out.push({ tab: 'details', message: 'Turn on Review, Upload or both.' })
   if (draftShareEnabled.value && draftFilePaths.value.length === 0) out.push({ tab: 'files', message: 'Choose at least one file to share.' })
   if (uploadDirMissing.value) out.push({ tab: 'uploads', message: 'Choose a folder for uploads.' })
+  if (draftUploadEnabled.value && limits.value.error) out.push({ tab: 'uploads', message: limits.value.error })
   if (canEditUploadSpec.value && uploadSpecInvalid.value) out.push({ tab: 'uploads', message: 'Fix the file requirements.' })
   if (!accessSatisfied.value) out.push({ tab: 'access', message: 'Invite at least one client or team.' })
   if (!passwordSatisfied.value) out.push({ tab: 'access', message: 'Enter a password.' })
@@ -4009,6 +4029,7 @@ async function deleteVersion(v: any) {
 
 async function fetchDetailsFor() {
   if (!props.link) return
+  uploadedBytes.value = props.link.uploaded_bytes
   supportsTextEdit.value = false
   detailsLoading.value = true
   files.value = []
@@ -4016,6 +4037,9 @@ async function fetchDetailsFor() {
   detailsToken.value = ''
   try {
     const resp = await props.apiFetch(`/api/links/${encodeURIComponent(String(props.link.id))}/details`)
+    if (resp?.link?.id === props.link?.id && typeof resp?.link?.uploaded_bytes === 'number') {
+      uploadedBytes.value = resp.link.uploaded_bytes
+    }
     assignMediaSettingsFromSource(resp?.link)
     assignMediaSettingsFromSource(resp?.settings)
     assignMediaSettingsFromSource(resp)
@@ -4232,6 +4256,7 @@ function beginEdit(tab: EditTab = 'details') {
   draftUploadEnabled.value = !!props.link.upload_enabled
   draftShareEnabled.value = !!props.link.share_enabled
   draftAutoShareUploads.value = !!props.link.auto_share_uploads
+  limitsDraft.value = uploadLimitsDraft(props.link)
   draftAutoWatermarkUploads.value = !!props.link.auto_watermark_uploads
   draftAutoTranscodeUploads.value = !!props.link.auto_transcode_uploads
   draftAutoTranscodeProxyQualities.value = props.link.auto_transcode_proxy_qualities?.length
@@ -4334,6 +4359,7 @@ function cancelEdit() {
   draftUploadEnabled.value = !!props.link?.upload_enabled
   draftShareEnabled.value = !!props.link?.share_enabled
   draftAutoShareUploads.value = !!props.link?.auto_share_uploads
+  limitsDraft.value = uploadLimitsDraft(props.link)
   draftAutoWatermarkUploads.value = !!props.link?.auto_watermark_uploads
   draftAutoTranscodeUploads.value = !!props.link?.auto_transcode_uploads
   draftAutoTranscodeProxyQualities.value = props.link?.auto_transcode_proxy_qualities?.length
@@ -4558,6 +4584,7 @@ async function saveAll() {
           JSON.stringify([...(props.link.auto_transcode_proxy_qualities || [])].sort()))
     const projectChanged = (draftProjectId.value ?? null) !== ((props.link as any).project_id ?? null)
     const shouldUpdateDetailsCore =
+      limitsDirty.value ||
       titleChanged || notesChanged || accessModeChanged || allowCommentsChanged || authModeChanged || passwordChanged || capabilitiesChanged || autoShareChanged || autoWatermarkChanged || autoTranscodeChanged || projectChanged
     const shouldUpdateFiles = draftShareEnabled.value && filesDirty.value
     const shouldPatchMediaSettings = mediaSettingsDirty.value
@@ -4683,6 +4710,8 @@ async function saveAll() {
         body.uploadEnabled = !!draftUploadEnabled.value
         body.shareEnabled = !!draftShareEnabled.value
       }
+
+      if (limitsDirty.value) Object.assign(body, limits.value.body)
 
       // Include autoShareUploads if it changed
       if (!!draftAutoShareUploads.value !== !!props.link.auto_share_uploads) {
@@ -4984,6 +5013,10 @@ async function saveAll() {
     }
     if (passwordWillSet) updatedPayload.passwordRequired = true
     if (passwordWillClear) updatedPayload.passwordRequired = false
+    if (limitsDirty.value) {
+      updatedPayload.upload_file_bytes = limits.value.body.uploadFileBytes
+      updatedPayload.upload_total_bytes = limits.value.body.uploadTotalBytes
+    }
     if (autoWatermarkChanged) updatedPayload.auto_watermark_uploads = markUploads
     if (shouldPatchMediaSettings) {
       updatedPayload.generateReviewProxy = !!draftGenerateReviewProxy.value
