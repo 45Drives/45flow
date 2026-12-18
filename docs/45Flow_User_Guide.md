@@ -1303,7 +1303,7 @@ The **QuickShare** feature provides the fastest way to create a share link. Drag
 1. **Drag Files:** From anywhere on your computer, drag one or more files onto 45Flow. The QuickShare screen opens.
 2. **Check the Destination:** Files go into the current project's folder. Outside a project, pick the project first. To use a subfolder, type a path or click **"Browse…"**.
 3. **Set Up the Link:** On the same screen, set the expiry, network, and who can open the link. Link title, proxy file qualities and watermark settings are under **Advanced Options**.
-4. **Share:** Click **"Upload & Share"** to upload, transcode, and generate a shareable link. If the button is unavailable, the line beside it says what's missing (for example, inviting a client to an invite-only link).
+4. **Share:** Click **"Upload & Share"** to upload the files and generate a shareable link. For server-side video processing, QuickShare queues streams and proxies when it creates the link, after all uploads finish. If the button is unavailable, the line beside it says what's missing (for example, inviting a client to an invite-only link).
 
 Documents and spreadsheets: Share Excel, OpenDocument, CSV, TSV, and Word files. Spreadsheets have a read-only grid preview; DOCX has a text preview. Legacy DOC files require downloading.
 

@@ -1547,7 +1547,10 @@ async function startUploadAndShare() {
       }
 
       // HTTP chunked upload
-      const enableWatermark = imageWatermarkActive.value && !!resolveWatermarkPathForIngest()
+      // The link queues server video work with the final watermark and qualities.
+      // Queuing at upload too can regenerate early files when a batch finishes.
+      const deferVideo = isVideo && !clientTranscoded
+      const enableWatermark = !deferVideo && imageWatermarkActive.value && !!resolveWatermarkPathForIngest()
       const { id: uploadId, done } = await electron.httpUploadStart(
         {
           src: f.path,
@@ -1555,9 +1558,9 @@ async function startUploadAndShare() {
           apiToken: connectionMeta.value.token || '',
           dest: destDir,
           clientTranscode: clientTranscoded,
-          proxy: wantsProxy.value,
+          proxy: !deferVideo && wantsProxy.value,
           proxyQualities: wantsProxy.value ? proxyQualities.value.slice() : undefined,
-          hls: hasVideo.value,
+          hls: !deferVideo && hasVideo.value,
           watermark: enableWatermark,
           watermarkFile: enableWatermark ? resolveWatermarkPathForIngest() : undefined,
           watermarkSettings: enableWatermark && isPremiumActive.value ? JSON.parse(JSON.stringify(watermarkSettings.value)) : undefined,

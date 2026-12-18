@@ -85,6 +85,28 @@ afterEach(() => {
 })
 
 describe('Quick Share preflight wiring', () => {
+  it('queues batch video work only at link creation, after all uploads finish', async () => {
+    const clips = ['early.mov', 'late.mov'].map(name => ({ name, path: `/local/${name}`, size: 100 }))
+    state.droppedFiles = clips
+    state.proxyQualities = ['720p', '1080p']
+    mocks.apiFetch.mockImplementation(async url => url === '/api/magic-link'
+      ? { viewUrl: 'https://server/link/test' }
+      : { ok: true, allAllowed: true, files: clips.map(f => ({ name: f.name, allowed: true })) })
+    mocks.httpUploadStart.mockImplementation(async ({ src }) => ({
+      id: src, done: Promise.resolve({ ok: true }),
+    }))
+    await state.startUploadAndShare()
+    expect(mocks.httpUploadStart).toHaveBeenCalledTimes(2)
+    for (const [opts] of mocks.httpUploadStart.mock.calls) {
+      expect(opts).toMatchObject({ hls: false, proxy: false, watermark: false })
+    }
+    const links = mocks.apiFetch.mock.calls.filter(([url]) => url === '/api/magic-link')
+    expect(links).toHaveLength(1)
+    expect(JSON.parse(links[0][1].body)).toMatchObject({
+      hls: true, generateReviewProxy: true, proxyQualities: ['720p', '1080p'],
+    })
+  })
+
   it('blocks a non-media share with an invalid download speed and resets it on the next drop', async () => {
     mocks.apiFetch.mockResolvedValue({ supportsBandwidthLimits: true, defaultRestrictAccess: false })
     await state.loadProjectOptions()
