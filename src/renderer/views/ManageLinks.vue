@@ -14,6 +14,7 @@
 				<span v-if="linkSummary.archived" class="flow-chip flow-chip--muted">
 					Archived {{ linkSummary.archived }}
 				</span>
+				<slot name="header-actions" />
 			</div>
 		</div>
 
@@ -2160,6 +2161,7 @@ function formatLocal(ts: unknown, opts: Intl.DateTimeFormatOptions) {
 .manage-metrics {
 	display: flex;
 	flex-wrap: wrap;
+	align-items: center;
 	gap: 0.4rem;
 }
 

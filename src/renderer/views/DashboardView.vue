@@ -176,11 +176,11 @@
 
 		<!-- ═══════════ Project Detail View (Links) ═══════════ -->
 		<div v-else class="dashboard-content-wrap" data-tour="manage-links">
-			<div class="flex justify-end mb-2 px-1">
-				<button class="btn btn-secondary" @click="startEditProject">Edit Project</button>
-			</div>
-
-			<ManageLinks :projectId="activeProject.id" :key="activeProject.id" :tourActive="tourShowDemoLinks"/>
+			<ManageLinks :projectId="activeProject.id" :key="activeProject.id" :tourActive="tourShowDemoLinks">
+				<template #header-actions>
+					<button class="btn btn-secondary" @click="startEditProject">Edit Project</button>
+				</template>
+			</ManageLinks>
 		</div>
 	</FlowCard>
 
