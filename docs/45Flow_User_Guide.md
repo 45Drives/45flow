@@ -782,7 +782,7 @@ Administrators can use **Check for server updates** to check the connected serve
 
 ### New Link Defaults
 
-Quick Share and Create Link start with these saved settings. You can still change them on each link. **Links never expire** sets the expiry to zero. With **Make proxy files** off, no downloadable proxy sizes are selected, but videos still get a browser stream.
+Quick Share and Create Link start with these saved settings. You can still change them on each link. **Links never expire** sets the expiry to zero. Proxy files are enabled by default. Clear the proxy sizes on an individual review link to skip downloadable copies and keep the browser stream.
 
 | Setting | Description |
 |---------|-------------|
@@ -790,8 +790,7 @@ Quick Share and Create Link start with these saved settings. You can still chang
 | **Invite-only links (recommended)** | New links start as **Only invited clients & teams**. Turn off to start them as **Anyone with the link**. |
 | **Allow comments on open links** | Let people comment on links that don't need a sign-in. |
 | **Links never expire** / **Expire after** | Turn off "never expire" to give new links an end date, in hours, days or weeks. |
-| **Make proxy files** | Create smaller copies of videos that stream smoothly in the browser. |
-| **Proxy sizes for uploads** | The proxy files the server makes for uploaded videos when the upload doesn't choose its own: **720p**, **1080p**, **Original**. |
+| **Proxy sizes for uploads** | Choose one or more default sizes: **720p**, **1080p**, or **Original**. If no sizes have been saved, new links start with **1080p**. |
 | **Server encoding** | How the server makes proxy files: **Faster** (sooner, slightly larger and softer files), **Balanced**, or **Higher quality** (takes longer). |
 | **Watermark videos** | Choose a default image (bottom-right in Community), or custom image placement or text in Pro. See [Watermark Settings](#watermark-settings--video-and-image-support). |
 

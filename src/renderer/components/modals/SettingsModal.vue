@@ -370,12 +370,8 @@
 
                             <p class="settings-subhead">Video</p>
                             <div class="settings-group">
-                                <SettingRow label="Make proxy files"
-                                    description="Create smaller copies of videos that stream smoothly in the browser.">
-                                    <FlowSwitch v-model="defaultUseProxyFiles" :disabled="busy" label="Make proxy files" />
-                                </SettingRow>
                                 <SettingRow v-if="proxyQualitiesSupported" label="Proxy sizes for uploads"
-                                    description="The proxy files the server makes for uploaded videos when the upload doesn't choose its own.">
+                                    description="Choose the default proxy sizes for new links and uploads. You can change them on each link.">
                                     <div class="flex items-center gap-3" role="group" aria-label="Proxy sizes for uploads">
                                         <label v-for="q in PROXY_QUALITY_CHOICES" :key="q" class="inline-flex items-center gap-1.5 text-sm cursor-pointer">
                                             <input type="checkbox" class="proxy-quality-checkbox" :value="q" :checked="effectiveProxyQualities.includes(q)"
@@ -1287,6 +1283,7 @@ import SettingRow from "../SettingRow";
 import BrandingSettingsPanel from "../BrandingSettingsPanel.vue";
 import { useBrandingSettings } from "../../composables/useBrandingSettings";
 import { useApi } from "../../composables/useApi";
+import { DEFAULT_PROXY_QUALITY } from "../../composables/useLinkOptions";
 import AdminNetworksPanel from "../AdminNetworksPanel.vue";
 import AdminSmtpPanel from "../AdminSmtpPanel.vue";
 import AdminStaffAlertsPanel from "../AdminStaffAlertsPanel.vue";
@@ -1887,14 +1884,13 @@ const savedExternalBase = ref("");
 
 const defaultRestrictAccess = ref(true);
 const defaultAllowComments = ref(true);
-const defaultUseProxyFiles = ref(false);
 const showFlowFolderDefault = ref<boolean | null>(null);
 const savedShowFlowFolderDefault = ref<boolean | null>(null);
-// Server-wide proxy sizes for uploads (null = never set; the server then makes 720p).
+// Server-wide proxy sizes for uploads (null = never set).
 const PROXY_QUALITY_CHOICES = ['720p', '1080p', 'original'] as const;
 const proxyQualitiesSupported = ref(false);
 const defaultProxyQualities = ref<string[] | null>(null);
-const effectiveProxyQualities = computed(() => defaultProxyQualities.value?.length ? defaultProxyQualities.value : ['720p']);
+const effectiveProxyQualities = computed(() => defaultProxyQualities.value?.length ? defaultProxyQualities.value : [DEFAULT_PROXY_QUALITY]);
 function toggleDefaultProxyQuality(q: string) {
     const current = effectiveProxyQualities.value;
     const next = current.includes(q) ? current.filter(x => x !== q) : [...current, q];
@@ -2518,7 +2514,7 @@ function coreSnapshot() {
     return JSON.stringify([
         defaultLinkAccess.value, externalHttpsPort.value, externalAuto.value, externalBase.value.trim(),
         internalAuto.value, internalBase.value.trim(), defaultRestrictAccess.value, defaultAllowComments.value,
-        defaultUseProxyFiles.value, defaultProxyQualities.value, transcodeSpeedProfile.value, defaultExpiryNever.value,
+        defaultProxyQualities.value, transcodeSpeedProfile.value, defaultExpiryNever.value,
         showFlowFolderDefault.value,
         defaultExpiryNever.value ? null : [defaultExpiryValue.value, defaultExpiryUnit.value],
     ]);
@@ -2741,8 +2737,6 @@ async function reload() {
 
         loadDefault(data);
         
-        defaultUseProxyFiles.value =
-            typeof data.defaultUseProxyFiles === "boolean" ? data.defaultUseProxyFiles : false;
         // Older servers don't send this field; keep the row hidden for them.
         proxyQualitiesSupported.value = "defaultProxyQualities" in data;
         defaultProxyQualities.value = Array.isArray(data.defaultProxyQualities) ? data.defaultProxyQualities : null;
@@ -2790,7 +2784,7 @@ async function save() {
             internalBase: internalAuto.value ? "auto" : (internalBase.value || "").trim(),
             defaultRestrictAccess: !!defaultRestrictAccess.value,
             defaultAllowComments: !!defaultAllowComments.value,
-            defaultUseProxyFiles: !!defaultUseProxyFiles.value,
+            defaultUseProxyFiles: true,
             ...(showFlowFolderDefault.value !== null && showFlowFolderDefault.value !== savedShowFlowFolderDefault.value
                 ? { showFlowFolderDefault: showFlowFolderDefault.value } : {}),
             ...(proxyQualitiesSupported.value && defaultProxyQualities.value ? { defaultProxyQualities: defaultProxyQualities.value } : {}),
@@ -2916,7 +2910,7 @@ async function save() {
             externalMode: externalAuto.value ? "auto" : "custom",
             defaultRestrictAccess: !!defaultRestrictAccess.value,
             defaultAllowComments: !!defaultAllowComments.value,
-            defaultUseProxyFiles: !!defaultUseProxyFiles.value,
+            defaultUseProxyFiles: true,
             defaultExpirySeconds: defaultExpiryNever.value ? 0 : computeDefaultExpirySec(),
             projectRoot: (projectRoot.value || "").trim() || null,
             forceProjectRoot: !!forceProjectRoot.value,

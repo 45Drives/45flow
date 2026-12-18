@@ -83,7 +83,7 @@ it('blocks conflicting limits and sends exact byte allowances on a free combined
 
 it('restores never-expiring links and saved proxy choices after reset', async () => {
   mocks.apiFetch.mockImplementation(async url => url === '/api/settings'
-    ? { defaultExpirySeconds: null, defaultUseProxyFiles: true, defaultProxyQualities: ['1080p'],
+    ? { defaultExpirySeconds: null, defaultUseProxyFiles: false, defaultProxyQualities: ['1080p'],
       defaultWatermarkText: { ...createDefaultTextLayer(), template: 'Draft' } } : {})
   const { state } = await mountEditor({ sharing: true, watermark: false })
   expect(state.opts.expiresSec.value).toBe(0)

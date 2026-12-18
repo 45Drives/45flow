@@ -395,7 +395,7 @@ import { pushNotification, Notification } from '@45drives/houston-common-ui'
 import { appLog } from '../composables/useLog'
 import { connectionMetaInjectionKey, currentServerInjectionKey } from '../keys/injection-keys'
 import { useApi } from '../composables/useApi'
-import { linkExpiryPreset, linkProxyDefaults } from '../composables/useLinkOptions'
+import { DEFAULT_PROXY_QUALITY, linkExpiryPreset, linkProxyDefaults } from '../composables/useLinkOptions'
 import { useExternalAddressReadiness, describeExternalAddressNotReady, describeExternalLinkCreateError, resolveCopyUrl } from '../composables/useExternalAddressReadiness'
 import { validateUploadBatch } from '../utils/uploadPreflight'
 import { findExistingUploads, checkExistingOutputs } from '../utils/existingUploads'
@@ -720,7 +720,7 @@ const showPassword = ref(false)
 const allowOpenComments = ref(true)
 const categoriesModalOpen = ref(false)
 const stagedCommentCategories = ref<Array<{ name: string; color: string | null }>>([])
-const proxyQualities = ref<string[]>(['original'])
+const proxyQualities = ref<string[]>([DEFAULT_PROXY_QUALITY])
 
 // Restricted users
 const userModalOpen = ref(false)
@@ -925,7 +925,7 @@ function resetWizard() {
   emailComposer.value?.reset()
   createdLinkEmails.value = []
   userModalOpen.value = false
-  proxyQualities.value = ['original']
+  proxyQualities.value = [DEFAULT_PROXY_QUALITY]
   watermarkEnabled.value = false
   watermarkFile.value = null
   selectedExistingWatermark.value = ''

@@ -124,6 +124,15 @@ describe('Quick Share preflight wiring', () => {
 })
 
 describe('Quick Share defaults', () => {
+  it('starts with 1080p when no sizes are saved and honors a saved 720p choice', async () => {
+    mocks.apiFetch.mockResolvedValue({ defaultProxyQualities: null })
+    await state.loadLinkDefaults()
+    expect(state.proxyQualities).toEqual(['1080p'])
+    mocks.apiFetch.mockResolvedValue({ defaultProxyQualities: ['720p'] })
+    await state.loadLinkDefaults()
+    expect(state.proxyQualities).toEqual(['720p'])
+  })
+
   it('applies expiry and proxy defaults on each drop, keeping video shareable without proxies', async () => {
     state.droppedFiles = [{ path: '/local/movie.mp4', name: 'movie.mp4', size: 100 }]
     mocks.apiFetch.mockResolvedValue({ defaultExpirySeconds: null, defaultUseProxyFiles: false,
@@ -132,6 +141,9 @@ describe('Quick Share defaults', () => {
     await nextTick()
     state.destFolder = '/uploads'
     expect(state.expiresSec).toBe(0)
+    expect(state.proxyQualities).toEqual(['720p', '1080p'])
+    state.proxyQualities = []
+    await nextTick()
     expect(state.proxyQualities).toEqual([])
     expect(state.canProceed).toBe(true)
 

@@ -84,16 +84,16 @@ export function linkExpiryPreset(seconds: unknown): [number, ExpiresUnit] {
 	return [Math.max(1, Math.round(seconds / UNIT_TO_SECONDS.hours)), 'hours']
 }
 
+export const DEFAULT_PROXY_QUALITY = '1080p'
+
 export interface LinkProxySettings {
-	defaultUseProxyFiles?: boolean
 	defaultProxyQualities?: string[] | null
 }
 
 export function linkProxyDefaults(settings: LinkProxySettings) {
-	const sizes = settings.defaultProxyQualities?.length ? settings.defaultProxyQualities : ['720p']
-	const share = settings.defaultUseProxyFiles ? sizes.slice() : []
+	const sizes = settings.defaultProxyQualities?.length ? settings.defaultProxyQualities : [DEFAULT_PROXY_QUALITY]
 	return {
-		share: settings.defaultUseProxyFiles === undefined ? ['original'] : share,
+		share: sizes.slice(),
 		uploads: sizes.slice(),
 	}
 }

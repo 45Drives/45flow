@@ -548,7 +548,7 @@ import { useRoute } from 'vue-router'
 import { Notification } from '@45drives/houston-common-ui'
 import { useApi } from '../composables/useApi'
 import { useResilientNav } from '../composables/useResilientNav'
-import { linkProxyDefaults, useLinkOptions, type LinkProxySettings } from '../composables/useLinkOptions'
+import { DEFAULT_PROXY_QUALITY, linkProxyDefaults, useLinkOptions, type LinkProxySettings } from '../composables/useLinkOptions'
 import { useExternalAddressReadiness, describeExternalAddressNotReady, describeExternalLinkCreateError, resolveCopyUrl } from '../composables/useExternalAddressReadiness'
 import { useHeader } from '../composables/useHeader'
 import { pushNotification } from '../composables/useNotificationQueue'
@@ -639,13 +639,13 @@ const uploadPickerKey = ref(0)
 const showUploadBrowser = ref(false)
 const autoShareUploads = ref(false)
 const autoWatermarkUploads = ref(false)
-const autoTranscodeUploads = ref(false)
+const autoTranscodeUploads = ref(true)
 const uploadSpecRules = ref<UploadSpecRules | null>(null)
 const supportsUploadLimits = ref(false)
 const limitsDraft = ref(uploadLimitsDraft())
 const limits = computed(() => parseUploadLimits(limitsDraft.value))
 const uploadSpecInvalid = ref(false)
-const autoTranscodeProxyQualities = ref<string[]>(['720p'])
+const autoTranscodeProxyQualities = ref<string[]>([DEFAULT_PROXY_QUALITY])
 function toggleAutoTranscodeQuality(quality: string, checked: boolean) {
 	const set = new Set(autoTranscodeProxyQualities.value)
 	if (checked) set.add(quality)
@@ -660,7 +660,7 @@ const fileBrowserBase = computed(() => selectedProject.value?.root_dir || config
 const showSelected = ref(false)
 
 // ── Video / Watermark ──
-const proxyQualities = ref<string[]>(['original'])
+const proxyQualities = ref<string[]>([DEFAULT_PROXY_QUALITY])
 const watermarkEnabled = ref(false)
 const watermarkFile = ref<{ path: string; name: string; size: number; dataUrl?: string | null } | null>(null)
 const selectedExistingWatermark = ref('')
@@ -677,7 +677,7 @@ let mediaDefaults: GlobalWatermarkFields & LinkProxySettings = {}
 function seedMediaDefaults() {
 	const proxies = linkProxyDefaults(mediaDefaults)
 	proxyQualities.value = proxies.share
-	autoTranscodeUploads.value = mediaDefaults.defaultUseProxyFiles === true
+	autoTranscodeUploads.value = true
 	autoTranscodeProxyQualities.value = proxies.uploads
 	const draft = readGlobalWatermark(mediaDefaults, isPremiumActive.value)
 	watermarkSettings.value = draft.settings
