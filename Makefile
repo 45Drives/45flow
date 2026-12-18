@@ -9,7 +9,7 @@
 #   make web-gate GATE=off REMOTE_HOST=...          let an unlicensed server serve /app (GATE=on restores Pro-only); restarts the Broadcaster
 
 REMOTE_USER ?= root
-REMOTE_HOST ?= 192.168.208.134
+REMOTE_HOST ?= 192.168.123.5
 REMOTE      := $(REMOTE_USER)@$(REMOTE_HOST)
 HTTPS_PORT  ?= 443
 
