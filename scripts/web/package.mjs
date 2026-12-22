@@ -15,6 +15,7 @@ import { WEB_ROOT, debControl, debFileName, rpmFileName, rpmSpec, tarFileName } 
 
 const run = (cmd, args, options = {}) => execFileSync(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', ...options })
 const have = (cmd) => { try { run('which', [cmd]); return true } catch { return false } }
+const postinst = path.join(root, 'packaging', 'web.postinst')
 
 function maintainerOf(pkg) {
   const a = pkg.author
@@ -47,6 +48,7 @@ function makeDeb(stage, file, { version, maintainer, epoch }) {
     // The files are the payload; DEBIAN carries the metadata. Dates follow SOURCE_DATE_EPOCH.
     run('find', [work, '-exec', 'touch', '-h', '-d', `@${epoch}`, '{}', '+'])
     fs.mkdirSync(path.join(work, 'DEBIAN'))
+    fs.writeFileSync(path.join(work, 'DEBIAN', 'postinst'), fs.readFileSync(postinst), { mode: 0o755 })
     fs.writeFileSync(path.join(work, 'DEBIAN', 'control'), debControl({ version, maintainer, installedSizeKb: dirSizeKb(stage) }))
     run('dpkg-deb', ['--root-owner-group', '-Zgzip', '--build', work, file])
   } finally {
@@ -59,6 +61,7 @@ function makeRpm(stage, file, { version, maintainer, date, epoch }) {
   try {
     for (const d of ['BUILD', 'RPMS', 'SOURCES', 'SPECS', 'SRPMS']) fs.mkdirSync(path.join(top, d))
     const spec = path.join(top, 'SPECS', '45flow-web.spec')
+    fs.copyFileSync(postinst, path.join(top, 'BUILD', 'web.postinst'))
     fs.writeFileSync(spec, rpmSpec({ version, maintainer, date }))
     run('rpmbuild', [
       '-bb', '--quiet', '--target', 'noarch',

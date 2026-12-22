@@ -41,10 +41,11 @@ describe('repository packaging', () => {
         const spec = read(`${base}/main.spec.j2`)
         expect(spec).toContain('BuildArch:      {{ architecture.rocky }}')
         expect(spec).toContain('make web-install DESTDIR=%{buildroot}')
-        expect(spec).toMatch(/^Requires:\s+houston-broadcaster$/m)
+        expect(spec).toMatch(/^Requires:\s+houston-broadcaster >= 2\.6\.0$/m)
+        expect(spec).toContain('%posttrans -f packaging/web.postinst')
       } else {
         expect(read(`${base}/control.j2`)).toContain(`Architecture: {{ architecture.${build.group} }}`)
-        expect(read(`${base}/control.j2`)).toMatch(/^Depends: houston-broadcaster$/m)
+        expect(read(`${base}/control.j2`)).toContain('Depends: houston-broadcaster (>= 2.6.0)')
         expect(read(`${base}/rules`)).toContain('include packaging/debian.rules')
         expect(read(`${base}/source/format`)).toContain('3.0 (native)')
         expect(read(`${base}/copyright.j2`)).toContain('GPL-3.0')
@@ -149,6 +150,28 @@ describe('repository packaging', () => {
       expect(error.stderr.toString()).toContain('Commit or stash changes')
     }
     expect(JSON.parse(fs.readFileSync(path.join(work, 'package.json'), 'utf8')).version).toBe(version)
+  })
+
+  it('queues registration after stock bootstrap, without waiting on the package lock or reconfiguring existing sites', () => {
+    work = fs.mkdtempSync(path.join(os.tmpdir(), '45flow-web-register-'))
+    const registry = path.join(work, 'apps.json')
+    const hook = read('packaging/web.postinst').replaceAll('/etc/45drives/houston-apps.json', registry)
+    const runner = path.join(work, 'systemd-run')
+    fs.writeFileSync(runner, '#!/bin/sh\nprintf "%s\\n" "$@"\n', { mode: 0o755 })
+    const install = (arg) => execFileSync('/bin/sh', ['-s', '--', arg], {
+      input: hook, encoding: 'utf8', env: { PATH: work }, stdio: 'pipe',
+    })
+    expect(install('abort-upgrade')).toBe('')
+    expect(install('1')).toContain('--no-block\n')
+    fs.writeFileSync(registry, '{"apps":["storage-wizard"]}')
+    const queued = install('configure')
+    expect(queued).toContain('--property=After=bootstrap-houston-broadcaster.service houston-broadcaster-host.socket')
+    expect(queued).toContain('{"action":"register-app","params":{"app":"45flow"}}')
+    expect(fs.readFileSync(registry, 'utf8')).toBe('{"apps":["storage-wizard"]}')
+    fs.writeFileSync(registry, '{"apps":["45flow"]}')
+    expect(install('configure')).toBe('')
+    fs.writeFileSync(registry, 'invalid')
+    expect(() => install('1')).toThrow()
   })
 
   it('stages only the built web tree with readable, non-writable permissions', () => {

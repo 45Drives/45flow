@@ -14,3 +14,7 @@ override_dh_auto_test:
 
 override_dh_auto_install:
 	$(MAKE) web-install DESTDIR=$(DESTROOT)
+
+override_dh_installdeb:
+	dh_installdeb
+	install -Dm 0755 packaging/web.postinst $(DESTROOT)/DEBIAN/postinst

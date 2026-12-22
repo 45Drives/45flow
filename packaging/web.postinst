@@ -1,0 +1,34 @@
+#!/bin/sh
+set -eu
+
+# dpkg also invokes postinst for rollback. RPM passes a package count.
+case "${1:-}" in
+    configure|[0-9]*) ;;
+    *) exit 0 ;;
+esac
+
+# Broadcaster can install the UI itself while holding the host operation lock.
+# Never queue another registration for an already configured server.
+if [ -f /etc/45drives/houston-apps.json ]; then
+    registered=$(/usr/bin/python3 -I -c '
+import json
+with open("/etc/45drives/houston-apps.json") as registry:
+    apps = json.load(registry)["apps"]
+if not isinstance(apps, list):
+    raise ValueError("Invalid Houston app registry")
+print("yes" if "45flow" in apps else "no")
+')
+    if [ "$registered" = yes ]; then exit 0; fi
+fi
+
+# Stock bootstrap may still be waiting for this transaction to release its lock.
+# Let the broker own registration, TLS, nginx, firewall and runtime activation.
+systemd-run --no-block --collect --unit=45flow-web-register \
+    --property='Requires=bootstrap-houston-broadcaster.service houston-broadcaster-host.socket' \
+    --property='After=bootstrap-houston-broadcaster.service houston-broadcaster-host.socket' \
+    /usr/bin/curl --silent --show-error --fail --max-time 60 --noproxy '*' \
+    --unix-socket /run/houston-broadcaster-host/admin.sock \
+    --header 'Content-Type: application/json' \
+    --data '{"action":"register-app","params":{"app":"45flow"}}' \
+    http://localhost/v1/host
+echo '45Flow setup queued. Follow with: journalctl -f -u 45flow-web-register -u houston-broadcaster-host'

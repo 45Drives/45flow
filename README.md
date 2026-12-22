@@ -179,6 +179,21 @@ Yarn applies declaration-only Electron and Monet compatibility patches from
 `package.json` and `yarn.lock`, and refresh them when updating the patched versions.
 The shared UI workspace's older checker is for that library, not the renderer.
 
+### Install the web app on a server
+
+Run `dnf install 45flow-web` or `apt install 45flow-web` as root on a systemd
+host with the 45Drives repository enabled. The package requires Houston
+Broadcaster 2.6.0 or newer. Installing Broadcaster alone keeps a fresh server
+in discovery mode.
+
+The package queues 45Flow registration after Broadcaster's initial setup.
+Setup continues after the package manager exits. Follow progress with
+`journalctl -f -u bootstrap-houston-broadcaster -u 45flow-web-register -u houston-broadcaster-host`.
+Once bootstrap completes, open `https://<server-ip>/app/` from an allowed
+admin network. Fresh servers use a self-signed certificate and redirect HTTP
+to HTTPS. The web app still requires Pro; unlicensed servers show the upgrade
+page. Upgrades skip registration when 45Flow is already registered.
+
 ### Local server for the web app
 
 To run the web app against a real backend on your machine, clone
