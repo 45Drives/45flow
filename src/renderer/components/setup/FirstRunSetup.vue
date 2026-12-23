@@ -9,7 +9,8 @@
     <FlowNotice v-if="showTour && !toursDisabled && !restarting" tone="info" size="sm" live class="mb-3">{{ steps[step].tip }}</FlowNotice>
     <SetupSettingsPanel v-if="panel" :key="panel" ref="settingsPanel" :section="panel" :connection-id="connectionId" :initial-status="localStatus" wizard
       @refreshed="updated" @restarting="restartChanged" @can-continue="storageCanContinue = $event" />
-    <ShareSetupPanel v-else-if="step === 2" :status="localStatus" :connection-id="connectionId" @refreshed="updated" />
+    <ShareSetupPanel v-else-if="step === 2" ref="sharingPanel" wizard :status="localStatus" :connection-id="connectionId"
+      @refreshed="updated" @busy="sharingBusy = $event" />
     <AdminSmtpPanel v-else-if="step === 3" :key="connectionId" :connection-id="connectionId || ''" />
     <template v-else-if="step === 4">
       <p v-if="hasExistingProjects" class="text-sm text-muted mb-4">Project folders and files are kept, even when removing a project.</p>
@@ -45,9 +46,9 @@
         Current storage: <code v-if="localStatus.storageRoot?.configured">{{ localStatus.storageRoot.path }}</code><span v-else>Not configured</span>
       </p>
       <FlowButton v-if="step === 4" class="mr-auto" :disabled="loadingProjects" @click="loadProjects">Refresh projects</FlowButton>
-      <FlowButton :disabled="step === 0 || restarting" @click="step--">Back</FlowButton>
-      <FlowButton v-if="step > 0 && step < 4" :disabled="restarting" @click="advance">Skip for now</FlowButton>
-      <FlowButton v-if="step < 4" variant="primary" :disabled="restarting || continuing || (step === 0 && !storageCanContinue)" @click="advance">Next</FlowButton>
+      <FlowButton :disabled="step === 0 || restarting || sharingBusy" @click="back">Back</FlowButton>
+      <FlowButton v-if="step > 0 && step < 4" :disabled="restarting || sharingBusy" @click="advance">Skip for now</FlowButton>
+      <FlowButton v-if="step < 4" variant="primary" :disabled="restarting || sharingBusy || continuing || (step === 0 && !storageCanContinue)" @click="advance">Next</FlowButton>
       <FlowButton v-else-if="projectCreated" variant="primary" :disabled="loadingProjects" @click="advance">Finish setup</FlowButton>
     </template>
     <CreateProjectModal v-if="creatingProject" v-model="creatingProject" :storage-root="localStatus.storageRoot?.path" :connection-id="connectionId" @created="created" />
@@ -103,6 +104,8 @@ const step = ref(props.status.storageRoot?.configured && !rootStillPending && Nu
 const stepHeading = ref<HTMLElement | null>(null)
 const localStatus = ref(props.status)
 const settingsPanel = ref<InstanceType<typeof SetupSettingsPanel> | null>(null)
+const sharingPanel = ref<InstanceType<typeof ShareSetupPanel> | null>(null)
+const sharingBusy = ref(false)
 const storageCanContinue = ref(false)
 const continuing = ref(false)
 const restarting = ref(false)
@@ -133,7 +136,8 @@ function restartChanged(value: boolean) {
 }
 function updated(status: SetupStatus) { localStatus.value = status; emit('refreshed', status) }
 async function advance() {
-  if (restarting.value || continuing.value) return
+  if (restarting.value || continuing.value || sharingBusy.value) return
+  if (step.value === 2 && !await sharingPanel.value?.prepareContinue()) return
   if (step.value === 0) {
     if (!storageCanContinue.value || !settingsPanel.value) return
     continuing.value = true
@@ -144,6 +148,11 @@ async function advance() {
     if (projectCreated.value && !loadingProjects.value) emit('complete', true)
   }
   else step.value++
+}
+async function back() {
+  if (restarting.value || sharingBusy.value || step.value === 0) return
+  if (step.value === 2 && !await sharingPanel.value?.prepareContinue()) return
+  step.value--
 }
 async function loadProjects() {
   if (loadingProjects.value) return

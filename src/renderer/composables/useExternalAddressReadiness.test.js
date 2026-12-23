@@ -11,7 +11,7 @@ describe('describeExternalLinkCreateError', () => {
       code: 'external_address_not_ready: missing_hostname',
     })
     const msg = describeExternalLinkCreateError(err)
-    expect(msg).toContain('Settings → Share addresses')
+    expect(msg).toContain('Settings → Internet sharing')
     expect(msg).toContain('choose Local Network')
     expect(msg).not.toContain('external_address_not_ready')
   })

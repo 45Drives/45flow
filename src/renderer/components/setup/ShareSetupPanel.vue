@@ -1,18 +1,36 @@
 <template>
   <section ref="root" class="space-y-4" data-testid="share-setup">
-    <p class="text-sm text-muted">
+    <FlowNotice :tone="readiness?.ready ? 'success' : savedHost ? 'warning' : 'info'" size="sm"
+      :title="readiness?.ready ? 'Internet sharing is ready' : savedHost ? 'Internet sharing needs attention' : 'Local network sharing is available'"
+      data-testid="sharing-summary">
+      <p v-if="readiness?.ready" class="break-all font-mono text-xs">{{ readiness.base || savedBase }}</p>
+      <p v-else-if="savedHost">{{ describeExternalAddressNotReady(readiness?.reason) }}</p>
+      <p v-else>Set up an internet address below to share with people outside your network.</p>
+      <template #actions>
+        <FlowButton size="sm" :disabled="busy || checking" :loading="checking" @click="checkConnection">Check connection</FlowButton>
+      </template>
+    </FlowNotice>
+    <p v-if="wizard" class="text-sm text-muted">
       How should people outside your office open share links? You can skip this and set it up later in
-      Settings → Share addresses.
+      Settings → Internet sharing.
     </p>
+    <FlowNotice v-if="disabled" tone="info" size="sm">Save or discard your advanced changes before continuing setup.</FlowNotice>
 
     <FlowNotice v-if="savedIsIp" tone="warning" size="sm" data-testid="raw-ip-warning">
       Share links currently use the IP address <span class="font-mono">{{ savedHost }}</span>. Internet links need a
       domain name, so choose an option below to fix this.
     </FlowNotice>
 
+    <details class="sharing-step" :open="openStep === 'address'" data-step="address">
+      <summary @click.prevent="toggleStep('address')">
+        <span>1. Choose your address</span>
+        <span class="sharing-step-reading">{{ hostname || modeReading }}</span>
+        <ChevronDownIcon class="sharing-step-caret" aria-hidden="true" />
+      </summary>
+    <div class="sharing-step-body">
     <div class="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="How people reach share links">
       <label v-for="opt in OPTIONS" :key="opt.id" :class="optionClass(opt.id)" :data-testid="`share-option-${opt.id}`">
-        <input type="radio" name="share-setup-mode" :value="opt.id" :checked="mode === opt.id" :disabled="busy"
+        <input type="radio" :name="`share-setup-mode-${instanceId}`" :value="opt.id" :checked="mode === opt.id" :disabled="busy"
           class="mt-1" @change="choose(opt.id)" />
         <span class="min-w-0">
           <span class="flex items-center gap-2 text-sm font-semibold">
@@ -25,13 +43,13 @@
 
     <!-- Office network only -->
     <FlowNotice v-if="mode === 'lan'" tone="info" size="sm" data-testid="share-lan">
-      Share links will work for people on your office network. Nothing else to set up. Click Next.
+      Local Network links work for people on your network or VPN. Nothing else to set up.
+      <template v-if="wizard"> Click Next.</template>
       <template v-if="savedHost && !savedIsIp">
         Internet links keep using <span class="font-mono">{{ savedHost }}</span>.
       </template>
     </FlowNotice>
 
-    <!-- Own domain / No-IP: this server answers directly -->
     <div v-if="mode === 'domain' || mode === 'noip'" class="space-y-3" data-testid="share-direct">
       <FlowField v-if="mode === 'domain'" label="Your domain name" :error="inputProblem(domainInput)"
         help="A name you own, such as share.yourcompany.com. You add it where you bought the domain.">
@@ -42,10 +60,33 @@
         </template>
       </FlowField>
 
-      <NoipHostnameForm v-show="mode === 'noip'" :connection-id="connectionId" @status="onNoipStatus" />
+      <NoipHostnameForm v-show="mode === 'noip'" :connection-id="connectionId" :disabled="busy"
+        @status="onNoipStatus" @busy="noipBusy = $event" @dirty="noipDirty = $event" />
+    </div>
+    <FlowField v-if="mode === 'gateway'" label="Gateway domain name" :error="inputProblem(gatewayInput)"
+      help="The name recipients will see, such as share.yourcompany.com.">
+      <template #default="{ id, describedBy }">
+        <input :id="id" v-model.trim="gatewayInput" type="text" placeholder="share.yourcompany.com" autocomplete="off"
+          spellcheck="false" :aria-describedby="describedBy" :disabled="busy"
+          class="input-textlike w-full max-w-md rounded border border-default px-3 py-2 text-sm" data-testid="gateway-input" />
+      </template>
+    </FlowField>
+    <FlowButton v-if="mode !== 'lan'" size="sm" :disabled="!hostname || busy || noipDirty" @click="openStep = 'connection'">
+      Continue to connection
+    </FlowButton>
+    </div>
+    </details>
 
-      <template v-if="hostname">
-        <div class="rounded-lg border border-default p-3 space-y-2 text-sm" data-testid="direct-instructions">
+    <details v-if="mode !== 'lan'" class="sharing-step" :open="openStep === 'connection'" data-step="connection">
+      <summary @click.prevent="toggleStep('connection')">
+        <span>2. Check the connection</span>
+        <span class="sharing-step-reading">{{ connectionReading }}</span>
+        <ChevronDownIcon class="sharing-step-caret" aria-hidden="true" />
+      </summary>
+      <div class="sharing-step-body">
+      <p v-if="!hostname" class="text-sm text-muted">Choose an address in step 1 first.</p>
+      <template v-else-if="mode === 'domain' || mode === 'noip'">
+        <div class="space-y-2 text-sm" data-testid="direct-instructions">
           <p v-if="mode === 'domain'">
             <b>1. Point the name at this server.</b> At your domain provider, add this record:
           </p>
@@ -64,29 +105,15 @@
           </p>
         </div>
 
-        <CheckList :checks="checks" :checking="checking" :unavailable="preflightUnavailable" />
-
-        <FlowField label="Contact email" help="Let's Encrypt sends certificate expiry notices here.">
-          <template #default="{ id, describedBy }">
-            <input :id="id" v-model.trim="email" type="email" autocomplete="email" placeholder="you@yourcompany.com"
-              :aria-describedby="describedBy" :disabled="busy"
-              class="input-textlike w-full max-w-md rounded border border-default px-3 py-2 text-sm" data-testid="email-input" />
-          </template>
-        </FlowField>
-
+        <CheckList :checks="connectionChecks" :checking="checking" :unavailable="preflightUnavailable" />
         <div class="flex flex-wrap gap-2">
-          <FlowButton variant="primary" :disabled="!canFinishDirect" :loading="activity === 'finish'"
-            loading-text="Setting up…" data-testid="finish-direct" @click="finishDirect">
-            Finish setup
-          </FlowButton>
           <FlowButton :disabled="busy || checking" :loading="activity === 'probe'" loading-text="Checking…"
             data-testid="check-again" @click="runPreflight(true)">
             Check again
           </FlowButton>
+          <FlowButton :disabled="busy || !hostname" @click="openStep = 'https'">Continue to HTTPS</FlowButton>
         </div>
-        <p v-if="!canFinishDirect && !busy && finishHint" class="text-xs text-muted" data-testid="finish-hint">{{ finishHint }}</p>
       </template>
-    </div>
 
     <!-- Gateway / reverse proxy -->
     <div v-if="mode === 'gateway'" class="space-y-3" data-testid="share-gateway">
@@ -95,14 +122,6 @@
         encrypted tunnel, so your office IP never appears and your router needs no open ports. It takes some Linux
         work; the steps below give you every command, ready to copy.
       </p>
-
-      <FlowField label="Gateway domain name" :error="inputProblem(gatewayInput)" help="The name recipients will see, such as share.yourcompany.com.">
-        <template #default="{ id, describedBy }">
-          <input :id="id" v-model.trim="gatewayInput" type="text" placeholder="share.yourcompany.com" autocomplete="off"
-            spellcheck="false" :aria-describedby="describedBy" :disabled="busy"
-            class="input-textlike w-full max-w-md rounded border border-default px-3 py-2 text-sm" data-testid="gateway-input" />
-        </template>
-      </FlowField>
 
       <details class="rounded-lg border border-default p-3 text-sm" data-testid="gateway-steps">
         <summary class="cursor-pointer font-medium">Show the setup steps and commands</summary>
@@ -154,6 +173,39 @@
         </FlowButton>
       </div>
     </div>
+        </div>
+      </details>
+
+      <details v-if="mode === 'domain' || mode === 'noip'" class="sharing-step" :open="openStep === 'https'" data-step="https">
+        <summary @click.prevent="toggleStep('https')">
+          <span>3. Secure and enable sharing</span>
+          <span class="sharing-step-reading">{{ httpsReading }}</span>
+          <ChevronDownIcon class="sharing-step-caret" aria-hidden="true" />
+        </summary>
+        <div class="sharing-step-body">
+          <p v-if="!hostname" class="text-sm text-muted">Choose an address in step 1 first.</p>
+          <template v-else>
+            <p class="text-sm text-muted">
+              {{ certAlreadyTrusted ? 'A trusted certificate is already installed for this address.' : "45Flow gets a free Let's Encrypt certificate, then saves this address for internet links." }}
+            </p>
+            <dl v-if="certificate?.certDomain === hostname && certificate?.certExpiry" class="text-sm space-y-1">
+              <div class="flex flex-wrap justify-between gap-2"><dt>Certificate expires</dt><dd>{{ formatExpiry(certificate.certExpiry) }}</dd></div>
+              <div class="flex flex-wrap justify-between gap-2"><dt>Automatic renewal</dt><dd>{{ certificate.renewalTimerActive ? 'Active' : 'Not active' }}</dd></div>
+            </dl>
+            <FlowField v-if="!certAlreadyTrusted" label="Contact email" help="Let's Encrypt sends certificate expiry notices here.">
+              <template #default="{ id, describedBy }">
+                <input :id="id" v-model.trim="email" type="email" autocomplete="email" placeholder="you@yourcompany.com"
+                  :aria-describedby="describedBy" :disabled="busy"
+                  class="input-textlike w-full max-w-md rounded border border-default px-3 py-2 text-sm" data-testid="email-input" />
+              </template>
+            </FlowField>
+            <CheckList :checks="checks.filter(c => c.id === 'certificate')" :checking="checking" :unavailable="false" />
+            <FlowButton variant="primary" :disabled="!canFinishDirect" :loading="activity === 'finish'"
+              loading-text="Setting up…" data-testid="finish-direct" @click="finishDirect">Finish setup</FlowButton>
+            <p v-if="!canFinishDirect && !busy && finishHint" class="text-xs text-muted" data-testid="finish-hint">{{ finishHint }}</p>
+          </template>
+        </div>
+      </details>
 
     <p v-if="progress" class="flex items-center gap-2 text-sm text-muted" role="status" aria-live="polite">
       <ArrowPathIcon class="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
@@ -162,6 +214,19 @@
     <FlowNotice v-if="error" tone="danger" size="sm" live data-testid="share-error">{{ error }}</FlowNotice>
     <FlowNotice v-if="done" tone="success" size="sm" live data-testid="share-done">{{ done }}</FlowNotice>
     <FlowNotice v-if="notReady" tone="warning" size="sm" live data-testid="share-not-ready">{{ notReady }}</FlowNotice>
+    <details class="sharing-step" :open="openStep === 'advanced'" data-step="advanced">
+      <summary @click.prevent="toggleStep('advanced')">
+        <span>Advanced</span>
+        <span class="sharing-step-reading">Local network, ports &amp; repairs</span>
+        <ChevronDownIcon class="sharing-step-caret" aria-hidden="true" />
+      </summary>
+      <div class="sharing-step-body">
+        <slot name="advanced" />
+        <SharingDiagnostics v-if="openStep === 'advanced'" :connection-id="connectionId" :disabled="busy"
+          :has-trusted-certificate="certificate?.certMode === 'letsencrypt'"
+          @busy="diagnosticsBusy = $event" @changed="refreshAfterRepair" />
+      </div>
+    </details>
   </section>
 </template>
 
@@ -170,17 +235,19 @@
 // the admin's own domain, a No-IP hostname, or a share-only gateway.
 // The server runs the checks (preflight), gets the certificate and stays
 // authoritative on readiness; this panel turns the steps into plain words.
-import { computed, defineComponent, h, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { ArrowPathIcon } from '@heroicons/vue/24/outline'
+import { computed, defineComponent, h, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { ArrowPathIcon, ChevronDownIcon } from '@heroicons/vue/24/outline'
 import { useApi } from '../../composables/useApi'
 import type { SetupStatus } from '../../composables/useSetupStatus'
-import { useExternalAddressReadiness, describeExternalAddressNotReady } from '../../composables/useExternalAddressReadiness'
+import { useExternalAddressReadiness, describeExternalAddressNotReady, type ExternalAddressReadiness } from '../../composables/useExternalAddressReadiness'
+import { useSettingsForms } from '../../composables/useSettingsForms'
 import type { NoipStatus } from '../../utils/noipStatus'
 import FlowButton from '../../ui/FlowButton.vue'
 import FlowChip from '../../ui/FlowChip.vue'
 import FlowField from '../../ui/FlowField.vue'
 import FlowNotice from '../../ui/FlowNotice.vue'
 import NoipHostnameForm from '../NoipHostnameForm.vue'
+import SharingDiagnostics from '../SharingDiagnostics.vue'
 
 type Mode = 'lan' | 'domain' | 'noip' | 'gateway'
 type CheckState = 'ok' | 'fail' | 'warn' | 'unknown' | 'pending'
@@ -235,10 +302,12 @@ const CopyBlock = defineComponent({
   },
 })
 
-const props = defineProps<{ status: SetupStatus; connectionId?: string }>()
-const emit = defineEmits<{ refreshed: [status: SetupStatus] }>()
+const props = defineProps<{ status: SetupStatus; connectionId?: string; wizard?: boolean; disabled?: boolean; initialStep?: string }>()
+const emit = defineEmits<{ refreshed: [status: SetupStatus]; busy: [value: boolean] }>()
 const { apiFetch } = useApi(props.connectionId)
 const { checkExternalAddressReady } = useExternalAddressReadiness()
+const instanceId = useId()
+type Step = 'address' | 'connection' | 'https' | 'advanced'
 
 const HOST_RE = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$/
 const IPV4_RE = /^\d{1,3}(\.\d{1,3}){3}$/
@@ -253,18 +322,33 @@ function cleanHost(value: string) {
   return HOST_RE.test(v) ? v : ''
 }
 
-const savedHost = hostOf(props.status.shareAddress?.externalBase)
-const savedIsIp = IPV4_RE.test(savedHost) || savedHost.includes(':') || savedHost.startsWith('[')
-const httpsPort = props.status.shareAddress?.httpsPort || 443
+const savedBase = ref(props.status.shareAddress?.externalBase || '')
+const savedHost = computed(() => hostOf(savedBase.value))
+const savedIsIp = computed(() => IPV4_RE.test(savedHost.value) || savedHost.value.includes(':') || savedHost.value.startsWith('['))
+const httpsPort = computed(() => props.status.shareAddress?.httpsPort || 443)
+const readiness = ref<ExternalAddressReadiness | null>(null)
 
-const mode = ref<Mode>(savedHost && !savedIsIp ? 'domain' : 'lan')
+const mode = ref<Mode>(props.initialStep === 'https' ? 'domain'
+  : savedHost.value && !savedIsIp.value ? 'domain' : 'lan')
+const modeReading = computed(() => OPTIONS.find(option => option.id === mode.value)?.title || 'Choose an address')
+const openStep = ref<Step | null>(props.initialStep === 'https' ? 'https'
+  : mode.value === 'domain' ? 'connection' : 'address')
+const manualStep = ref(!!props.initialStep)
+function toggleStep(step: Step) {
+  manualStep.value = true
+  openStep.value = openStep.value === step ? null : step
+}
 const userChose = ref(false)
 const root = ref<HTMLElement | null>(null)
-const domainInput = ref(savedHost && !savedIsIp ? savedHost : '')
+const domainInput = ref(savedHost.value && !savedIsIp.value ? savedHost.value : '')
 const gatewayInput = ref('')
 const noipHost = ref('')
 const email = ref('')
-const certTrustedFor = ref('')
+type CertificateStatus = { certMode: string; certDomain?: string; certEmail?: string; certExpiry?: string; renewalTimerActive?: boolean }
+const certificate = ref<CertificateStatus | null>(null)
+const noipBusy = ref(false)
+const noipDirty = ref(false)
+const diagnosticsBusy = ref(false)
 
 const checks = ref<Check[]>([])
 const publicIp = ref<string | null>(null)
@@ -278,7 +362,14 @@ const error = ref('')
 const done = ref('')
 const notReady = ref('')
 const copied = ref('')
-const busy = computed(() => activity.value === 'finish')
+const working = computed(() => activity.value === 'finish' || noipBusy.value || diagnosticsBusy.value)
+const busy = computed(() => working.value || !!props.disabled)
+const settingsForms = useSettingsForms()
+const draftDirty = computed(() => noipDirty.value || (mode.value !== 'lan' && !!hostname.value && hostname.value !== savedHost.value))
+const guard = () => working.value ? 'busy' as const : draftDirty.value ? 'dirty' as const : null
+settingsForms?.guards.add(guard)
+watch(working, value => emit('busy', value), { immediate: true })
+onBeforeUnmount(() => { settingsForms?.guards.delete(guard); emit('busy', false) })
 
 // Plain-language reason a typed value can't be used, shown under the field.
 function inputProblem(value: string) {
@@ -299,9 +390,15 @@ const hostname = computed(() => {
 const preflightMode = computed(() => (mode.value === 'gateway' ? 'gateway' : 'direct'))
 const checkState = (id: string) => checks.value.find((c) => c.id === id)?.state
 const emailOk = computed(() => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value))
-const certAlreadyTrusted = computed(() => checkState('certificate') === 'ok' || (!!hostname.value && certTrustedFor.value === hostname.value))
+const certAlreadyTrusted = computed(() => checkState('certificate') === 'ok')
+const connectionChecks = computed(() => checks.value.filter(c => c.id !== 'certificate'))
+const connectionReading = computed(() => checking.value ? 'Checking…' : !hostname.value ? 'Choose an address first'
+  : preflightReady.value ? 'Checks passed' : checks.value.length ? 'Needs attention' : 'Not checked')
+const httpsReading = computed(() => readiness.value?.ready && hostname.value === savedHost.value ? 'Ready'
+  : certAlreadyTrusted.value ? 'Certificate installed' : 'Setup needed')
+function formatExpiry(value: string) { return new Date(value).toLocaleDateString() }
 
-const canFinishDirect = computed(() => !busy.value && !!hostname.value
+const canFinishDirect = computed(() => !busy.value && !checking.value && !noipDirty.value && !!hostname.value
   && (certAlreadyTrusted.value || emailOk.value)
   && (preflightUnavailable.value || checkState('dns') === 'ok'))
 const finishHint = computed(() => {
@@ -321,7 +418,7 @@ const gatewayCertCommand = computed(() => [
 const gatewayRenderCommand = computed(() => [
   'cd /root',
   `GATEWAY_DOMAIN=${gatewayHostLabel.value} GATEWAY_CERT_MODE=letsencrypt \\`,
-  `GATEWAY_UPSTREAM_HOST=198.18.0.2 GATEWAY_UPSTREAM_PORT=${httpsPort} \\`,
+  `GATEWAY_UPSTREAM_HOST=198.18.0.2 GATEWAY_UPSTREAM_PORT=${httpsPort.value} \\`,
   `GATEWAY_UPSTREAM_TLS_NAME="$(hostname)" GATEWAY_UPSTREAM_CA=${GATEWAY_SITE_CA} \\`,
   '/usr/bin/node /opt/45drives/houston-broadcaster/dist/render-gateway-nginx.js --write 45flow-share-gateway.conf',
   `scp 45flow-share-gateway.conf root@${gatewayHostLabel.value}:/etc/nginx/conf.d/`,
@@ -353,22 +450,11 @@ function choose(next: Mode) {
   if (mode.value === next) return
   mode.value = next
   resetResults()
-  revealDetails(next)
-}
-
-// The chosen mode's fields open below the options, often under the fold of the wizard's scroll area.
-function revealDetails(next: Mode) {
-  const id = next === 'lan' ? 'share-lan' : next === 'gateway' ? 'share-gateway' : 'share-direct'
-  void nextTick(() => {
-    const el = root.value?.querySelector<HTMLElement>(`[data-testid="${id}"]`)
-    const smooth = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    el?.scrollIntoView?.({ block: 'nearest', behavior: smooth ? 'smooth' : 'auto' })
-  })
 }
 
 function onNoipStatus(s: NoipStatus | null) {
   noipHost.value = s?.hostname || ''
-  if (!userChose.value && s?.hostname && s.hasCredentials && (!savedHost || savedIsIp || savedHost === s.hostname.toLowerCase())) mode.value = 'noip'
+  if (!userChose.value && s?.hostname && s.hasCredentials && (!savedHost.value || savedIsIp.value || savedHost.value === s.hostname.toLowerCase())) mode.value = 'noip'
 }
 
 async function copy(text: string, key: string) {
@@ -405,7 +491,7 @@ async function runPreflight(probe = false) {
   } catch (e: any) {
     if (mine !== seq) return
     if (e?.status === 404) { preflightUnavailable.value = true; checks.value = []; return }
-    if (probe || e?.status === 400) error.value = e?.message || "Couldn't run the checks. Try again."
+    error.value = e?.message || "Couldn't run the checks. Try again."
   } finally {
     if (mine === seq) {
       checking.value = false
@@ -426,6 +512,9 @@ function syncPoll() {
   if (!wanted) stopPoll()
 }
 watch([hostname, mode], ([host]) => {
+  seq++
+  checking.value = false
+  if (activity.value === 'probe') activity.value = null
   if (debounce) clearTimeout(debounce)
   checks.value = []
   preflightReady.value = false
@@ -436,6 +525,39 @@ watch([hostname, mode], ([host]) => {
 watch([checks, mode, hostname, preflightUnavailable, done], syncPoll)
 onBeforeUnmount(() => { stopPoll(); if (debounce) clearTimeout(debounce) })
 
+watch(() => props.status.shareAddress, value => {
+  savedBase.value = value?.externalBase || ''
+  void refreshReadiness()
+})
+watch(openStep, () => {
+  void nextTick(() => root.value?.querySelector<HTMLElement>('details[open] > summary')?.scrollIntoView?.({ block: 'nearest' }))
+})
+
+async function refreshReadiness() {
+  readiness.value = await checkExternalAddressReady()
+  if (readiness.value.ready && savedHost.value && !manualStep.value) openStep.value = 'connection'
+}
+
+async function checkConnection() {
+  if (busy.value || checking.value) return
+  await refreshReadiness()
+  if (hostname.value) await runPreflight(true)
+  if (!readiness.value?.ready || hostname.value !== savedHost.value) {
+    manualStep.value = true
+    openStep.value = !hostname.value ? 'address' : !preflightReady.value ? 'connection' : 'https'
+  }
+}
+
+async function refreshAfterRepair() {
+  await Promise.all([loadCertificateDefaults(), refreshReadiness(), runPreflight(false)])
+}
+
+async function prepareContinue() {
+  if (working.value) return false
+  return !draftDirty.value || window.confirm('Your sharing setup is not saved. Leave this step without finishing it?')
+}
+defineExpose({ prepareContinue })
+
 function externalBaseFor(host: string, port: number) {
   return port === 443 ? `https://${host}` : `https://${host}:${port}`
 }
@@ -443,13 +565,15 @@ function externalBaseFor(host: string, port: number) {
 async function saveAndVerify(base: string) {
   progress.value = 'Saving the internet address…'
   await apiFetch('/api/admin/setup/settings', { method: 'POST', body: JSON.stringify({ externalBase: base }), retry: 0 })
-  emit('refreshed', { ...props.status, shareAddress: { externalBase: base, httpsPort } })
+  savedBase.value = base
+  emit('refreshed', { ...props.status, shareAddress: { externalBase: base, httpsPort: httpsPort.value } })
   progress.value = 'Checking that internet links work…'
-  const readiness = await checkExternalAddressReady()
-  if (readiness.ready) {
+  await refreshReadiness()
+  if (readiness.value?.ready) {
     done.value = `Done. Internet share links will use ${base}.`
+    openStep.value = null
   } else {
-    notReady.value = describeExternalAddressNotReady(readiness.reason)
+    notReady.value = describeExternalAddressNotReady(readiness.value?.reason)
   }
 }
 
@@ -471,7 +595,7 @@ async function finish(work: () => Promise<void>) {
 
 async function finishDirect() {
   const host = hostname.value
-  if (!host) return
+  if (!canFinishDirect.value) return
   await finish(async () => {
     if (!certAlreadyTrusted.value) {
       progress.value = 'Getting a free trusted certificate. This can take a minute…'
@@ -482,30 +606,67 @@ async function finishDirect() {
         retry: 0,
         exposeServerMessage: true,
       })
-      certTrustedFor.value = host
     }
-    await saveAndVerify(externalBaseFor(host, httpsPort))
+    await saveAndVerify(externalBaseFor(host, httpsPort.value))
+    await loadCertificateDefaults()
     void runPreflight(false)
   })
 }
 
 async function finishGateway() {
   const host = gatewayHost.value
-  if (!host) return
+  if (!canUseGateway.value) return
   await finish(() => saveAndVerify(externalBaseFor(host, 443)))
 }
 
 async function loadCertificateDefaults() {
   try {
     const s = await apiFetch('/api/settings/letsencrypt/status', { timeoutMs: 15_000, retry: 0 })
+    certificate.value = s
     if (!email.value && s?.certEmail) email.value = s.certEmail
-    if (s?.certMode === 'letsencrypt' && s?.valid && s?.certDomain) certTrustedFor.value = String(s.certDomain).toLowerCase()
-  } catch {}
+  } catch (e: unknown) {
+    error.value = e instanceof Error ? e.message : "Couldn't load certificate details. Check the connection and try again."
+  }
 }
 void loadCertificateDefaults()
+void refreshReadiness()
 
 async function detectNoip() {
   try { onNoipStatus(await apiFetch('/api/admin/noip', { retry: 0 })) } catch {}
 }
 void detectNoip()
 </script>
+
+<style scoped>
+.sharing-step {
+  border-bottom: 1px solid var(--flow-line);
+}
+.sharing-step > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.875rem 0;
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.sharing-step > summary::-webkit-details-marker { display: none; }
+.sharing-step > summary:hover { background: var(--flow-surface-hover); }
+.sharing-step-reading {
+  margin-left: auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+.sharing-step-caret {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+.sharing-step[open] > summary .sharing-step-caret { transform: rotate(180deg); }
+.sharing-step-body { padding: 0.25rem 0 1.25rem; }
+.sharing-step-body > * + * { margin-top: 0.875rem; }
+</style>

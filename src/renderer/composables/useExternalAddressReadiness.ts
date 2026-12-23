@@ -30,13 +30,13 @@ export interface ExternalAddressReadiness {
 }
 
 const READINESS_MESSAGES: Record<string, string> = {
-	missing_hostname: 'Set a public web address in Settings → Share addresses before sharing links on the internet.',
+	missing_hostname: 'Set a public web address in Settings → Internet sharing before sharing links on the internet.',
 	raw_ip_address_not_allowed:
-		'Internet links need a domain name, not an IP address. Set one in Settings → Share addresses.',
+		'Internet links need a domain name, not an IP address. Set one in Settings → Internet sharing.',
 	insecure_scheme_not_allowed:
-		'Your public address must start with https://. Fix it in Settings → Share addresses.',
+		'Your public address must start with https://. Fix it in Settings → Internet sharing.',
 	certificate_not_trusted:
-		"The HTTPS certificate for your public address isn't trusted yet. Finish setup in Settings → HTTPS certificate.",
+		"The HTTPS certificate for your public address isn't trusted yet. Finish setup in Settings → Internet sharing.",
 	readiness_check_failed:
 		"45Flow couldn't check your public address. Try again, or open Settings → Internet sharing.",
 }

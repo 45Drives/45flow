@@ -191,7 +191,7 @@ export function useLinkOptions(): LinkOptionsState {
 			pushNotification(
 				new Notification(
 					'Port Forwarding Required',
-					`External sharing requires port forwarding to your configured HTTPS port (${port}). You can change this port in Settings → Share addresses.`,
+					`External sharing requires port forwarding to your configured HTTPS port (${port}). You can change this port in Settings → Internet sharing → Advanced.`,
 					'info',
 					8000
 				)

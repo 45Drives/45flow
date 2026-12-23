@@ -269,7 +269,7 @@ Tip: bookmark the page so you don't have to type it again.
 
 ### The browser says "Your connection is not private". Is that OK?
 
-On your own office server, yes. Your server uses its own built-in certificate until you set up a trusted one, and browsers warn about that. Check the address is your server, then click **Advanced** and **Continue**. To get rid of the warning for good, set up a trusted certificate in **Settings → HTTPS certificate**.
+On your own office server, yes. Your server uses its own built-in certificate until you set up a trusted one, and browsers warn about that. Check the address is your server, then click **Advanced** and **Continue**. To get rid of the warning for good, set up a trusted certificate in **Settings → Internet sharing**.
 
 ### It says "The 45Flow web app is a Pro feature".
 
@@ -478,29 +478,15 @@ When you create a link with **Internet (outside your network)** selected, click 
 
 ### Do I need a web address like share.mycompany.com?
 
-Yes. 45Flow won't put your server's raw number address in an internet link. Go to **Settings → Share addresses** and follow **Set up a public address**. You have two choices:
+Yes. 45Flow won't put your server's raw number address in an internet link. Go to **Settings → Internet sharing** and follow the guided steps. You can use your own domain or set up a free No-IP hostname.
 
-**Option A: Use your own domain**
+For your own domain, add a DNS A record pointing to your office's public IP. In the guided flow, choose **My own domain**, enter the hostname, and follow the DNS and router checks. Click **Finish setup** to get a free Let's Encrypt certificate and save the address.
 
-1. At your domain provider (GoDaddy, Cloudflare, Namecheap and so on), add a record like `share.mycompany.com` that points at your office's internet address. The setup screen shows you that address.
-2. Type the name in and click **Use *your hostname***, then **Save**.
-
-**Option B ⭐: Use a free No-IP address (no domain needed)**
-
-1. Make a free account and hostname at [noip.com](https://www.noip.com), for example `mystudio.ddns.net`.
-2. In the setup screen, choose **No-IP (Pro)**.
-3. Enter the hostname, your No-IP username (or email) and password. Leave **Keep it updated** on.
-4. Click **Save No-IP**, then **Use *your hostname*** and **Save**.
-
-45Flow keeps the No-IP address pointing at your office, even if your internet address changes.
-
-**Then, for both options: get a free security certificate**
-
-Click **HTTPS certificate** and follow the steps for a free Let's Encrypt certificate. Your router also needs to forward port **80** while this runs. When the steps show **Ready**, you can make internet links.
+> **⭐ Pro:** No domain? Choose **Free hostname (No-IP)** in the same flow to set up a hostname that 45Flow keeps updated automatically.
 
 ### How do I check everything is ready?
 
-**Settings → Internet sharing** shows a simple green, yellow or red status. If something's wrong, try **Repair Public Sharing**.
+**Settings → Internet sharing** shows whether internet links are ready and offers **Repair internet sharing** in its advanced section.
 
 ---
 
@@ -772,9 +758,7 @@ Click **Settings** at the top of the screen.
 | Where | What it's for |
 |---|---|
 | **New link defaults** | Starting choices for new links: invite-only or not, comments, proxy files, watermark. |
-| **Share addresses** | The web address your links use, plus No-IP setup ⭐. |
-| **Internet sharing** | A green / yellow / red check that internet links will work. |
-| **HTTPS certificate** | A free trusted certificate, so nobody sees browser warnings. |
+| **Internet sharing** | Configure local or internet links, No-IP, and trusted HTTPS; inspect status and repairs in one page. |
 | **Branding** ⭐ | Your logo, colours and company name. |
 | **Preferences** | Time format, which links you see first, notifications. |
 | **Two-step sign-in** | Require an authenticator code for staff sign-ins. |
@@ -838,7 +822,7 @@ Type the server's address into **"Or enter the server address"** instead.
 
 ### My client can't open an internet link.
 
-1. Check **Settings → Internet sharing**. Fix anything yellow or red, or click **Repair Public Sharing**.
+1. Check **Settings → Internet sharing**. Fix anything yellow or red, or click **Repair internet sharing** in Advanced.
 2. Make sure port **443** is forwarded on your router.
 3. Make sure the link isn't **expired** or **disabled**.
 

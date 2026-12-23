@@ -120,24 +120,18 @@
 
                         <!-- ═══ Link Sharing ══════════════════════════════════ -->
                         <template v-if="activeSection === 'sharing' && settingsLoaded">
-                            <PublicAddressSetup v-if="activeConnection" :key="`public-address-${activeConnection.connectionId}`"
-                                :connection-id="activeConnection.connectionId" :external-base="externalBase" :external-auto="externalAuto"
-                                :public-ip="detectedPublicIp" @use-hostname="useHostnameForLinks" @open-section="(s) => (activeSection = s)" />
+                            <ShareSetupPanel v-if="activeConnection" :key="`sharing-${activeConnection.connectionId}`"
+                                :connection-id="activeConnection.connectionId" :status="sharingSetupStatus"
+                                :initial-step="sharingInitialStep" :disabled="busy || coreDirty"
+                                @busy="sharingBusy = $event" @refreshed="sharingUpdated">
+                            <template #advanced>
                             <FlowNotice v-if="externalAuto && egress.isOff('public_ip')" tone="warning" size="sm" class="mb-3"
                                 title="Public IP lookup is off">{{ EGRESS_OFF_TEXT.public_ip }}</FlowNotice>
-                            <p class="settings-subhead settings-subhead--first">Internet address</p>
+                            <p class="text-sm text-muted">These advanced settings save with the bottom bar. The guided steps above save the internet address automatically.</p>
+                            <p class="settings-subhead settings-subhead--first">Connection settings</p>
                             <div class="settings-group">
-                                <SettingRow label="Detect automatically" description="Use this server's public IP address.">
-                                    <FlowSwitch v-model="externalAuto" :disabled="busy" label="Toggle external auto-detect" />
-                                </SettingRow>
-                                <SettingRow v-if="!externalAuto" label="Custom address" description="A domain name or public IP, with no path. A domain needs a trusted certificate (see HTTPS certificate).">
-                                    <input v-model="externalBase" type="text" :disabled="busy || externalAuto"
-                                        aria-label="Custom internet address"
-                                        class="input-textlike border border-default px-2 py-1 rounded text-sm w-56"
-                                        placeholder="https://example.ddns.net" />
-                                </SettingRow>
                                 <SettingRow label="HTTPS port" description="The port clients reach from the internet. Forward it on your router.">
-                                    <input v-model.number="externalHttpsPort" type="number" min="1" max="65535" :disabled="busy"
+                                    <input v-model.number="externalHttpsPort" type="number" min="1" max="65535" :disabled="busy || sharingBusy"
                                         aria-label="HTTPS port"
                                         class="input-textlike border border-default px-2 py-1 rounded text-sm w-20 text-right" />
                                 </SettingRow>
@@ -146,10 +140,10 @@
                             <p class="settings-subhead">Local network address</p>
                             <div class="settings-group">
                                 <SettingRow label="Detect automatically" description="Use this server's local IP address.">
-                                    <FlowSwitch v-model="internalAuto" :disabled="busy" label="Toggle internal auto-detect" />
+                                    <FlowSwitch v-model="internalAuto" :disabled="busy || sharingBusy" label="Toggle internal auto-detect" />
                                 </SettingRow>
                                 <SettingRow v-if="!internalAuto" label="Custom address" description="A private IP or internal hostname.">
-                                    <input v-model="internalBase" type="text" :disabled="busy || internalAuto"
+                                    <input v-model="internalBase" type="text" :disabled="busy || sharingBusy || internalAuto"
                                         aria-label="Custom local network address"
                                         class="input-textlike border border-default px-2 py-1 rounded text-sm w-56"
                                         placeholder="http://192.168.1.123" />
@@ -174,165 +168,8 @@
                                     </div>
                                 </div>
                             </div>
-                        </template>
-
-                        <!-- ═══ Public Sharing ════════════════════════════════ -->
-                        <template v-if="activeSection === 'publicSharing'">
-                            <FlowNotice v-if="egress.isOff('port_check')" tone="warning" size="sm" class="mb-3"
-                                title="Port check is off">{{ EGRESS_OFF_TEXT.port_check }}</FlowNotice>
-                            <FlowNotice v-if="egress.isOff('public_ip')" tone="warning" size="sm" class="mb-3"
-                                title="Public IP lookup is off">{{ EGRESS_OFF_TEXT.public_ip }}</FlowNotice>
-                            <!-- Status Summary Card -->
-                            <div class="rounded-lg border p-4 mb-4" :class="{
-                                'flow-tone-success': publicSharingStatus?.friendlyStatus === 'ready',
-                                'flow-tone-warning': publicSharingStatus?.friendlyStatus === 'needs_trusted_cert' || publicSharingStatus?.friendlyStatus === 'firewall_warning',
-                                'flow-tone-danger': publicSharingStatus?.friendlyStatus === 'nginx_warning',
-                                'border-default bg-default/40': !publicSharingStatus || publicSharingStatus?.friendlyStatus === 'unknown',
-                            }">
-                                <div class="flex items-center justify-between mb-3">
-                                    <div class="flex items-center gap-2">
-                                        <div class="text-sm font-semibold" :class="{
-                                            'text-flow-success': publicSharingStatus?.friendlyStatus === 'ready',
-                                            'text-flow-warning': publicSharingStatus?.friendlyStatus === 'needs_trusted_cert' || publicSharingStatus?.friendlyStatus === 'firewall_warning',
-                                            'text-flow-danger': publicSharingStatus?.friendlyStatus === 'nginx_warning',
-                                            'text-default': !publicSharingStatus || publicSharingStatus?.friendlyStatus === 'unknown',
-                                        }">
-                                            {{ publicSharingFriendlyLabel }}
-                                        </div>
-                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium" :class="{
-                                            'flow-tone-success': publicSharingStatus?.friendlyStatus === 'ready',
-                                            'flow-tone-warning': publicSharingStatus?.friendlyStatus === 'needs_trusted_cert' || publicSharingStatus?.friendlyStatus === 'firewall_warning',
-                                            'flow-tone-danger': publicSharingStatus?.friendlyStatus === 'nginx_warning',
-                                            'bg-default text-accent': !publicSharingStatus || publicSharingStatus?.friendlyStatus === 'unknown',
-                                        }">
-                                            {{ publicSharingStatusBadge }}
-                                        </span>
-                                    </div>
-                                    <button class="btn btn-secondary text-xs px-2 py-1" :disabled="publicSharingBusy" @click="checkPublicSharing">
-                                        {{ publicSharingBusy ? 'Checking…' : 'Check Now' }}
-                                    </button>
-                                </div>
-                            </div>
-
-                            <!-- Status Rows -->
-                            <div class="settings-group">
-                                <SettingRow label="Share URL" description="The public URL recipients use to view your shared content.">
-                                    <span class="font-mono text-xs">{{ publicSharingStatus?.settings?.externalBaseEffective || '(not configured)' }}</span>
-                                </SettingRow>
-                                <SettingRow label="Internet links" description="Copied links use a domain name with a trusted certificate, never the server's IP address.">
-                                    <FlowChip v-if="recipientReadiness" size="sm" :tone="recipientReadiness.ready ? 'success' : 'warning'" :dot="recipientReadiness.ready">
-                                        {{ recipientReadiness.ready ? 'Ready' : 'Not ready' }}
-                                    </FlowChip>
-                                    <span v-else class="text-xs text-muted">Checking…</span>
-                                </SettingRow>
-                                <SettingRow label="HTTPS" :description="publicSharingCertDescription">
-                                    <span class="text-sm" :class="{
-                                        'text-flow-success': publicSharingStatus?.certificate?.mode === 'letsencrypt' && publicSharingStatus?.certificate?.valid,
-                                        'text-flow-warning': publicSharingStatus?.certificate?.mode === 'self-signed',
-                                        'text-flow-danger': publicSharingStatus?.certificate?.mode === 'letsencrypt' && !publicSharingStatus?.certificate?.valid,
-                                    }">{{ publicSharingCertLabel }}</span>
-                                </SettingRow>
-                                <SettingRow label="Web routing" description="Houston automatically configures web traffic routing.">
-                                    <span class="text-sm" :class="{
-                                        'text-flow-success': publicSharingStatus?.nginx?.running && publicSharingStatus?.nginx?.configValid,
-                                        'text-flow-danger': publicSharingStatus?.nginx && (!publicSharingStatus?.nginx?.running || !publicSharingStatus?.nginx?.configValid),
-                                    }">{{ publicSharingNginxLabel }}</span>
-                                </SettingRow>
-                                <SettingRow label="Firewall" description="HTTP and HTTPS ports must be open for external access.">
-                                    <span class="text-sm" :class="{
-                                        'text-flow-success': publicSharingStatus?.firewall?.httpOpen && publicSharingStatus?.firewall?.httpsOpen,
-                                        'text-flow-warning': publicSharingStatus?.firewall && (!publicSharingStatus?.firewall?.httpOpen || !publicSharingStatus?.firewall?.httpsOpen),
-                                    }">{{ publicSharingFirewallLabel }}</span>
-                                </SettingRow>
-                                <SettingRow v-if="publicSharingStatus?.bootstrap?.timestamp" label="Last setup" description="When Houston last configured public sharing.">
-                                    <span class="text-xs text-accent">{{ formatBootstrapTime(publicSharingStatus.bootstrap.timestamp) }}</span>
-                                </SettingRow>
-                            </div>
-
-                            <FlowNotice v-if="recipientReadiness && !recipientReadiness.ready" tone="warning" size="sm" class="mt-3">
-                                {{ describeExternalAddressNotReady(recipientReadiness.reason) }}
-                                <template #actions>
-                                    <button v-if="recipientReadiness.reason === 'certificate_not_trusted'" type="button" class="btn btn-secondary btn-xs"
-                                        @click="activeSection = 'certificate'">Open HTTPS certificate</button>
-                                    <button v-else type="button" class="btn btn-secondary btn-xs" @click="activeSection = 'sharing'">Open Share addresses</button>
-                                </template>
-                            </FlowNotice>
-
-                            <!-- Action Buttons -->
-                            <p class="settings-subhead">Fix problems</p>
-                            <div class="flex flex-wrap items-center gap-2">
-                                <button class="btn btn-secondary text-sm" type="button"
-                                    :disabled="publicSharingBusy" @click="repairPublicSharing">
-                                    {{ publicSharingRepairBusy ? 'Repairing…' : 'Repair internet sharing' }}
-                                </button>
-                                <button class="btn btn-secondary text-sm" type="button"
-                                    @click="activeSection = 'certificate'">
-                                    Install a trusted certificate…
-                                </button>
-                                <button class="btn btn-secondary text-sm" type="button"
-                                    :disabled="publicSharingBusy" @click="regenerateLocalCert">
-                                    {{ publicSharingRegenBusy ? 'Regenerating…' : 'Regenerate local certificate' }}
-                                </button>
-                            </div>
-
-                            <!-- Check Results -->
-                            <div v-if="publicSharingCheckResult" class="mt-4 rounded-lg border border-default bg-default/40 p-3">
-                                <div class="text-xs font-semibold text-accent uppercase tracking-wide mb-2">Check Results</div>
-                                <div v-if="publicSharingCheckResult.issues?.length === 0" class="text-sm text-flow-success">
-                                    All checks passed. Public sharing is working correctly.
-                                </div>
-                                <div v-else class="space-y-2">
-                                    <div v-for="(issue, idx) in publicSharingCheckResult.issues" :key="idx"
-                                        class="flex items-start gap-2 text-sm">
-                                        <span class="shrink-0 mt-0.5" :class="{
-                                            'text-flow-danger': issue.severity === 'error',
-                                            'text-flow-warning': issue.severity === 'warning',
-                                        }">{{ issue.severity === 'error' ? '✕' : '⚠' }}</span>
-                                        <span>{{ issue.message }}</span>
-                                    </div>
-                                </div>
-                                <div class="text-xs text-accent mt-2">Checked: {{ publicSharingCheckResult.checkedAt ? new Date(publicSharingCheckResult.checkedAt).toLocaleString(undefined, { hour12: hour12 }) : '' }}</div>
-                            </div>
-
-                            <!-- Repair Results -->
-                            <div v-if="publicSharingRepairResult" class="mt-3 rounded-lg border border-default bg-default/40 p-3">
-                                <div class="text-xs font-semibold text-accent uppercase tracking-wide mb-2">Repair Results</div>
-                                <div class="space-y-1">
-                                    <div v-for="(action, idx) in publicSharingRepairResult.actions" :key="idx"
-                                        class="flex items-center gap-2 text-sm">
-                                        <span :class="{
-                                            'text-flow-success': action.status === 'ok',
-                                            'text-flow-danger': action.status === 'error',
-                                            'text-flow-warning': action.status === 'warning',
-                                        }">{{ action.status === 'ok' ? '✓' : action.status === 'error' ? '✕' : '⚠' }}</span>
-                                        <span>{{ action.message }}</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Advanced Details (collapsed) -->
-                            <details class="mt-5 border-t border-default pt-4">
-                                <summary class="text-xs font-semibold text-accent uppercase tracking-wide cursor-pointer select-none hover:text-default transition-colors">
-                                    Advanced Details
-                                </summary>
-                                <div class="mt-3 text-xs space-y-2 font-mono bg-well rounded p-3">
-                                    <div><span class="text-accent">Proxy:</span> nginx</div>
-                                    <div><span class="text-accent">Config path:</span> {{ publicSharingStatus?.nginx?.configPath || '/etc/nginx/conf.d/houston-broadcaster.conf' }}</div>
-                                    <div><span class="text-accent">Certificate path:</span> {{ publicSharingStatus?.certificate?.mode === 'letsencrypt' && publicSharingStatus?.certificate?.domain ? `/etc/letsencrypt/live/${publicSharingStatus.certificate.domain}/fullchain.pem` : '/etc/ssl/selfsigned/houston.crt' }}</div>
-                                    <div><span class="text-accent">App target:</span> {{ publicSharingStatus?.bootstrap?.app?.target || '127.0.0.1:9095' }}</div>
-                                    <div><span class="text-accent">Service:</span> {{ publicSharingStatus?.bootstrap?.app?.service || 'houston-broadcaster.service' }}</div>
-                                    <div><span class="text-accent">Firewall tool:</span> {{ publicSharingStatus?.firewall?.tool || 'unknown' }}</div>
-                                    <div><span class="text-accent">Firewall ports:</span> {{ publicSharingStatus?.bootstrap?.firewall?.ports || '80/tcp, 443/tcp' }}</div>
-                                    <div v-if="publicSharingStatus?.bootstrap?.timestamp"><span class="text-accent">Last bootstrap:</span> {{ publicSharingStatus.bootstrap.timestamp }}</div>
-                                    <div v-if="publicSharingStatus?.bootstrap?.status"><span class="text-accent">Bootstrap status:</span> {{ publicSharingStatus.bootstrap.status }}</div>
-                                    <div v-if="publicSharingStatus?.bootstrap?.nginx?.warnings?.length">
-                                        <span class="text-accent">Warnings:</span>
-                                        <ul class="list-disc list-inside ml-2 mt-1">
-                                            <li v-for="(w, i) in publicSharingStatus.bootstrap.nginx.warnings" :key="i">{{ w }}</li>
-                                        </ul>
-                                    </div>
-                                </div>
-                            </details>
+                            </template>
+                            </ShareSetupPanel>
                         </template>
 
                         <!-- ═══ New link defaults ═════════════════════════════ -->
@@ -854,137 +691,6 @@
                             </div>
                         </template>
 
-                        <!-- ═══ SSL Certificate ═══════════════════════════════ -->
-                        <template v-if="activeSection === 'certificate'">
-                            <!-- Current status -->
-                            <div class="rounded-lg border border-default bg-default/40 p-3 mb-4">
-                                <div class="flex items-center gap-2 mb-2">
-                                    <div class="text-xs font-semibold text-accent uppercase tracking-wide">Certificate Status</div>
-                                    <span v-if="certStatus.certMode === 'letsencrypt' && certStatus.valid"
-                                        class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium flow-tone-success">
-                                        Trusted
-                                    </span>
-                                    <span v-else
-                                        class="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium flow-tone-warning">
-                                        Self-Signed
-                                    </span>
-                                </div>
-                                <div class="text-sm space-y-1">
-                                    <div v-if="certStatus.certMode === 'letsencrypt'">
-                                        <span class="text-accent">Domain:</span>
-                                        <span class="font-mono ml-1">{{ certStatus.certDomain }}</span>
-                                    </div>
-                                    <div v-if="certStatus.certMode === 'letsencrypt' && certStatus.certExpiry">
-                                        <span class="text-accent">Expires:</span>
-                                        <span class="ml-1">{{ formatCertExpiry(certStatus.certExpiry) }}</span>
-                                        <span v-if="certStatus.daysRemaining != null" class="text-accent ml-1">({{ certStatus.daysRemaining }} days)</span>
-                                    </div>
-                                    <div v-if="certStatus.certMode === 'letsencrypt'">
-                                        <span class="text-accent">Auto-renewal:</span>
-                                        <span v-if="certStatus.renewalTimerActive"
-                                            class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium flow-tone-success">
-                                            Active
-                                        </span>
-                                        <span v-else
-                                            class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium flow-tone-danger">
-                                            Inactive
-                                        </span>
-                                    </div>
-                                    <div v-if="certStatus.certMode === 'self-signed'" class="text-accent text-xs mt-1">
-                                        Browsers will show a security warning when clients open share links. Set up a trusted certificate below to fix this.
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Setup form -->
-                            <p class="settings-subhead">Set Up Trusted Certificate</p>
-
-                            <div class="settings-group">
-                                <SettingRow label="Domain *" description="Your custom domain name (e.g. studio.yourcompany.com). Auto-synced from External Base if set.">
-                                    <input v-model="certDomainInput" type="text" :disabled="certBusy"
-                                        aria-label="Certificate domain"
-                                        class="input-textlike border border-default px-2 py-1 rounded text-sm w-56"
-                                        placeholder="studio.yourcompany.com" required />
-                                </SettingRow>
-                                <SettingRow label="Contact email *" description="Required — Let's Encrypt sends renewal notices here.">
-                                    <input v-model="certEmailInput" type="email" :disabled="certBusy"
-                                        aria-label="Certificate contact email"
-                                        class="input-textlike border border-default px-2 py-1 rounded text-sm w-56"
-                                        :class="{ 'border-flow-danger': certEmailTouched && !certEmailInput.trim() }"
-                                        placeholder="admin@yourcompany.com" required
-                                        @blur="certEmailTouched = true" />
-                                    <p v-if="certEmailTouched && !certEmailInput.trim()" class="text-xs text-flow-danger mt-1">Email is required to install a trusted certificate.</p>
-                                </SettingRow>
-                            </div>
-
-                            <!-- DNS Instructions -->
-                            <div class="mt-4 rounded-lg border border-default bg-default/40 p-3">
-                                <div class="text-xs font-semibold text-accent uppercase tracking-wide mb-2">DNS Setup Instructions</div>
-                                <div class="text-sm space-y-2">
-                                    <p>Before obtaining a trusted certificate, you need a DNS A record pointing your domain to this server's public IP.</p>
-                                    <div class="rounded border border-default overflow-hidden">
-                                        <table class="w-full text-xs">
-                                            <thead>
-                                                <tr class="border-b border-default bg-well">
-                                                    <th class="px-3 py-1.5 text-left font-semibold text-accent">Type</th>
-                                                    <th class="px-3 py-1.5 text-left font-semibold text-accent">Name / Host</th>
-                                                    <th class="px-3 py-1.5 text-left font-semibold text-accent">Value / Points To</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                <tr>
-                                                    <td class="px-3 py-1.5 font-mono">A</td>
-                                                    <td class="px-3 py-1.5 font-mono">{{ dnsHostPart }}</td>
-                                                    <td class="px-3 py-1.5 font-mono">{{ certStatus.wanIp || '(detecting...)' }}</td>
-                                                </tr>
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                    <p class="text-xs text-accent">
-                                        Create this record at your domain registrar (GoDaddy, Namecheap, Cloudflare, etc.) under DNS settings.
-                                        Propagation is usually instant but can take a few minutes.
-                                    </p>
-                                </div>
-                            </div>
-
-                            <!-- Action buttons -->
-                            <div class="flex flex-wrap items-center gap-2 mt-4">
-                                <button class="btn btn-secondary text-sm" type="button"
-                                    @click="verifyDNS" :disabled="certBusy || !certDomainInput.trim()">
-                                    <span v-if="certBusy && certStep === 'verify'">Verifying…</span>
-                                    <span v-else>Verify DNS</span>
-                                </button>
-                                <button class="btn btn-success text-sm" type="button"
-                                    @click="setupLetsEncrypt"
-                                    :disabled="certBusy || !certDomainInput.trim() || !certEmailInput.trim() || !certDnsVerified">
-                                    <span v-if="certBusy && certStep === 'setup'">Obtaining Certificate…</span>
-                                    <span v-else>Install Trusted Certificate</span>
-                                </button>
-                                <button v-if="certStatus.certMode === 'letsencrypt'"
-                                    class="btn btn-danger text-sm" type="button"
-                                    @click="revertToSelfSigned" :disabled="certBusy">
-                                    <span v-if="certBusy && certStep === 'revert'">Reverting…</span>
-                                    <span v-else>Revert to Self-Signed</span>
-                                </button>
-                            </div>
-                            <p v-if="!certEmailInput.trim() || !certDomainInput.trim() || !certDnsVerified" class="text-xs text-accent mt-2">
-                                Requires: <span :class="certDomainInput.trim() ? 'line-through opacity-50' : 'font-semibold'">domain</span>,
-                                <span :class="certEmailInput.trim() ? 'line-through opacity-50' : 'font-semibold'">email</span>,
-                                <span :class="certDnsVerified ? 'line-through opacity-50' : 'font-semibold'">DNS verified</span>
-                            </p>
-
-                            <!-- Status messages -->
-                            <div v-if="certDnsResult && !certDnsResult.ok" class="mt-3 rounded-lg border flow-tone-warning p-3 text-sm">
-                                <div class="font-semibold text-flow-warning mb-1">DNS Not Ready</div>
-                                <div class="text-flow-warning">{{ certDnsResult.message }}</div>
-                            </div>
-                            <div v-if="certDnsVerified" class="mt-3 rounded-lg border flow-tone-success p-3 text-sm">
-                                DNS verified — {{ certDomainInput }} points to {{ certStatus.wanIp }}.
-                            </div>
-                            <div v-if="certError" class="text-flow-danger text-sm mt-3">{{ certError }}</div>
-                            <div v-if="certSuccessMsg" class="text-flow-success text-sm mt-3">{{ certSuccessMsg }}</div>
-                        </template>
-
                         <!-- ═══ Server Health ═════════════════════════════════ -->
                         <template v-if="activeSection === 'health'">
                             <FlowNotice v-if="egress.isOff('update_check')" tone="warning" size="sm" class="mb-3"
@@ -1301,7 +1007,7 @@ import AdminStaffAlertsPanel from "../AdminStaffAlertsPanel.vue";
 import AdminSecurityAlertsPanel from "../AdminSecurityAlertsPanel.vue";
 import EmailProblemsPanel from "../EmailProblemsPanel.vue";
 import TranscodeBackfillPanel from "../TranscodeBackfillPanel.vue";
-import PublicAddressSetup from "../PublicAddressSetup.vue";
+import ShareSetupPanel from "../setup/ShareSetupPanel.vue";
 import AdminScannerPanel from "../AdminScannerPanel.vue";
 import AdminEgressPanel from "../AdminEgressPanel.vue";
 import AdminSecurityOverview from "../AdminSecurityOverview.vue";
@@ -1317,7 +1023,7 @@ import { pushNotification, Notification } from '@45drives/houston-common-ui';
 import PathInput from "../PathInput.vue";
 import { useOnboarding, TOUR_CATALOG, type OnboardingFlag } from "../../composables/useOnboarding";
 import SetupSettingsPanel from '../setup/SetupSettingsPanel.vue';
-import { setupSections, serverSetupKey, useSetupReplay, type SetupSection } from '../../composables/useSetupStatus';
+import { setupSections, serverSetupKey, useSetupReplay, type SetupSection, type SetupStatus } from '../../composables/useSetupStatus';
 import { useGlobalWatermark } from '../../composables/useGlobalWatermark';
 import { useTimeFormat } from "../../composables/useTimeFormat";
 import { useClientTranscode, type TranscodePreset } from "../../composables/useClientTranscode";
@@ -1335,7 +1041,6 @@ import FlowSwitch from '../../ui/FlowSwitch.vue';
 import FlowNotice from '../../ui/FlowNotice.vue';
 import FlowButton from '../../ui/FlowButton.vue';
 import FlowChip from '../../ui/FlowChip.vue';
-import { useExternalAddressReadiness, describeExternalAddressNotReady, type ExternalAddressReadiness } from '../../composables/useExternalAddressReadiness';
 import type { Component } from 'vue';
 import {
     AdjustmentsHorizontalIcon, ArrowPathIcon, BugAntIcon, EnvelopeIcon, FilmIcon, FolderIcon, GlobeAltIcon, LinkIcon, LockClosedIcon, MagnifyingGlassIcon,
@@ -1468,7 +1173,7 @@ const settingsTourSteps = computed<TourStep[]>(() => [
 ])
 
 // ── Section navigation ──────────────────────────────────────────────────
-type Section = SetupSection | 'securityOverview' | 'bandwidth' | 'sharing' | 'publicSharing' | 'app' | 'performance' | 'maintenance' | 'help' | 'certificate' | 'linkOptions' | 'branding' | 'health' | 'upgrade' | 'adminNetworks' | 'adminMail' | 'adminSecurity' | 'staffMfa' | 'fileBrowsing' | 'updates' | 'staffAlerts' | 'securityAlerts' | 'mailProblems' | 'outbound' | 'ownership';
+type Section = SetupSection | 'securityOverview' | 'bandwidth' | 'sharing' | 'app' | 'performance' | 'maintenance' | 'help' | 'linkOptions' | 'branding' | 'health' | 'upgrade' | 'adminNetworks' | 'adminMail' | 'adminSecurity' | 'staffMfa' | 'fileBrowsing' | 'updates' | 'staffAlerts' | 'securityAlerts' | 'mailProblems' | 'outbound' | 'ownership';
 
 type SectionMeta = {
     label: string
@@ -1508,20 +1213,9 @@ const SECTION_META: Record<Section, SectionMeta> = {
         saveHint: 'Applies to links you create after saving.',
     },
     sharing: {
-        label: 'Share addresses', icon: GlobeAltIcon, savable: true,
-        description: 'The web addresses your share links use on the internet and on your local network.',
-        keywords: 'url urls external internal domain ip port https auto detect lan wan vpn',
-        saveHint: 'Applies to links you create after saving.',
-    },
-    publicSharing: {
         label: 'Internet sharing', icon: SignalIcon,
-        description: 'Check that clients outside your network can reach your links, and repair common problems.',
-        keywords: 'public firewall nginx routing repair check status',
-    },
-    certificate: {
-        label: 'HTTPS certificate', icon: LockClosedIcon,
-        description: 'Install a trusted certificate so browsers don\'t show your clients a security warning.',
-        keywords: 'ssl tls letsencrypt let\'s encrypt domain dns self-signed',
+        description: 'Set up your address, check the connection, and enable trusted HTTPS in one place.',
+        keywords: 'share addresses public external internal domain ip port https auto detect lan wan vpn firewall nginx routing repair check status ssl tls letsencrypt let\'s encrypt dns self-signed no-ip certificate',
     },
     branding: {
         label: 'Branding', icon: SwatchIcon, savable: true,
@@ -1613,9 +1307,12 @@ const SECTION_META: Record<Section, SectionMeta> = {
     },
 };
 
-const activeSection = ref<Section>(
-    props.initialSection && props.initialSection in SECTION_META ? (props.initialSection as Section) : 'linkOptions'
-);
+function resolveSection(section?: string): Section {
+    if (section === 'publicSharing' || section === 'certificate') return 'sharing';
+    return section && section in SECTION_META ? section as Section : 'linkOptions';
+}
+const activeSection = ref<Section>(resolveSection(props.initialSection));
+const sharingInitialStep = ref(props.initialSection === 'certificate' ? 'https' : undefined);
 const currentMeta = computed(() => SECTION_META[activeSection.value]);
 const setupSection = computed(() => setupSections.some(item => item.key === activeSection.value) ? activeSection.value as SetupSection : null);
 const contentRef = ref<HTMLElement | null>(null);
@@ -1631,8 +1328,6 @@ const navGroups = computed(() => {
             items: [
                 item('linkOptions'),
                 item('sharing'),
-                item('publicSharing'),
-                item('certificate'),
                 ...(isPremiumActive.value ? [item('branding')] : []),
                 ...(adminSession.value ? [item('watermarks')] : []),
             ],
@@ -2158,10 +1853,6 @@ watch(activeSection, (section) => {
         fetchHealth();
     }
     
-    // Refresh public sharing status when navigating to that section
-    if (section === 'publicSharing') {
-        loadPublicSharingStatus();
-    }
 });
 
 const cleanupTranscodeFixes = computed(() =>
@@ -2194,333 +1885,16 @@ const branding = useBrandingSettings({
     },
 });
 
-// ── Public Sharing ────────────────────────────────────────────────────────────────────
-const publicSharingStatus = ref<any>(null);
-const publicSharingBusy = ref(false);
-const publicSharingRepairBusy = ref(false);
-const publicSharingRegenBusy = ref(false);
-const publicSharingCheckResult = ref<any>(null);
-const publicSharingRepairResult = ref<any>(null);
-
-const publicSharingFriendlyLabel = computed(() => {
-    const s = publicSharingStatus.value?.friendlyStatus;
-    if (s === 'ready') return 'Public Sharing Ready';
-    if (s === 'needs_trusted_cert') return 'Needs Trusted Certificate';
-    if (s === 'nginx_warning') return 'Web Routing Needs Attention';
-    if (s === 'firewall_warning') return 'Firewall Needs Attention';
-    if (s === 'dns_not_verified') return 'DNS Not Verified';
-    return 'Status Unknown';
-});
-
-const publicSharingStatusBadge = computed(() => {
-    const s = publicSharingStatus.value?.friendlyStatus;
-    if (s === 'ready') return 'Ready';
-    if (s === 'needs_trusted_cert' || s === 'firewall_warning' || s === 'dns_not_verified') return 'Needs Attention';
-    if (s === 'nginx_warning') return 'Error';
-    return 'Not Checked';
-});
-
-const publicSharingCertLabel = computed(() => {
-    const cert = publicSharingStatus.value?.certificate;
-    if (!cert) return 'Unknown';
-    if (cert.mode === 'letsencrypt' && cert.valid) return 'Trusted certificate active';
-    if (cert.mode === 'letsencrypt' && !cert.valid) return 'Trusted certificate invalid';
-    return 'Local certificate (self-signed)';
-});
-
-const publicSharingCertDescription = computed(() => {
-    const cert = publicSharingStatus.value?.certificate;
-    if (!cert) return 'Certificate status could not be determined.';
-    if (cert.mode === 'letsencrypt' && cert.valid && cert.domain) return `Trusted certificate for ${cert.domain}. Recipients will not see browser warnings.`;
-    if (cert.mode === 'self-signed') return 'Recipients will see a browser security warning when opening share links.';
-    return 'Certificate status unclear.';
-});
-
-const publicSharingNginxLabel = computed(() => {
-    const nginx = publicSharingStatus.value?.nginx;
-    if (!nginx) return 'Unknown';
-    if (nginx.running && nginx.configValid) return 'Configured by Houston';
-    if (!nginx.installed) return 'Not installed';
-    if (!nginx.running) return 'Not running';
-    return 'Needs repair';
-});
-
-const publicSharingFirewallLabel = computed(() => {
-    const fw = publicSharingStatus.value?.firewall;
-    if (!fw) return 'Unknown';
-    if (!fw.managed) return 'No firewall detected';
-    if (fw.httpOpen && fw.httpsOpen) return 'Web sharing allowed';
-    if (!fw.httpsOpen) return 'HTTPS port blocked';
-    return 'Needs attention';
-});
-
-function formatBootstrapTime(iso: string) {
-    try { return new Date(iso).toLocaleString(undefined, { hour12: hour12.value }); }
-    catch { return iso; }
-}
-
-// C1: same check the app runs before copying an internet link.
-const { checkExternalAddressReady } = useExternalAddressReadiness();
-const recipientReadiness = ref<ExternalAddressReadiness | null>(null);
-
-async function loadPublicSharingStatus() {
-    checkExternalAddressReady().then((r) => { recipientReadiness.value = r; });
-    try {
-        const data = await apiFetch('/api/settings/public-sharing/status', { timeoutMs: 15000 });
-        publicSharingStatus.value = data;
-    } catch (e: any) {
-        appLog.warn('settings.public_sharing.status_failed', { error: e?.message });
-    }
-}
-
-async function checkPublicSharing() {
-    publicSharingBusy.value = true;
-    publicSharingCheckResult.value = null;
-    try {
-        const data = await apiFetch('/api/settings/public-sharing/check', { method: 'POST', timeoutMs: 30000 });
-        publicSharingCheckResult.value = data;
-        await loadPublicSharingStatus();
-    } catch (e: any) {
-        pushNotification(new Notification('Check failed', e?.message || 'Could not check public sharing.', 'error'));
-    } finally {
-        publicSharingBusy.value = false;
-    }
-}
-
-async function repairPublicSharing() {
-    publicSharingRepairBusy.value = true;
-    publicSharingBusy.value = true;
-    publicSharingRepairResult.value = null;
-    try {
-        const data = await apiFetch('/api/settings/public-sharing/repair', { method: 'POST', timeoutMs: 60000 });
-        publicSharingRepairResult.value = data;
-        pushNotification(new Notification('Repair complete', data.ok ? 'Public sharing has been repaired.' : 'Repair completed with issues.', data.ok ? 'info' : 'warning'));
-        await loadPublicSharingStatus();
-    } catch (e: any) {
-        pushNotification(new Notification('Repair failed', e?.message || 'Could not repair public sharing.', 'error'));
-    } finally {
-        publicSharingRepairBusy.value = false;
-        publicSharingBusy.value = false;
-    }
-}
-
-async function regenerateLocalCert() {
-    publicSharingRegenBusy.value = true;
-    publicSharingBusy.value = true;
-    try {
-        const data = await apiFetch('/api/settings/public-sharing/regenerate-self-signed', { method: 'POST', timeoutMs: 30000 });
-        pushNotification(new Notification('Certificate regenerated', data.message || 'Local certificate has been regenerated.', 'info'));
-        await loadPublicSharingStatus();
-        await loadCertStatus();
-    } catch (e: any) {
-        pushNotification(new Notification('Regeneration failed', e?.message || 'Could not regenerate certificate.', 'error'));
-    } finally {
-        publicSharingRegenBusy.value = false;
-        publicSharingBusy.value = false;
-    }
-}
-
-// ── Certificate / Let’s Encrypt ───────────────────────────────────────────────────────
-const certBusy = ref(false);
-const certStep = ref<'verify' | 'setup' | 'revert' | null>(null);
-const certError = ref<string | null>(null);
-const certSuccessMsg = ref<string | null>(null);
-const certDomainInput = ref('');
-const certEmailInput = ref('');
-const certEmailTouched = ref(false);
-const certDnsVerified = ref(false);
-const certDnsResult = ref<{ ok: boolean; wanIp?: string; resolvedIps?: string[]; message?: string } | null>(null);
-const certStatus = ref<{
-    certMode: 'self-signed' | 'letsencrypt';
-    certDomain: string | null;
-    certEmail: string | null;
-    certExpiry: string | null;
-    daysRemaining: number | null;
-    valid: boolean;
-    wanIp: string | null;
-    renewalTimerActive: boolean;
-    renewalTimerMethod: string | null;
-}>({
-    certMode: 'self-signed',
-    certDomain: null,
-    certEmail: null,
-    certExpiry: null,
-    daysRemaining: null,
-    valid: false,
-    wanIp: null,
-    renewalTimerActive: false,
-    renewalTimerMethod: null,
-});
-
-const dnsHostPart = computed(() => {
-    const d = certDomainInput.value.trim();
-    if (!d) return '(enter domain above)';
-    const parts = d.split('.');
-    if (parts.length > 2) return parts[0];
-    return '@';
-});
-
-function formatCertExpiry(iso: string | null) {
-    if (!iso) return '—';
-    try { return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }); }
-    catch { return iso; }
-}
-
-async function loadCertStatus() {
-    try {
-        const data = await apiFetch('/api/settings/letsencrypt/status', { timeoutMs: 15000 });
-        certStatus.value = {
-            certMode: data.certMode || 'self-signed',
-            certDomain: data.certDomain || null,
-            certEmail: data.certEmail || null,
-            certExpiry: data.certExpiry || null,
-            daysRemaining: data.daysRemaining ?? null,
-            valid: data.valid,
-            wanIp: data.wanIp || null,
-            renewalTimerActive: data.renewalTimerActive ?? false,
-            renewalTimerMethod: data.renewalTimerMethod || null,
-        };
-        // Pre-fill form from existing values
-        if (!certDomainInput.value && data.certDomain) {
-            certDomainInput.value = data.certDomain;
-        }
-        if (!certEmailInput.value && data.certEmail) {
-            certEmailInput.value = data.certEmail;
-        }
-    } catch {
-        // Silent — cert status is non-critical
-    }
-}
-
-/**
- * Extract the hostname from a URL string. Returns null if it's an IP address.
- * Used to sync external base domain → certificate domain.
- */
-function extractDomainFromUrl(urlStr: string): string | null {
-    if (!urlStr) return null;
-    try {
-        // Normalize the input
-        const normalized = normalizeUrlInput(urlStr, 'https');
-        if (!normalized) return null;
-
-        const url = new URL(normalized);
-        const host = url.hostname;
-
-        // Skip IP addresses — cert domain should be a real domain
-        if (/^(\d{1,3}\.){3}\d{1,3}$/.test(host)) return null;
-
-        return host;
-    } catch {
-        return null;
-    }
-}
-
-// Sync external base → cert domain when external base changes to a domain
-watch(externalBase, (newVal) => {
-    if (externalAuto.value) return; // Only sync when in custom mode
-
-    const domain = extractDomainFromUrl(newVal);
-    if (domain) {
-        certDomainInput.value = domain;
-    }
-});
-
-// Sync cert domain → external base when cert domain is entered and external base is empty/auto
-watch(certDomainInput, (newVal) => {
-    const trimmed = newVal.trim();
-    if (!trimmed) return;
-
-    // Only sync if external base is empty or in auto mode
-    if (!externalBase.value.trim() || externalAuto.value) {
-        // Build the URL from the domain
-        const url = `https://${trimmed}`;
-        externalBase.value = url;
-        externalAuto.value = false; // Disable auto-detect
-    }
-});
-
-async function verifyDNS() {
-    certError.value = null;
-    certSuccessMsg.value = null;
-    certDnsVerified.value = false;
-    certDnsResult.value = null;
-    certBusy.value = true;
-    certStep.value = 'verify';
-
-    try {
-        const result = await apiFetch('/api/settings/letsencrypt/verify-dns', {
-            method: 'POST',
-            body: JSON.stringify({ domain: certDomainInput.value.trim() }),
-            timeoutMs: 20000,
-        });
-        certDnsResult.value = result;
-        certDnsVerified.value = result.ok;
-        if (result.wanIp) certStatus.value.wanIp = result.wanIp;
-    } catch (e: any) {
-        certError.value = e?.message || 'DNS verification failed.';
-    } finally {
-        certBusy.value = false;
-        certStep.value = null;
-    }
-}
-
-async function setupLetsEncrypt() {
-    certError.value = null;
-    certSuccessMsg.value = null;
-    certBusy.value = true;
-    certStep.value = 'setup';
-
-    try {
-        const result = await apiFetch('/api/settings/letsencrypt/setup', {
-            method: 'POST',
-            body: JSON.stringify({
-                domain: certDomainInput.value.trim(),
-                email: certEmailInput.value.trim(),
-            }),
-            timeoutMs: 120000, // certbot can take a while
-        });
-
-        certSuccessMsg.value = result.message || 'Certificate installed successfully!';
-        pushNotification(
-            new Notification('Certificate Installed', certSuccessMsg.value || 'Certificate installed successfully!', 'success', 10000)
-        );
-        await loadCertStatus();
-    } catch (e: any) {
-        certError.value = e?.message || 'Failed to obtain certificate.';
-        pushNotification(
-            new Notification('Certificate Error', certError.value || 'Failed to obtain certificate.', 'error', 8000)
-        );
-    } finally {
-        certBusy.value = false;
-        certStep.value = null;
-    }
-}
-
-async function revertToSelfSigned() {
-    certError.value = null;
-    certSuccessMsg.value = null;
-    certBusy.value = true;
-    certStep.value = 'revert';
-
-    try {
-        const result = await apiFetch('/api/settings/letsencrypt/revert', {
-            method: 'POST',
-            timeoutMs: 15000,
-        });
-
-        certSuccessMsg.value = result.message || 'Reverted to self-signed certificate.';
-        certDnsVerified.value = false;
-        certDnsResult.value = null;
-        pushNotification(
-            new Notification('Certificate Reverted', certSuccessMsg.value || 'Reverted to self-signed certificate.', 'success', 8000)
-        );
-        await loadCertStatus();
-    } catch (e: any) {
-        certError.value = e?.message || 'Failed to revert certificate.';
-    } finally {
-        certBusy.value = false;
-        certStep.value = null;
-    }
+const sharingBusy = ref(false);
+const sharingSetupStatus = computed<SetupStatus>(() => ({
+    ready: true,
+    shareAddress: {
+        externalBase: externalAuto.value ? externalBaseEffective.value : externalBaseCustom.value,
+        httpsPort: savedHttpsPort.value,
+    },
+}));
+async function sharingUpdated() {
+    await reload();
 }
 
 function close() {
@@ -2558,21 +1932,21 @@ const transcodeDirty = computed(() => {
         || hwAccelEnabled.value !== hwExpected;
 });
 const isDirty = computed(() => watermarkDirty.value || coreDirty.value || brandingDirty.value || transcodeDirty.value);
-// Other pages can change server settings too (the HTTPS certificate domain fills in the internet address,
-// and Share addresses links straight to that page), so show the bar wherever unsaved changes exist.
 const showSaveBar = computed(() => (!!currentMeta.value.savable || isDirty.value) && !(activeSection.value === 'performance' && isWeb));
 
 function confirmDiscard() {
     const formStates = [...settingsForms.guards].map(guard => guard());
-    if (busy.value || formStates.includes('busy')) return false;
+    if (busy.value || sharingBusy.value || formStates.includes('busy')) return false;
     if (!isDirty.value && !formStates.includes('dirty')) return true;
     return window.confirm('You have unsaved changes. Close Settings and lose them?');
 }
 
-async function selectSection(section: Section, event?: Event) {
+async function selectSection(requested: string, event?: Event) {
+    const section = resolveSection(requested);
+    sharingInitialStep.value = requested === 'certificate' ? 'https' : undefined;
     if (section === activeSection.value) return;
     const formStates = [...settingsForms.guards].map(guard => guard());
-    if (busy.value || formStates.includes('busy')
+    if (busy.value || sharingBusy.value || formStates.includes('busy')
         || ((isDirty.value || formStates.includes('dirty')) && !window.confirm('Discard unsaved changes before changing pages?'))) {
         if (event?.target instanceof HTMLSelectElement) event.target.value = activeSection.value;
         return;
@@ -2640,19 +2014,6 @@ function withPortIfNeeded(base: string | null, port: number): string | null {
     }
 }
 
-// C1 guided setup: this server's detected public IP (for the DNS instructions),
-// and filling in the internet address with the chosen hostname (saved with Save).
-const detectedPublicIp = computed(() => {
-    try {
-        const host = externalBaseEffective.value ? new URL(externalBaseEffective.value).hostname : '';
-        return /^\d{1,3}(\.\d{1,3}){3}$/.test(host) ? host : null;
-    } catch { return null; }
-});
-function useHostnameForLinks(hostname: string) {
-    externalAuto.value = false;
-    externalBase.value = `https://${hostname}`;
-}
-
 const externalEffectivePreview = computed(() => {
     if (!externalAuto.value) return null;
     if (!externalBaseEffective.value) return null;
@@ -2686,12 +2047,12 @@ const validationError = computed(() => {
     if (brandingDirty.value && branding.validationError.value) return branding.validationError.value;
     
     if (!isValidPort(externalHttpsPort.value)) {
-        return "The HTTPS port must be between 1 and 65535 (Share addresses).";
+        return "The HTTPS port must be between 1 and 65535 (Internet sharing → Advanced).";
     }
 
     // External
     if (!externalAuto.value) {
-        if (!externalBase.value.trim()) return "Enter a custom internet address, or turn on Detect automatically (Share addresses).";
+        if (!externalBase.value.trim()) return "Set up an address in Internet sharing.";
         if (!normalizeUrlInput(externalBase.value, "https")) {
             return "The custom internet address isn't valid. Use a domain or IP, like studio.example.com.";
         }
@@ -2699,7 +2060,7 @@ const validationError = computed(() => {
 
     // Internal
     if (!internalAuto.value) {
-        if (!internalBase.value.trim()) return "Enter a custom local address, or turn on Detect automatically (Share addresses).";
+        if (!internalBase.value.trim()) return "Enter a custom local address, or turn on Detect automatically (Internet sharing → Advanced).";
         if (!normalizeUrlInput(internalBase.value, "http")) {
             return "The custom local address isn't valid. Use an IP or hostname, like 192.168.1.20.";
         }
@@ -2786,9 +2147,6 @@ async function reload() {
         busy.value = false;
     }
 
-    // Load cert status in parallel (non-blocking)
-    loadCertStatus();
-    loadPublicSharingStatus();
     if (isPremiumActive.value) branding.load();
 }
 

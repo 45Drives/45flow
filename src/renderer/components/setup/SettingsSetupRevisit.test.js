@@ -128,7 +128,7 @@ describe('revisiting skipped setup from Settings', () => {
     expect(server().open).toBe(false)
   })
 
-  it('keeps content beside the sidebar when shared flex utilities load last', async () => {
+  it('consolidates legacy sharing entry points into one guided Settings page', async () => {
     mocks.connection = ref({ connectionId: 'server-one', token: '' })
     const { descriptor } = parse(settingsSource)
     const style = compileStyle({
@@ -157,9 +157,17 @@ describe('revisiting skipped setup from Settings', () => {
     expect(main.querySelector('footer button').textContent.trim()).toBe('Save changes')
     expect(nav.contains(main.querySelector('footer'))).toBe(false)
 
-    const certificate = [...nav.querySelectorAll('button')].find(item => item.textContent.trim() === 'HTTPS certificate')
-    certificate.click()
+    const sharing = [...nav.querySelectorAll('button')].find(item => item.textContent.trim() === 'Internet sharing')
+    sharing.click()
     await nextTick()
+    const sharingLabels = [...nav.querySelectorAll('.settings-nav-btn')]
+      .map(item => item.textContent.trim()).filter(label => ['Internet sharing', 'Share addresses', 'HTTPS certificate'].includes(label))
+    expect(sharingLabels).toEqual(['Internet sharing'])
+    expect(main.textContent).toContain('Choose your address')
+    main.querySelector('[data-testid="share-option-domain"] input').click()
+    await nextTick()
+    expect(main.textContent).toContain('Check the connection')
+    expect(main.textContent).toContain('Secure and enable sharing')
     expect(main.querySelector('footer')).toBeNull()
     expect(host.querySelector('.settings-nav')).toBe(nav)
   })
@@ -291,29 +299,28 @@ describe('revisiting skipped setup from Settings', () => {
     expect(save().disabled).toBe(true)
   })
 
-  it('shows Save on the HTTPS certificate page when its domain fills in the internet address', async () => {
+  it('routes legacy HTTPS certificate links to the HTTPS step in Internet sharing', async () => {
     vi.useFakeTimers()
     const token = `header.${btoa(JSON.stringify({ amr: ['pam'], exp: Date.now() / 1000 + 600 }))}.signature`
     mocks.connection = ref({ connectionId: 'server-one', token })
-    mocks.apiFetch.mockReset().mockResolvedValue({ externalMode: 'auto', externalBaseCustom: null })
+    mocks.apiFetch.mockReset().mockImplementation(async url => {
+      if (url === '/api/settings') return { externalMode: 'custom', externalBaseCustom: 'https://share.example.com' }
+      if (url === '/api/links/external-address-readiness') return { ready: false, reason: 'missing_hostname' }
+      if (url === '/api/settings/letsencrypt/status') return { certMode: 'self-signed' }
+      if (url === '/api/admin/noip') return { entitled: true, enabled: false, hostname: null, hasCredentials: false }
+      if (url === '/api/settings/public-sharing/status') return {}
+      return {}
+    })
     window.electron = { isWeb: true }
     host = document.createElement('div')
     document.body.appendChild(host)
     app = createApp(SettingsModal, { initialSection: 'certificate' })
     app.mount(host)
     for (let i = 0; i < 12; i++) { await Promise.resolve(); await nextTick() }
-    const saveButton = () => [...host.querySelectorAll('button')].find(item => item.textContent.trim() === 'Save changes')
-    expect(saveButton()).toBeUndefined()
-    const domain = host.querySelector('input[aria-label="Certificate domain"]')
-    domain.value = 'share.example.com'
-    domain.dispatchEvent(new Event('input'))
-    await nextTick()
-    expect(host.textContent).toContain('You have unsaved changes')
-    expect(saveButton().disabled).toBe(false)
-    saveButton().click()
-    await nextTick()
-    const [, init] = mocks.apiFetch.mock.calls.find(([url, opts]) => url === '/api/settings' && opts?.method === 'POST')
-    expect(JSON.parse(init.body)).toMatchObject({ externalMode: 'custom', externalBaseCustom: 'https://share.example.com' })
+    expect(host.querySelector('.settings-page-title').textContent).toBe('Internet sharing')
+    expect(host.querySelector('[data-step="https"]').open).toBe(true)
+    expect(host.querySelector('input[data-testid="email-input"]')).not.toBeNull()
+    expect([...host.querySelectorAll('.settings-nav-btn')].filter(item => item.textContent.trim() === 'HTTPS certificate')).toHaveLength(0)
   })
 
   it('saves the server-wide .45flow default without a Pro license', async () => {

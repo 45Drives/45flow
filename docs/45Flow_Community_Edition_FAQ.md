@@ -378,19 +378,15 @@ When you create a link with **Internet (outside your network)** selected, click 
 
 ### Do I need a web address like share.mycompany.com?
 
-For internet links, yes. 45Flow won't put your server's raw number address in an internet link. Go to **Settings → Share addresses** and follow **Set up a public address**:
+For internet links, yes. 45Flow won't put your server's raw number address in an internet link. Go to **Settings → Internet sharing** and follow the guided steps:
 
-1. **Get a hostname.** At your domain provider (GoDaddy, Cloudflare, Namecheap and so on), add a record like `share.mycompany.com` that points to your office's internet address. The setup screen shows you that address.
-2. **Use it.** Click **Use *your hostname*** and **Save**.
-3. **Get a free security certificate.** Click **HTTPS certificate** and follow the steps to get a free Let's Encrypt certificate. Your router also needs to forward port **80** while this runs.
-
-When the steps show **Ready**, you can make internet links.
+Choose **My own domain** in the guided flow, add a DNS A record pointing to your office's public IP, and follow the DNS and router checks. Click **Finish setup** to get a free Let's Encrypt certificate and save the address. Port 80 must reach this server while the certificate is validated.
 
 > **⭐ Pro:** No domain? Pro can set up a free No-IP hostname for you and keep it updated automatically, even if your office's internet address changes.
 
 ### How do I check everything is ready?
 
-**Settings → Internet sharing** shows a simple green, yellow or red status. If something's wrong, try **Repair Public Sharing**.
+**Settings → Internet sharing** shows whether internet links are ready and offers **Repair internet sharing** in its advanced section.
 
 ---
 
@@ -508,9 +504,7 @@ Click **Settings** at the top of the screen. Most people only ever need these:
 | Where | What it's for |
 |---|---|
 | **New link defaults** | Starting choices for new links: invite-only or not, comments, proxy files, watermark. |
-| **Share addresses** | The web address your links use, inside and outside the office. |
-| **Internet sharing** | A green / yellow / red check that internet links will work. |
-| **HTTPS certificate** | Get a free trusted certificate so clients don't see browser warnings. |
+| **Internet sharing** | Configure local or internet links and trusted HTTPS; inspect status and repairs in one page. |
 | **Preferences** | 12- or 24-hour time, which links you see first, and which notifications you get. |
 | **Two-step sign-in** | Require an authenticator code for staff sign-ins. |
 | **Video processing** | Let your own computer prepare videos (faster on a good graphics card). |
@@ -555,13 +549,13 @@ Type the server's address into **"Or enter the server address"** instead. The li
 
 ### My client can't open an internet link.
 
-1. Check **Settings → Internet sharing**. Fix anything yellow or red, or click **Repair Public Sharing**.
+1. Check **Settings → Internet sharing**. Fix anything yellow or red, or click **Repair internet sharing** in Advanced.
 2. Make sure port **443** is forwarded on your router (see [Section 10](#10-sharing-outside-your-office-over-the-internet)).
 3. Make sure the link isn't **expired** or **disabled**.
 
 ### My client sees a "not secure" warning in their browser.
 
-Your server is using its built-in certificate. Get a free trusted one in **Settings → HTTPS certificate**.
+Your server is using its built-in certificate. Set up a free trusted one in **Settings → Internet sharing**.
 
 ### A video is stuck on "Processing".
 

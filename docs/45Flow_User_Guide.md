@@ -111,9 +111,7 @@ configuration, upgrades and rollback.
 7. [Settings](#7-settings)
    - [Updates](#updates)
    - [New Link Defaults](#new-link-defaults)
-   - [Share Addresses](#share-addresses)
    - [Internet Sharing](#internet-sharing)
-   - [HTTPS Certificate](#https-certificate)
    - [Preferences](#preferences)
    - [Video Processing](#video-processing)
    - [Two-step Sign-in](#two-step-sign-in)
@@ -391,7 +389,7 @@ The setup tour shows one tip beside each step without covering the controls. **H
 
 1. **Storage** *(required)* — The main folder that holds every project. Choose a detected filesystem, then browse to a folder, or click **New Folder** to make one. ZFS filesystems appear first. Existing network mounts are labelled **Network**; 45Flow does not create mounts or store mount credentials. The system root itself cannot be selected.
 2. **Staff users** — Add or remove existing server accounts that may administer 45Flow. These are separate from client accounts. You cannot remove yourself or the last staff member.
-3. **Sharing settings** — Choose how people outside your office reach share links. **Only on my network** needs no setup. **My own domain** shows the DNS record to add and the router ports to forward (TCP 80 and 443), checks them as you go, then **Finish setup** gets a free Let's Encrypt certificate and saves the address. **Free hostname (No-IP)** does the same with a No-IP hostname that 45Flow keeps updated. **Hide my office IP** gives copy-ready commands for a share-only gateway server (see [Share gateway](#share-gateway-hide-your-office-ip)), then **Check gateway** and **Use this gateway** confirm and save it. You can skip this step and set it up later in **Settings → Share addresses**.
+3. **Sharing settings** — Choose how people outside your office reach share links. **Only on my network** needs no setup. **My own domain** shows the DNS record to add and the router ports to forward (TCP 80 and 443), checks them as you go, then **Finish setup** gets a free Let's Encrypt certificate and saves the address. **Free hostname (No-IP)** does the same with a No-IP hostname that 45Flow keeps updated. **Hide my office IP** gives copy-ready commands for a share-only gateway server (see [Share gateway](#share-gateway-hide-your-office-ip)), then **Check gateway** and **Use this gateway** confirm and save it. You can skip this step and set it up later in **Settings → Internet sharing**.
 4. **Email (SMTP, optional)** — Enter your mail server details and click **Save email settings** before **Next**. Use **Send test email** to check delivery. You can also configure email later in **Settings → Email (SMTP)**.
 5. **Projects** *(required)* — Create at least one project and choose its folder inside the storage location. On a server that already has projects, this step lists them so you can edit or remove them. Click **Finish setup** when done.
 
@@ -523,7 +521,7 @@ Port forwarding tells your router to direct incoming traffic on a specific port 
 
 ![How to port forward](images/port-forwarding-help-4a8cfd1b67.png)
 
-> **Tip:** After setting up port forwarding, set the internet address in [Settings → Share Addresses](#share-addresses) so links are generated correctly.
+> **Tip:** After setting up port forwarding, finish the guided flow in **Settings → Internet sharing** so links use the right address.
 
 > **Important:** If you only plan to share files within your LAN or VPN, you can skip this step entirely. Links shared locally do not require port forwarding.
 
@@ -531,7 +529,7 @@ Port forwarding tells your router to direct incoming traffic on a specific port 
 
 Internet links need a **hostname** (a name such as `share.yourstudio.com`) with a **trusted HTTPS certificate**. 45Flow never puts your server's IP address in an internet link, and it won't create or copy one until both are ready. Local Network links don't need any of this.
 
-Open **Settings → Share addresses**. The **Set up a public address** steps at the top walk you through it:
+Open **Settings → Internet sharing** and follow the guided steps:
 
 **1. Get a hostname.** Pick one of these:
 
@@ -540,9 +538,9 @@ Open **Settings → Share addresses**. The **Set up a public address** steps at 
 
   Your No-IP password is stored encrypted on the server and is never shown again. To change it, type a new one and save. **Remove** deletes it and stops updates.
 
-**2. Use it for share links.** Click **Use *hostname***. This fills in **Internet address** below with `https://` and your hostname. Click **Save**.
+**2. Check the connection.** The page checks DNS and router forwarding. Forward TCP port **80** and your HTTPS port to this server; port 80 is used during certificate validation.
 
-**3. Get a trusted certificate.** Click **HTTPS certificate** and get a free Let's Encrypt certificate for the same hostname (see [HTTPS Certificate](#https-certificate)). Port 80 must also be forwarded to the server while Let's Encrypt checks it. When the step shows **Ready**, internet links can be created and copied.
+**3. Secure and enable sharing.** Enter a contact email and click **Finish setup**. 45Flow installs a free Let's Encrypt certificate and saves the address together. When the status shows **Ready**, internet links can be created and copied.
 
 **If No-IP shows a problem:**
 
@@ -837,7 +835,7 @@ Click **"Log Out"** to sign out and return to the sign-in screen. In a browser t
 
 Click the **Settings** (gear) icon in the top bar. Settings has a **Find a setting** search box and a sidebar grouped into sections:
 
-- **Sharing** — New link defaults, Share addresses, Internet sharing, HTTPS certificate, Branding *(Pro)*, and Watermarks *(administrators)*.
+- **Sharing** — New link defaults, Internet sharing, Branding *(Pro)*, and Watermarks *(administrators)*.
 - **People & access** — Two-step sign-in, plus Staff users, Admin networks and Content ownership for administrators.
 - **Email & alerts** *(administrators)* — Email (SMTP), Staff alerts, Security alerts and Email delivery.
 - **Server** — Updates, Server health and Maintenance. Administrators also see Security overview, Storage, File browsing, Bandwidth, Upload security, Scanner status and Outbound connections.
@@ -889,87 +887,16 @@ Quick Share and Create Link start with these saved settings. You can still chang
 | **Server encoding** | How the server makes proxy files: **Faster** (sooner, slightly larger and softer files), **Balanced**, or **Higher quality** (takes longer). |
 | **Watermark videos** | Choose a default image (bottom-right in Community), or custom image placement or text in Pro. See [Watermark Settings](#watermark-settings--video-and-image-support). |
 
-### Share Addresses
-
-The web addresses your share links use on the internet and on your local network.
-
-**Set up a public address** walks you through getting a hostname and a trusted certificate for internet links. See [Setting Up a Public Address](#setting-up-a-public-address).
-
-**Internet address:**
-
-| Setting | Description |
-|---------|-------------|
-| **Detect automatically** | Use this server's public IP address. Turn off to enter your own hostname. |
-| **HTTPS port** | The port clients reach from the internet. Forward it on your router. Default `443`. |
-
-**Local network address:**
-
-| Setting | Description |
-|---------|-------------|
-| **Detect automatically** | Use this server's local IP address. |
-| **Custom address** | A private IP or internal hostname. |
-
-**Links will look like** previews the internet and local network addresses.
-
-> **Note:** 45Flow never puts the server's IP address in an internet link. Internet links need a hostname with a trusted certificate; until both are ready, internet links can't be created or copied.
-
-![Share addresses](images/settings-share-addresses-19414afc07.png)
-
 ### Internet Sharing
 
-A status check that clients outside your network can reach your links, with repair tools.
+**Settings → Internet sharing** is the single place to configure and diagnose sharing. Its status explains whether internet links are ready; **Check connection** refreshes it.
 
-| Row | Description |
-|-----|-------------|
-| **Share URL** | The public URL recipients use. |
-| **Internet links** | **Ready** or **Not ready**. Copied links use a domain name with a trusted certificate, never the server's IP address. |
-| **HTTPS** | **Trusted** or **Local certificate (self-signed)**. With a self-signed certificate, recipients see a browser warning. |
-| **Web routing** | Whether 45Flow has configured the web server (nginx). |
-| **Firewall** | Whether HTTP and HTTPS are allowed through the server firewall. |
-| **Last setup** | When 45Flow last configured public sharing. |
+- **Choose your address** — Use your network only, a domain, free No-IP hostname, or an advanced share gateway.
+- **Check the connection** — Follow the DNS and router-forwarding checks. Port 80 must reach the server while Let's Encrypt validates the domain; your HTTPS port defaults to `443`.
+- **Secure and enable sharing** — Enter a contact email. **Finish setup** installs a trusted certificate and saves your address for internet links.
+- **Advanced** — Change local-network addresses or HTTPS port, inspect diagnostics, repair server routing, or manage certificates. Changes here use the Settings **Save changes** bar.
 
-Status chips at the top summarize what needs attention (for example **Needs Trusted Certificate**). Click **Check Now** to recheck.
-
-**Fix problems:**
-
-- **Repair internet sharing** — Fixes common problems (restarts and regenerates the web server configuration).
-- **Install a trusted certificate…** — Opens [HTTPS Certificate](#https-certificate).
-- **Regenerate local certificate** — Makes a new self-signed certificate.
-
-**Advanced details** shows the raw check results.
-
-![Internet sharing](images/settings-public-sharing-bd2ebf70e2.png)
-
-### HTTPS Certificate
-
-Upgrade from the default self-signed certificate to a free, trusted **Let's Encrypt** certificate for your domain, so browsers don't show your clients a security warning.
-
-![HTTPS certificate](images/settings-certificate-a73037f53f.png)
-
-**Certificate Status:**
-
-The top section shows your current certificate state:
-
-| Field | Description |
-|-------|-------------|
-| **Type** | Self-Signed (default) or Trusted (Let's Encrypt) |
-| **Domain** | The domain the certificate is issued for |
-| **Expires** | Expiration date with days remaining |
-| **Auto-renewal** | Whether automatic renewal is active (Let's Encrypt certificates auto-renew before expiry) |
-
-**Setting Up a Trusted Certificate:**
-
-1. **Domain** — Enter your domain name (e.g., `studio.yourcompany.com`). It fills in automatically from the internet address in [Share Addresses](#share-addresses) if that's set.
-2. **Contact email** — Let's Encrypt sends renewal notices to this address.
-3. **Create a DNS A record** — **DNS setup instructions** show the exact record to add at your domain registrar (GoDaddy, Namecheap, Cloudflare, etc.): type **A**, your domain, pointing to your server's public IP.
-4. **Verify DNS** — Click **"Verify DNS"** to confirm the record is active.
-5. **Install certificate** — Once DNS is verified, click **"Install Trusted Certificate"**. Until the domain, email and DNS check are all done, the button explains what's still required.
-
-**Reverting to Self-Signed:**
-
-If you need to remove the trusted certificate (e.g., domain change), click **"Revert to Self-Signed"**. This instantly switches back to the self-signed certificate.
-
-> **Important:** Port 80 and 443 must both be accessible from the internet for Let's Encrypt validation to succeed. Ensure your firewall and port forwarding rules allow both ports.
+Completed steps collapse to a summary. Links to the former Share addresses, Internet sharing and HTTPS certificate pages now open this consolidated screen.
 
 ### Preferences
 
@@ -2467,7 +2394,7 @@ Open this address in your browser, using your server's name or IP address:
 https://<your-server>/app/
 ```
 
-- Your server uses a **self-signed certificate** unless you have set up a domain with Let's Encrypt, so your browser will show a warning the first time ("Your connection is not private"). Check that the address is your own server, then choose to continue. See [HTTPS Certificate](#https-certificate) to remove the warning.
+- Your server uses a **self-signed certificate** unless you have set up a domain with Let's Encrypt, so your browser will show a warning the first time ("Your connection is not private"). Check that the address is your own server, then choose to continue. Set up a trusted certificate in **Settings → Internet sharing** to remove the warning.
 - The web app is only available from **your local network or VPN**. From the internet, the address is blocked. If you are away from the office, connect to your VPN first.
 
 ### Signing In and Out
@@ -2584,7 +2511,7 @@ A: Both! Watermarking for video and image files is available in both Community a
 A: The `houston-broadcaster` service must be running on the server, and you must be on the same subnet. Otherwise, type the server's IP address into the **"Or enter the server address"** box on the sign-in screen.
 
 **Q: External share links aren't working. What should I check?**  
-A: Ensure port 443 (or your custom HTTPS port) is forwarded on your router. Use the **"Check Port"** button when creating a link to verify. Also check **Settings → Internet sharing**, and confirm your internet address is correctly configured in **Settings**.
+A: Ensure port 443 (or your custom HTTPS port) is forwarded on your router. Use the **"Check Port"** button when creating a link to verify. Also check **Settings → Internet sharing** and follow any connection or certificate guidance shown there.
 
 **Q: What file types are supported for upload?**  
 A: 45Flow supports a wide range of media file types including:

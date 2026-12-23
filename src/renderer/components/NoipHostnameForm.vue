@@ -17,25 +17,25 @@
         <FlowField label="No-IP hostname">
           <template #default="{ id }">
             <input :id="id" v-model.trim="form.hostname" type="text" placeholder="yourstudio.ddns.net" autocomplete="off"
-              class="input-textlike border border-default px-2 py-1 rounded text-sm w-full" :disabled="saving" />
+              class="input-textlike border border-default px-2 py-1 rounded text-sm w-full" :disabled="saving || disabled" />
           </template>
         </FlowField>
         <FlowField label="No-IP username or email">
           <template #default="{ id }">
             <input :id="id" v-model.trim="form.username" type="text" autocomplete="off"
               :placeholder="noip.hasCredentials ? 'Saved — type to replace' : ''"
-              class="input-textlike border border-default px-2 py-1 rounded text-sm w-full" :disabled="saving" />
+              class="input-textlike border border-default px-2 py-1 rounded text-sm w-full" :disabled="saving || disabled" />
           </template>
         </FlowField>
         <FlowField label="No-IP password">
           <template #default="{ id }">
             <input :id="id" v-model="form.password" type="password" autocomplete="new-password"
               :placeholder="noip.hasCredentials ? 'Saved — type to replace' : ''"
-              class="input-textlike border border-default px-2 py-1 rounded text-sm w-full" :disabled="saving" />
+              class="input-textlike border border-default px-2 py-1 rounded text-sm w-full" :disabled="saving || disabled" />
           </template>
         </FlowField>
         <label class="inline-flex items-center gap-2 text-sm self-end pb-1">
-          <FlowSwitch v-model="form.enabled" :disabled="saving" label="Keep the hostname updated" />
+          <FlowSwitch v-model="form.enabled" :disabled="saving || disabled" label="Keep the hostname updated" />
           Keep it updated
         </label>
       </div>
@@ -45,8 +45,8 @@
           Save No-IP
         </FlowButton>
         <FlowButton v-if="noip.hostname && noip.hasCredentials" size="sm" :loading="updating" loading-text="Updating…"
-          :disabled="saving || updating" @click="updateNow">Update now</FlowButton>
-        <FlowButton v-if="noip.hasCredentials" size="sm" variant="ghost" :disabled="saving" @click="removeNoip">Remove</FlowButton>
+          :disabled="saving || updating || disabled" @click="updateNow">Update now</FlowButton>
+        <FlowButton v-if="noip.hasCredentials" size="sm" variant="ghost" :disabled="saving || disabled" @click="removeNoip">Remove</FlowButton>
       </div>
       <p v-if="noipStatusLine" class="text-xs mt-2" :class="noipStatusTone" role="status" data-testid="noip-status">{{ noipStatusLine }}</p>
     </template>
@@ -57,7 +57,7 @@
 <script setup lang="ts">
 // No-IP hostname form (Free and Pro). Shared by Settings and the first-run wizard.
 // Older servers still report entitled: false and answer premium_required; the form explains that.
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import FlowButton from '../ui/FlowButton.vue'
 import FlowField from '../ui/FlowField.vue'
 import FlowNotice from '../ui/FlowNotice.vue'
@@ -65,8 +65,12 @@ import FlowSwitch from '../ui/FlowSwitch.vue'
 import { useApi } from '../composables/useApi'
 import { noipSkipText, noipStatusView, type NoipStatus } from '../utils/noipStatus'
 
-const props = defineProps<{ connectionId?: string }>()
-const emit = defineEmits<{ (e: 'status', status: NoipStatus | null): void }>()
+const props = defineProps<{ connectionId?: string; disabled?: boolean }>()
+const emit = defineEmits<{
+  (e: 'status', status: NoipStatus | null): void
+  (e: 'busy', value: boolean): void
+  (e: 'dirty', value: boolean): void
+}>()
 
 const { apiFetch } = useApi(props.connectionId)
 
@@ -77,9 +81,13 @@ const noipError = ref('')
 const saving = ref(false)
 const updating = ref(false)
 const form = reactive({ hostname: '', username: '', password: '', enabled: true })
+const savedForm = ref('')
+const snapshot = () => JSON.stringify([form.hostname, form.username, form.password, form.enabled])
+watch(() => saving.value || updating.value, value => emit('busy', value))
+watch(() => savedForm.value !== '' && snapshot() !== savedForm.value, value => emit('dirty', value))
 
 const canSaveNoip = computed(() => {
-  if (saving.value || !form.hostname) return false
+  if (saving.value || props.disabled || !form.hostname) return false
   const credsGiven = !!form.username || !!form.password
   if (credsGiven) return !!form.username && !!form.password
   return !!noip.value?.hasCredentials
@@ -101,6 +109,7 @@ function applyStatus(s: NoipStatus) {
   form.enabled = s.hostname ? s.enabled : true
   form.username = ''
   form.password = ''
+  savedForm.value = snapshot()
   setStatus(s)
 }
 
@@ -150,6 +159,7 @@ async function removeNoip() {
   try {
     applyStatus(await apiFetch('/api/admin/noip', { method: 'DELETE', retry: 0 }))
     form.hostname = ''
+    savedForm.value = snapshot()
   } catch (e: any) {
     noipError.value = e?.message || "Couldn't remove No-IP."
   } finally {

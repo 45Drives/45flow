@@ -18,7 +18,7 @@ vi.mock('./SetupSettingsPanel.vue', () => ({
   },
 }))
 vi.mock('./ShareSetupPanel.vue', () => ({
-  default: { props: ['status'], template: '<div data-sharing>Sharing settings</div>' },
+  default: { props: ['status'], methods: { prepareContinue: () => true }, template: '<div data-sharing>Sharing settings</div>' },
 }))
 vi.mock('../AdminSmtpPanel.vue', () => ({
   default: { props: ['connectionId'], template: '<div data-smtp :data-connection="connectionId">Email settings</div>' },

@@ -26,7 +26,7 @@ function routes(overrides = {}) {
       ready: true, publicIp: '203.0.113.10', localIp: '192.168.1.20',
       checks: [check('dns', 'ok'), check('certificate', 'pending')],
     },
-    '/api/links/external-address-readiness': { ready: true, base: 'https://share.example.com' },
+    '/api/links/external-address-readiness': { ready: false, reason: 'missing_hostname' },
     ...overrides,
   }
   mocks.apiFetch.mockImplementation(async (url) => {
@@ -72,7 +72,9 @@ describe('sharing setup panel', () => {
   })
 
   it('guides an own-domain setup through DNS, certificate and save', async () => {
-    routes()
+    routes({
+      '/api/links/external-address-readiness': { ready: true, base: 'https://share.example.com' },
+    })
     await mount()
     option('domain').click()
     await flush()
@@ -201,7 +203,7 @@ describe('sharing setup panel', () => {
     expect(option('lan').checked).toBe(true)
   })
 
-  it('scrolls the chosen option into view', async () => {
+  it('keeps the address choice open and reveals the gateway field without jumping the page', async () => {
     routes()
     const scrolled = []
     const original = Element.prototype.scrollIntoView
@@ -210,7 +212,9 @@ describe('sharing setup panel', () => {
       await mount()
       option('gateway').click()
       await flush()
-      expect(scrolled).toEqual(['share-gateway'])
+      expect(scrolled).toEqual([])
+      expect(host.querySelector('[data-step="address"][open]')).not.toBeNull()
+      expect(host.querySelector('[data-testid="gateway-input"]')).not.toBeNull()
     } finally {
       Element.prototype.scrollIntoView = original
     }
@@ -219,6 +223,7 @@ describe('sharing setup panel', () => {
   it('verifies a gateway before using it, without requesting a certificate', async () => {
     let ready = false
     routes({
+      '/api/links/external-address-readiness': { ready: true, base: 'https://share.example.com' },
       '/api/admin/public-address/preflight': () => ({
         ready, checks: [check('dns', 'ok'), check('gatewayTls', 'ok'), check('gatewayRoute', ready ? 'ok' : 'fail'), check('gatewayPeers', 'warn')],
       }),
