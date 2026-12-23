@@ -393,7 +393,7 @@ The setup tour shows one tip beside each step without covering the controls. **H
 4. **Email (SMTP, optional)** — Enter your mail server details and click **Save email settings** before **Next**. Use **Send test email** to check delivery. You can also configure email later in **Settings → Email (SMTP)**.
 5. **Projects** *(required)* — Create at least one project and choose its folder inside the storage location. On a server that already has projects, this step lists them so you can edit or remove them. Click **Finish setup** when done.
 
-![Step 3: Set or detect the public share address and test internet access](images/setup-3-sharing-03a037b5bd.png)
+![Step 3: Sharing settings with Free hostname (No-IP) selected](images/setup-3-sharing-0aac0c0ee1.png)
 
 ![Step 5: An example project and the Finish setup button](images/setup-5-projects-9fda6c1bee.png)
 
@@ -540,7 +540,11 @@ Open **Settings → Internet sharing** and follow the guided steps:
 
 **2. Check the connection.** The page checks DNS and router forwarding. Forward TCP port **80** and your HTTPS port to this server; port 80 is used during certificate validation.
 
+![Step 2: the DNS record to add, the ports to forward, and the domain check](images/settings-internet-sharing-connection-01f103af80.png)
+
 **3. Secure and enable sharing.** Enter a contact email and click **Finish setup**. 45Flow installs a free Let's Encrypt certificate and saves the address together. When the status shows **Ready**, internet links can be created and copied.
+
+![Step 3: contact email and Finish setup](images/settings-internet-sharing-https-d0ae4a1a10.png)
 
 **If No-IP shows a problem:**
 
@@ -891,12 +895,16 @@ Quick Share and Create Link start with these saved settings. You can still chang
 
 **Settings → Internet sharing** is the single place to configure and diagnose sharing. Its status explains whether internet links are ready; **Check connection** refreshes it.
 
+![Settings → Internet sharing: readiness status, Choose your address, and Advanced](images/settings-internet-sharing-1f54fe2892.png)
+
 - **Choose your address** — Use your network only, a domain, free No-IP hostname, or an advanced share gateway.
 - **Check the connection** — Follow the DNS and router-forwarding checks. Port 80 must reach the server while Let's Encrypt validates the domain; your HTTPS port defaults to `443`.
 - **Secure and enable sharing** — Enter a contact email. **Finish setup** installs a trusted certificate and saves your address for internet links.
 - **Advanced** — Change local-network addresses or HTTPS port, inspect diagnostics, repair server routing, or manage certificates. Changes here use the Settings **Save changes** bar.
 
 Completed steps collapse to a summary. Links to the former Share addresses, Internet sharing and HTTPS certificate pages now open this consolidated screen.
+
+![Advanced: HTTPS port, local network address, link preview, and Diagnostics & repairs](images/settings-internet-sharing-advanced-16f06ba6a0.png)
 
 ### Preferences
 
