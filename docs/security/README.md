@@ -5,6 +5,9 @@ houston-broadcaster server:
 
 | Guide | Covers |
 |---|---|
+| [Shared security responsibility](shared-security-responsibility.md) | What 45Drives provides and what customers operate and verify. |
+| [Customer data flow](data-flow.md) | Where staff, recipient, gateway and external-service data travels. |
+| [Customer hardening](hardening.md) | What to protect, why it matters and how to verify the deployment. |
 | [Credential handling](credentials.md) | Login credentials, provider secrets, encryption, key backup and recovery. |
 | [Reference deployment network](deployment-network.md) | Staff and recipient access, ports, proxies, firewalls and exposure checks. |
 | [Server configuration, upgrades and rollback](server-operations.md) | Approved storage, staff authorization, maintenance, validation and operating limits. |

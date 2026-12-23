@@ -80,12 +80,20 @@ An optional customer-managed share gateway can forward recipient requests over a
 private tunnel. It must enforce the supported public-share route allowlist and
 forward to the site's nginx HTTPS listener, not directly to 9095. Forwarding all
 paths from a trusted tunnel address can unintentionally expose administration.
-Gateway setup is not implied by installing Broadcaster.
+Keep the gateway peer outside the site's approved staff networks; the packaged
+private-range defaults would otherwise include a private tunnel address. To
+record recipient addresses behind the gateway, list its tunnel IP in
+`SHARE_GATEWAY_PEERS` for the Broadcaster service. The reference
+uses a customer-owned VPS and manually configured, site-initiated WireGuard;
+it does not configure Tailscale. Gateway setup is not implied by installing
+Broadcaster. See the [data-flow guide](data-flow.md) and
+[customer hardening guide](hardening.md).
 
 ## Outbound access
 
 Allow only traffic required by enabled features: host DNS/time services,
-configured package repositories, licensing, certificate issuance/renewal,
+configured package repositories, licensing, certificate issuance/renewal, a TLS
+check of the configured internet share address when it is served elsewhere,
 TLS-enabled SMTP, malware-signature updates, and optional network diagnostics or
 a customer-managed tunnel. Disabling an application outbound feature does not
 necessarily stop separate host timers, package managers or certificate tools
