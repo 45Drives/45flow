@@ -15,7 +15,7 @@ configuration, upgrades and rollback.
 45Flow is available in two modes:
 
 - **Community Edition** — Free, on any unlicensed server. Includes everything you need to share and review: review and upload links, projects, clients, teams and roles, video playback with proxy files, timecoded comments and replies, approvals, basic watermarks, PDF markup, malware scanning, email, two-step sign-in for staff, and the full audit log.
-- **Pro Edition** — Unlocked when your server is licensed. Adds the browser web app, custom branding (white label), advanced and text watermarks, personal watermarked copies, file requirements for uploads, drawing on video and image frames, resolving feedback, the comment review panel and exports, side-by-side version comparison, multi-server management, No-IP hostname setup, automatic app updates, and priority support.
+- **Pro Edition** — Unlocked when your server is licensed. Adds the browser web app, custom branding (white label), advanced and text watermarks, personal watermarked copies, file requirements for uploads, drawing on video and image frames, resolving feedback, the comment review panel and exports, side-by-side version comparison, multi-server management, automatic app updates, and priority support.
 
 **The app works the same way for everyone** — it starts in Community mode and automatically upgrades to Pro when connected to a licensed server. There are no separate downloads. When the server is unlicensed, Pro features are hidden or disabled.
 
@@ -34,7 +34,7 @@ configuration, upgrades and rollback.
 | Email links and invitations | ✅ | ✅ |
 | Web app (use 45Flow in a browser on your LAN/VPN) | ❌ | ✅ |
 | Multi-server management (desktop) | ❌ | ✅ |
-| No-IP hostname setup | ❌ | ✅ |
+| No-IP hostname setup | ✅ | ✅ |
 | **Uploads & Transfers** | | |
 | Add Files, QuickShare and client upload links | ✅ | ✅ |
 | Malware scanning of uploads | ✅ | ✅ |
@@ -95,6 +95,7 @@ configuration, upgrades and rollback.
    - [License Status & Activation](#license-status--activation)
 4. [Port Forwarding for External Sharing](#4-port-forwarding-for-external-sharing)
    - [Setting Up a Public Address](#setting-up-a-public-address)
+   - [Share gateway (hide your office IP)](#share-gateway-hide-your-office-ip)
 5. [Projects — Organizing Your Workspace](#5-projects--organizing-your-workspace)
    - [What Are Projects](#what-are-projects)
    - [Links Without a Project](#links-without-a-project)
@@ -390,7 +391,7 @@ The setup tour shows one tip beside each step without covering the controls. **H
 
 1. **Storage** *(required)* — The main folder that holds every project. Choose a detected filesystem, then browse to a folder, or click **New Folder** to make one. ZFS filesystems appear first. Existing network mounts are labelled **Network**; 45Flow does not create mounts or store mount credentials. The system root itself cannot be selected.
 2. **Staff users** — Add or remove existing server accounts that may administer 45Flow. These are separate from client accounts. You cannot remove yourself or the last staff member.
-3. **Sharing settings** — Enter the **Public share address** (for example `https://files.example.com`) and click **Save address**, or click **Use automatic address**. **Test internet access** checks that people outside your network can reach the server. **Advanced: HTTPS certificate** sets up a free Let's Encrypt certificate.
+3. **Sharing settings** — Choose how people outside your office reach share links. **Only on my network** needs no setup. **My own domain** shows the DNS record to add and the router ports to forward (TCP 80 and 443), checks them as you go, then **Finish setup** gets a free Let's Encrypt certificate and saves the address. **Free hostname (No-IP)** does the same with a No-IP hostname that 45Flow keeps updated. **Hide my office IP** gives copy-ready commands for a share-only gateway server (see [Share gateway](#share-gateway-hide-your-office-ip)), then **Check gateway** and **Use this gateway** confirm and save it. You can skip this step and set it up later in **Settings → Share addresses**.
 4. **Email (SMTP, optional)** — Enter your mail server details and click **Save email settings** before **Next**. Use **Send test email** to check delivery. You can also configure email later in **Settings → Email (SMTP)**.
 5. **Projects** *(required)* — Create at least one project and choose its folder inside the storage location. On a server that already has projects, this step lists them so you can edit or remove them. Click **Finish setup** when done.
 
@@ -535,7 +536,7 @@ Open **Settings → Share addresses**. The **Set up a public address** steps at 
 **1. Get a hostname.** Pick one of these:
 
 - **My own domain.** At your domain provider (GoDaddy, Cloudflare, Namecheap and so on), add an **A record** for a name such as `share.yourstudio.com` pointing at your server's public IP. The setup screen shows the IP 45Flow detected. Type the hostname into the screen.
-- **No-IP (Pro).** If you don't have a domain, create a free hostname at [noip.com](https://www.noip.com), such as `yourstudio.ddns.net`. In the setup screen, choose **No-IP (Pro)**, enter the hostname with your No-IP username (or email) and password, leave **Keep it updated** on, and click **Save No-IP**. 45Flow points the hostname at your server straight away, then updates it whenever your internet address changes (it checks every 30 minutes and only contacts No-IP when the address has changed). Click **Update now** at any time to send an update.
+- **No-IP.** If you don't have a domain, create a free hostname at [noip.com](https://www.noip.com), such as `yourstudio.ddns.net`. In the setup screen, choose **No-IP**, enter the hostname with your No-IP username (or email) and password, leave **Keep it updated** on, and click **Save No-IP**. 45Flow points the hostname at your server straight away, then updates it whenever your internet address changes (it checks every 30 minutes and only contacts No-IP when the address has changed). Click **Update now** at any time to send an update. Free No-IP hostnames must be confirmed on noip.com every 30 days, or No-IP deletes them; No-IP emails you a reminder before that.
 
   Your No-IP password is stored encrypted on the server and is never shown again. To change it, type a new one and save. **Remove** deletes it and stops updates.
 
@@ -555,7 +556,88 @@ Open **Settings → Share addresses**. The **Set up a public address** steps at 
 
 Updates stop after a sign-in, hostname or blocking problem so No-IP doesn't lock your account. Saving the settings again starts them again.
 
-> **Note:** No-IP setup is part of 45Flow Pro. Servers that had Pro before keep it after their license ends. Without Pro you can still use your own domain, or keep a No-IP hostname updated with No-IP's own update tool.
+> **Note:** No-IP setup works on every server, with or without Pro. Older servers that still say it needs Pro must be updated first; until then, use your own domain or No-IP's own update tool.
+
+### Share gateway (hide your office IP)
+
+A share gateway keeps your office IP address out of share links. Recipients connect to a small Linux server you rent (a VPS) at a name such as `share.yourcompany.com`. The VPS forwards only share-link traffic to your 45Flow server through an encrypted WireGuard tunnel that your server opens. Your router needs no open ports, and the staff app is never reachable through the gateway.
+
+**You need:** a Linux VPS with a public IP that only you control (it decrypts share traffic), a domain name, and root access to the VPS and the 45Flow server. The first-run wizard's **Hide my office IP** option shows these steps with your gateway name already filled in, and a **Copy** button on each command. The examples below use `share.yourcompany.com`; use your own name.
+
+1. **Prepare the VPS.** Install nginx, certbot and WireGuard (for example `apt install nginx certbot wireguard` or `dnf install nginx certbot wireguard-tools`). Open TCP 80, TCP 443 and UDP 51820 on the VPS firewall.
+2. **Point the name at the VPS.** At your domain provider, add an **A record** for `share.yourcompany.com` pointing at the **VPS's** public IP, not your office IP.
+3. **Connect the tunnel.** On each machine, create a key pair: `(umask 077; wg genkey | tee private.key | wg pubkey > public.key)`. Save these files as `/etc/wireguard/wg-share.conf`, putting each machine's own private key and the *other* machine's public key in place of the `<…>` values:
+
+   On the VPS:
+
+   ```ini
+   [Interface]
+   PrivateKey = <VPS private key>
+   Address = 198.18.0.1/32
+   ListenPort = 51820
+
+   [Peer]
+   PublicKey = <45Flow server public key>
+   AllowedIPs = 198.18.0.2/32
+   ```
+
+   On the 45Flow server:
+
+   ```ini
+   [Interface]
+   PrivateKey = <45Flow server private key>
+   Address = 198.18.0.2/32
+
+   [Peer]
+   PublicKey = <VPS public key>
+   Endpoint = share.yourcompany.com:51820
+   AllowedIPs = 198.18.0.1/32
+   PersistentKeepalive = 25
+   ```
+
+   Run `systemctl enable --now wg-quick@wg-share` on both. `wg show` should list a recent handshake.
+4. **Lock the tunnel down on the 45Flow server.** Let the gateway reach only HTTPS on the tunnel address. With firewalld:
+
+   ```sh
+   firewall-cmd --permanent --zone=drop --add-interface=wg-share
+   firewall-cmd --permanent --zone=drop --add-rich-rule='rule family="ipv4" source address="198.18.0.1/32" destination address="198.18.0.2/32" port port="443" protocol="tcp" accept'
+   firewall-cmd --reload
+   ```
+
+   Don't add `198.18.0.1` to [Admin Networks](#admin-networks). The defaults don't include it, so the gateway can't reach the staff app.
+5. **Get the gateway's certificate.** On the VPS:
+
+   ```sh
+   certbot certonly --standalone -d share.yourcompany.com \
+     --pre-hook "systemctl stop nginx" --post-hook "systemctl start nginx"
+   ```
+
+6. **Create and copy the gateway config.** On the 45Flow server (it includes the generator), create the VPS's nginx config, then copy it and this server's **public** certificate to the VPS. Never copy the private key.
+
+   ```sh
+   cd /root
+   GATEWAY_DOMAIN=share.yourcompany.com GATEWAY_CERT_MODE=letsencrypt \
+   GATEWAY_UPSTREAM_HOST=198.18.0.2 GATEWAY_UPSTREAM_PORT=443 \
+   GATEWAY_UPSTREAM_TLS_NAME="$(hostname)" GATEWAY_UPSTREAM_CA=/etc/nginx/45flow-site.pem \
+   /usr/bin/node /opt/45drives/houston-broadcaster/dist/render-gateway-nginx.js --write 45flow-share-gateway.conf
+   scp 45flow-share-gateway.conf root@share.yourcompany.com:/etc/nginx/conf.d/
+   scp /etc/ssl/selfsigned/houston.crt root@share.yourcompany.com:/etc/nginx/45flow-site.pem
+   ```
+
+   This assumes the server still uses its own built-in certificate, which names the server's hostname. If you replaced it, set `GATEWAY_UPSTREAM_TLS_NAME` to a name in your certificate and copy the certificate that issued it.
+7. **Load the config on the VPS:** `nginx -t && systemctl reload nginx`. If the VPS's default nginx site also listens on port 80 or 443, remove it first.
+8. **Tell 45Flow about the gateway.** On the 45Flow server, so link activity shows each recipient's real address instead of the tunnel address:
+
+   ```sh
+   mkdir -p /etc/systemd/system/houston-broadcaster.service.d
+   printf '[Service]\nEnvironment=SHARE_GATEWAY_PEERS=198.18.0.1\n' > /etc/systemd/system/houston-broadcaster.service.d/50-share-gateway.conf
+   systemctl daemon-reload && systemctl restart houston-broadcaster
+   ```
+
+9. **Close the router.** If your router forwards port 443 (or 80) to the 45Flow server, remove those forwards.
+10. **Use the gateway.** In the wizard, choose **Hide my office IP**, enter `share.yourcompany.com`, click **Check gateway**, then **Use this gateway**. Don't get a certificate on the 45Flow server for this name; the certificate lives on the VPS. Open a share link from a phone on mobile data to confirm it works end to end.
+
+If **Check gateway** reports that the certificate isn't trusted, check steps 5 and 7. New internet links are blocked until the gateway's certificate is trusted.
 
 ---
 
@@ -1165,7 +1247,7 @@ Open **Server → Outbound connections**. Every call this server makes to the in
 | Package installs | Optional. |
 | Email (SMTP) | Optional. Turning it off stops all email. |
 | Let's Encrypt certificate | Optional. |
-| No-IP dynamic DNS | Optional *(Pro)*. |
+| No-IP dynamic DNS | Optional. |
 
 Use the switch on an optional call to turn it off. Each card explains what stops working if you do.
 
@@ -2475,7 +2557,7 @@ Restart the service after changing a setting: `sudo systemctl restart houston-br
 ## 24. Frequently Asked Questions
 
 **Q: What's the difference between Community and Pro editions?**  
-A: There is only ONE 45Flow app. It works as Community Edition (free) by default, and automatically upgrades to Pro when connected to a licensed server. You don't download separate apps — Pro features simply unlock when the server has a valid license. Community includes all core sharing, uploads, review, comments, approvals, basic watermarks and security features. Pro adds the web app, custom branding, advanced, text and personal watermarks, upload file requirements, drawing on videos and images, resolving feedback, comment review and export, side-by-side comparison, multi-server management, No-IP, automatic app updates and priority support. See the [Feature Comparison](#feature-comparison).
+A: There is only ONE 45Flow app. It works as Community Edition (free) by default, and automatically upgrades to Pro when connected to a licensed server. You don't download separate apps — Pro features simply unlock when the server has a valid license. Community includes all core sharing, uploads, review, comments, approvals, basic watermarks and security features. Pro adds the web app, custom branding, advanced, text and personal watermarks, upload file requirements, drawing on videos and images, resolving feedback, comment review and export, side-by-side comparison, multi-server management, automatic app updates and priority support. See the [Feature Comparison](#feature-comparison).
 
 **Q: How do I upgrade from Community to Pro?**  
 A: Activate a license on your server. Go to **Settings → Go Pro**, enter your license key, and click **"Activate License"**. Once activated, all users connecting to that server immediately gain Pro features. You can also start a free 30-day trial from the same section.

@@ -1,7 +1,8 @@
 <template>
-  <FlowModal :model-value="true" :title="hasExistingProjects ? 'Review server setup' : 'Set up 45Flow'" size="xl" :dismissible="false" hide-close :close-on-backdrop="false">
-    <div class="flex flex-wrap items-center gap-3 mb-3">
-      <h3 class="text-lg font-semibold">{{ steps[step].title }}</h3>
+  <FlowModal :model-value="true" :title="hasExistingProjects ? 'Review server setup' : 'Set up 45Flow'" size="xl" :dismissible="false" hide-close :close-on-backdrop="false"
+    panel-class="h-[min(40rem,calc(100dvh-2rem))]" :body-class="['overscroll-contain scroll-pt-4', { 'flex flex-col': step === 4 }]">
+    <div class="flex shrink-0 flex-wrap items-center gap-3 mb-3">
+      <h3 ref="stepHeading" tabindex="0" class="text-lg font-semibold">{{ steps[step].title }}</h3>
       <FlowButton v-if="!toursDisabled" variant="ghost" size="xs" :aria-expanded="showTour" @click="showTour = !showTour">{{ showTour ? 'Hide setup tour' : 'Show setup tour' }}</FlowButton>
       <p class="ml-auto text-sm text-muted whitespace-nowrap" aria-live="polite">Step {{ step + 1 }} of {{ steps.length }}</p>
     </div>
@@ -16,7 +17,7 @@
       <p class="text-sm mb-4">Main storage location: <code class="break-all">{{ localStatus.storageRoot?.path }}</code></p>
       <FlowNotice v-if="projectError" tone="danger" size="sm" live class="mb-3">{{ projectError }}</FlowNotice>
       <p v-if="loadingProjects" class="text-sm text-muted mb-3" role="status">Loading projects…</p>
-      <ul v-if="projects.length" class="flow-list bg-default max-h-72 overflow-y-auto mb-4" aria-label="Projects">
+      <ul v-if="projects.length" class="flow-list bg-default max-h-72 shrink-0 overflow-y-auto mb-4" aria-label="Projects">
         <li v-for="project in projects" :key="project.id" class="flow-list__row">
           <div class="min-w-0 flex-1">
             <p class="flow-list__title break-words">{{ project.name }}</p>
@@ -30,16 +31,20 @@
           </FlowButton>
         </li>
       </ul>
-      <p v-else-if="projectsLoaded && !loadingProjects" class="text-sm text-muted mb-4">No projects yet. Add a project to continue.</p>
-      <div class="flex flex-wrap gap-2">
-        <FlowButton variant="primary" :disabled="loadingProjects || !projectsLoaded" @click="creatingProject = true">{{ projectCreated ? 'Create another project' : 'Create project' }}</FlowButton>
-        <FlowButton :disabled="loadingProjects" @click="loadProjects">Refresh projects</FlowButton>
+      <div v-else-if="projectsLoaded" class="grid flex-1 place-items-center">
+        <FlowEmpty title="No projects yet" description="Add a project to continue." compact>
+          <template #actions>
+            <FlowButton variant="primary" :disabled="loadingProjects" @click="creatingProject = true">Create project</FlowButton>
+          </template>
+        </FlowEmpty>
       </div>
+      <FlowButton v-if="projectCreated" variant="primary" class="self-start" :disabled="loadingProjects" @click="creatingProject = true">Create another project</FlowButton>
     </template>
     <template #footer>
       <p v-if="step === 0" class="min-w-0 flex-1 truncate text-xs text-muted" :title="localStatus.storageRoot?.configured ? localStatus.storageRoot.path : undefined">
         Current storage: <code v-if="localStatus.storageRoot?.configured">{{ localStatus.storageRoot.path }}</code><span v-else>Not configured</span>
       </p>
+      <FlowButton v-if="step === 4" class="mr-auto" :disabled="loadingProjects" @click="loadProjects">Refresh projects</FlowButton>
       <FlowButton :disabled="step === 0 || restarting" @click="step--">Back</FlowButton>
       <FlowButton v-if="step > 0 && step < 4" :disabled="restarting" @click="advance">Skip for now</FlowButton>
       <FlowButton v-if="step < 4" variant="primary" :disabled="restarting || continuing || (step === 0 && !storageCanContinue)" @click="advance">Next</FlowButton>
@@ -69,6 +74,7 @@ import CreateProjectModal, { type ProjectDetails } from '../modals/CreateProject
 import ConfirmDeleteModal from '../modals/ConfirmDeleteModal.vue'
 import FlowModal from '../../ui/FlowModal.vue'
 import FlowButton from '../../ui/FlowButton.vue'
+import FlowEmpty from '../../ui/FlowEmpty.vue'
 import FlowNotice from '../../ui/FlowNotice.vue'
 
 const props = defineProps<{ status: SetupStatus; connectionId?: string; persistenceKey?: string }>()
@@ -80,7 +86,7 @@ const showTour = ref(!hasExistingProjects.value)
 const steps = [
   { title: 'Storage', tip: 'Choose the parent folder for all projects. Next lets you review changes before saving.' },
   { title: 'Staff users', tip: 'Only add people who should manage this server. You can invite clients later from a project.' },
-  { title: 'Sharing settings', tip: 'Sharing outside your network? Save the public address, then choose Test internet access. Otherwise, skip this step.' },
+  { title: 'Sharing settings', tip: 'Pick how people outside your office reach share links. Only on my network needs no setup, so you can click Next.' },
   { title: 'Email (SMTP, optional)', tip: 'To send invitations by email, choose Save email settings before Next. You can also set this up later.' },
   { title: 'Projects', tip: 'Once at least one project is listed, choose Finish setup to open Projects.' },
 ]
@@ -94,6 +100,7 @@ const pendingRoot = props.persistenceKey ? readSetupProgress(props.persistenceKe
 const rootStillPending = pendingRoot && props.status.storageRoot?.path !== pendingRoot
 if (pendingRoot && !rootStillPending && props.persistenceKey) saveSetupProgress(props.persistenceKey + ':storage', {})
 const step = ref(props.status.storageRoot?.configured && !rootStillPending && Number.isInteger(savedStep) ? Math.min(4, Math.max(0, savedStep || 0)) : 0)
+const stepHeading = ref<HTMLElement | null>(null)
 const localStatus = ref(props.status)
 const settingsPanel = ref<InstanceType<typeof SetupSettingsPanel> | null>(null)
 const storageCanContinue = ref(false)
@@ -114,6 +121,10 @@ const panel = computed(() => stepPanels[step.value])
 watch(step, value => { if (props.persistenceKey) saveSetupProgress(props.persistenceKey, { step: value, version: SETUP_PROGRESS_VERSION }) }, { flush: 'sync' })
 watch(() => props.status, status => { localStatus.value = status })
 watch(step, value => { if (value === 4) void loadProjects() }, { immediate: true })
+watch(step, () => {
+  stepHeading.value?.scrollIntoView?.({ block: 'start' })
+  stepHeading.value?.focus({ preventScroll: true })
+}, { flush: 'post' })
 function restartChanged(value: boolean) {
   const wasRestarting = restarting.value
   restarting.value = value

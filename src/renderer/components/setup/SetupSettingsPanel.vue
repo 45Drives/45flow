@@ -16,8 +16,11 @@
         </FlowNotice>
         <template v-if="accountsLoaded">
           <p class="text-sm text-muted">Choose existing server accounts that can administer 45Flow. This changes staff-group access; it does not create user accounts. You cannot remove yourself or the last staff member.</p>
-          <p class="text-sm">Staff users: {{ members.join(', ') || 'None' }}</p>
-          <ul class="flow-list bg-default max-h-72 overflow-y-auto">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="min-w-0 basis-48 grow break-words text-sm">Staff users: {{ members.join(', ') || 'None' }}</p>
+            <FlowButton size="sm" :disabled="refreshing || pendingUsers.size > 0" @click="refresh(false)">Refresh staff users</FlowButton>
+          </div>
+          <ul v-if="accounts.length" class="flow-list bg-default max-h-72 overflow-y-auto overscroll-contain">
             <li v-for="account in accounts" :key="account.username" class="flow-list__row">
               <span class="min-w-0 flex-1 break-all">{{ account.username }}</span>
               <FlowButton :variant="account.member ? 'danger' : 'secondary'" size="sm"
@@ -33,8 +36,7 @@
               </FlowButton>
             </li>
           </ul>
-          <p v-if="!accounts.length" class="text-sm text-muted">No eligible local accounts found.</p>
-          <FlowButton :disabled="refreshing || pendingUsers.size > 0" @click="refresh(false)">Refresh staff users</FlowButton>
+          <p v-else class="text-sm text-muted">No eligible local accounts found.</p>
         </template>
         <template v-else>
           <p v-if="refreshing" class="flex items-center gap-2 text-sm text-muted" role="status" aria-live="polite">

@@ -50,9 +50,9 @@ describe('public address setup', () => {
     expect(getComputedStyle(choices).display).toBe('inline-flex')
     expect(getComputedStyle(button('My own domain')).padding).toBe('0.3rem 0.75rem')
     expect(button('My own domain').getAttribute('aria-checked')).toBe('true')
-    button('No-IP (Pro)').click()
+    button('No-IP').click()
     await flush()
-    expect(button('No-IP (Pro)').classList.contains('is-on')).toBe(true)
+    expect(button('No-IP').classList.contains('is-on')).toBe(true)
     expect(button('My own domain').getAttribute('aria-checked')).toBe('false')
   })
 
@@ -69,13 +69,13 @@ describe('public address setup', () => {
     expect(events).toContainEqual(['open-section', 'certificate'])
   })
 
-  it('tells a Free server that No-IP setup needs Pro', async () => {
+  it('tells an older server that still gates No-IP to update first', async () => {
     api.apiFetch.mockResolvedValue(status({ entitled: false, entitlementReason: 'premium_required' }))
     mount()
     await flush()
-    button('No-IP (Pro)').click()
+    button('No-IP').click()
     await flush()
-    expect(host.querySelector('[data-testid="noip-upgrade"]').textContent).toContain('45Flow Pro')
+    expect(host.querySelector('[data-testid="noip-upgrade"]').textContent).toContain('needs a 45Flow update')
     expect(button('Save No-IP')).toBeUndefined()
   })
 
@@ -89,7 +89,7 @@ describe('public address setup', () => {
     })
     mount()
     await flush()
-    button('No-IP (Pro)').click()
+    button('No-IP').click()
     await flush()
     await type(input('No-IP hostname'), 'studio.ddns.net')
     await type(input('No-IP username or email'), 'me@studio.test')

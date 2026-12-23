@@ -1,5 +1,5 @@
 <template>
-    <section aria-label="Email (SMTP)">
+    <section class="smtp-panel" aria-label="Email (SMTP)">
         <p v-if="loading && !loaded" class="text-sm text-muted py-4" role="status">Loading email settings…</p>
         <FlowNotice v-if="error" tone="danger" size="sm" live class="mb-3">
             {{ error }}
@@ -27,9 +27,11 @@
                 Re-enter the settings below with a From address.
             </FlowNotice>
 
-            <p class="flow-subhead">Server</p>
-            <div class="flow-group">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3 py-3">
+            <div class="smtp-groups mt-4">
+              <div>
+                <p class="flow-subhead flow-subhead--first">Server</p>
+                <div class="flow-group">
+                  <div class="smtp-server-fields grid gap-x-4 gap-y-3 py-3">
                     <FlowField label="Host" required>
                         <template #default="{ id }">
                             <input :id="id" v-model.trim="form.host" type="text" placeholder="smtp.example.com"
@@ -52,24 +54,25 @@
                         </template>
                     </FlowField>
                     <FlowField label="From address" required
-                        help="The address emails come from. Gmail and Microsoft 365 send as the account you sign in with, so it fills in from the username. Email services like SendGrid let you pick any address you've verified with them.">
+                        help="Gmail and Microsoft 365 use your sign-in address. Services like SendGrid allow a verified sender address.">
                         <template #default="{ id, describedBy }">
                             <input :id="id" v-model.trim="form.fromAddress" type="email" placeholder="noreply@example.com"
                                 :aria-describedby="describedBy"
                                 class="input-textlike border border-default rounded-lg px-3 py-1.5 text-sm w-full" :disabled="busy" />
                         </template>
                     </FlowField>
+                  </div>
                 </div>
-            </div>
-
-            <p class="flow-subhead">Sign-in</p>
-            <FlowNotice :tone="status?.configured ? 'success' : 'warning'" plain size="sm" live class="mb-2">
-                Saved login: {{ status?.configured ? 'Yes' : 'No' }}.
-                {{ status?.configured ? 'It is encrypted and never shown again.' : 'Enter both fields to save a login.' }}
-            </FlowNotice>
-            <div class="flow-group">
-                <div class="py-3">
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
+              </div>
+              <div>
+                <p class="flow-subhead">Sign-in</p>
+                <div class="flow-group">
+                  <div class="py-3">
+                    <FlowNotice :tone="status?.configured ? 'success' : 'warning'" plain size="sm" live class="mb-3">
+                        Saved login: {{ status?.configured ? 'Yes' : 'No' }}.
+                        {{ status?.configured ? 'It is encrypted and never shown again.' : 'Enter both fields to save a login.' }}
+                    </FlowNotice>
+                    <div class="smtp-login-fields grid gap-3">
                         <FlowField label="Username" required>
                             <template #default="{ id }">
                                 <input :id="id" v-model.trim="form.username" type="text" autocomplete="off"
@@ -95,7 +98,9 @@
                         Login is encrypted and never shown again.
                         <template v-if="status?.configured">Leave both blank to keep the saved login, or enter both to change it.</template>
                     </p>
+                  </div>
                 </div>
+              </div>
             </div>
 
             <ul v-if="hints.length" class="flex flex-col gap-2 mt-3" aria-label="Tips for these settings">
@@ -109,17 +114,15 @@
             </ul>
 
             <SettingsSaveBar :dirty="dirty" :busy="busy" :error="error">
+                <FlowButton variant="secondary" :disabled="busy || loading" @click="load">Reload</FlowButton>
                 <FlowButton variant="success" :disabled="!canSave" :loading="saving" loading-text="Saving…" @click="save">
                     Save email settings
                 </FlowButton>
                 <template v-if="saved && !dirty" #status>Email settings saved.</template>
             </SettingsSaveBar>
-            <div class="flex flex-wrap items-center gap-2 mt-4">
-                <FlowButton v-if="status?.configured" variant="danger" :disabled="busy || loading" @click="requestDelete">
-                    Delete saved settings
-                </FlowButton>
-                <FlowButton variant="ghost" size="sm" :disabled="busy || loading" @click="load">Reload</FlowButton>
-            </div>
+            <FlowButton v-if="status?.configured" variant="danger" class="mt-4" :disabled="busy || loading" @click="requestDelete">
+                Delete saved settings
+            </FlowButton>
             <FlowNotice v-if="saved" tone="success" plain size="sm" live class="mt-2">Email settings saved.</FlowNotice>
             <FlowNotice v-if="deleted" tone="success" plain size="sm" live class="mt-2">Email settings deleted.</FlowNotice>
 
@@ -427,3 +430,32 @@ onUnmounted(() => {
     form.value = emptyForm()
 })
 </script>
+
+<style scoped>
+.smtp-panel {
+    container: smtp / inline-size;
+}
+
+@container smtp (min-width: 36rem) {
+    .smtp-server-fields,
+    .smtp-login-fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@container smtp (min-width: 48rem) {
+    .smtp-groups {
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+        gap: var(--flow-space-4);
+    }
+
+    .smtp-login-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .smtp-groups .flow-subhead {
+        margin-top: 0;
+    }
+}
+</style>

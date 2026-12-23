@@ -8,12 +8,33 @@ vi.mock('../../composables/useApi', () => ({ useApi: () => ({ apiFetch: mocks.ap
 let app, host
 const flush = async () => { for (let i = 0; i < 10; i++) { await Promise.resolve(); await nextTick() } }
 const button = text => [...host.querySelectorAll('button')].find(item => item.textContent.includes(text))
+const option = id => host.querySelector(`[data-testid="share-option-${id}"] input`)
 const status = extra => ({
   ready: true,
   storageRoot: { configured: true, path: '/tank', fstype: 'zfs' },
-  shareAddress: { externalBase: 'https://share.example.com', httpsPort: 443 },
+  shareAddress: { externalBase: '', httpsPort: 443 },
   ...extra,
 })
+const calls = url => mocks.apiFetch.mock.calls.filter(([u]) => u === url)
+const check = (id, state, message = `${id} ${state}`) => ({ id, state, label: id, message })
+
+function routes(overrides = {}) {
+  const table = {
+    '/api/admin/noip': { entitled: true, enabled: false, hostname: null, hasCredentials: false, state: {} },
+    '/api/settings/letsencrypt/status': { certMode: 'self-signed', certEmail: 'ops@example.com' },
+    '/api/admin/public-address/preflight': {
+      ready: true, publicIp: '203.0.113.10', localIp: '192.168.1.20',
+      checks: [check('dns', 'ok'), check('certificate', 'pending')],
+    },
+    '/api/links/external-address-readiness': { ready: true, base: 'https://share.example.com' },
+    ...overrides,
+  }
+  mocks.apiFetch.mockImplementation(async (url) => {
+    const value = table[url] ?? { ok: true }
+    if (value instanceof Error) throw value
+    return typeof value === 'function' ? value() : value
+  })
+}
 
 async function mount(initialStatus = status()) {
   host = document.createElement('div')
@@ -23,81 +44,212 @@ async function mount(initialStatus = status()) {
   await flush()
 }
 
-beforeEach(() => mocks.apiFetch.mockReset())
-afterEach(() => { app?.unmount(); host?.remove() })
+async function typeInto(selector, value) {
+  const input = host.querySelector(selector)
+  input.value = value
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+  await flush()
+}
+
+beforeEach(() => { mocks.apiFetch.mockReset(); vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval'] }) })
+afterEach(() => { app?.unmount(); host?.remove(); vi.useRealTimers() })
 
 describe('sharing setup panel', () => {
-  it('saves a public address directly from the wizard', async () => {
-    mocks.apiFetch.mockResolvedValue({ ok: true })
+  it('defaults to office-only sharing and saves nothing', async () => {
+    routes()
     await mount()
-    const address = host.querySelector('input[type="url"]')
-    expect(address.value).toBe('https://share.example.com')
-    address.value = 'https://files.example.com/'
-    address.dispatchEvent(new Event('input', { bubbles: true }))
-    await flush()
-    button('Save address').click()
-    await flush()
-    expect(mocks.apiFetch).toHaveBeenCalledWith('/api/admin/setup/settings', expect.objectContaining({
-      method: 'POST',
-      body: JSON.stringify({ externalBase: 'https://files.example.com' }),
-    }))
-    expect(host.textContent).toContain('Share address saved.')
+    expect(option('lan').checked).toBe(true)
+    expect(host.querySelector('[data-testid="share-lan"]').textContent).toContain('Nothing else to set up')
+    expect(calls('/api/admin/setup/settings')).toHaveLength(0)
+    expect(button('Use automatic address')).toBeUndefined()
   })
 
-  it('restores automatic address detection from the wizard', async () => {
-    mocks.apiFetch.mockImplementation(async url => url === '/api/setup/status'
-      ? status({ shareAddress: { externalBase: 'https://detected.example.com', httpsPort: 443 } })
-      : { ok: true })
-    await mount()
-    button('Use automatic address').click()
-    await flush()
-    expect(mocks.apiFetch).toHaveBeenCalledWith('/api/admin/setup/settings', expect.objectContaining({
-      method: 'POST',
-      body: JSON.stringify({ externalBase: 'auto' }),
-    }))
-    expect(host.querySelector('input[type="url"]').value).toBe('https://detected.example.com')
+  it('warns when the saved address is a raw IP', async () => {
+    routes()
+    await mount(status({ shareAddress: { externalBase: 'https://203.0.113.10', httpsPort: 443 } }))
+    expect(host.querySelector('[data-testid="raw-ip-warning"]').textContent).toContain('203.0.113.10')
+    expect(option('lan').checked).toBe(true)
   })
 
-  it('loads certificate details only when advanced options open and installs a trusted certificate', async () => {
-    let finishSetup
-    mocks.apiFetch.mockImplementation(url => {
-      if (url === '/api/settings/letsencrypt/status') {
-        return Promise.resolve({ certMode: 'self-signed', certDomain: null, certEmail: null, valid: false })
-      }
-      if (url === '/api/settings/letsencrypt/setup') return new Promise(resolve => { finishSetup = resolve })
-      return Promise.resolve({ ok: true })
+  it('guides an own-domain setup through DNS, certificate and save', async () => {
+    routes()
+    await mount()
+    option('domain').click()
+    await flush()
+    await typeInto('[data-testid="domain-input"]', 'Share.Example.com')
+    await vi.advanceTimersByTimeAsync(700)
+    await flush()
+
+    const preflight = calls('/api/admin/public-address/preflight')
+    expect(JSON.parse(preflight.at(-1)[1].body)).toEqual({ hostname: 'share.example.com', mode: 'direct', probe: false })
+    expect(host.querySelector('[data-testid="direct-instructions"]').textContent).toContain('203.0.113.10')
+    expect(host.querySelector('[data-testid="direct-instructions"]').textContent).toContain('192.168.1.20')
+    expect(host.querySelector('[data-testid="email-input"]').value).toBe('ops@example.com')
+
+    button('Finish setup').click()
+    await flush()
+    await vi.advanceTimersByTimeAsync(0)
+    await flush()
+
+    const le = calls('/api/settings/letsencrypt/setup')[0]
+    expect(JSON.parse(le[1].body)).toEqual({ domain: 'share.example.com', email: 'ops@example.com' })
+    expect(le[1].exposeServerMessage).toBe(true)
+    expect(JSON.parse(calls('/api/admin/setup/settings')[0][1].body)).toEqual({ externalBase: 'https://share.example.com' })
+    expect(host.querySelector('[data-testid="share-done"]').textContent).toContain('https://share.example.com')
+  })
+
+  it('explains why an IP or partial name cannot be used, without checking it', async () => {
+    routes()
+    await mount()
+    option('domain').click()
+    await flush()
+    const field = () => host.querySelector('[data-testid="share-direct"] [role="alert"]')?.textContent || ''
+    await typeInto('[data-testid="domain-input"]', '203.0.113.5')
+    expect(field()).toContain('not an IP address')
+    await typeInto('[data-testid="domain-input"]', 'myshare')
+    expect(field()).toContain('full domain name')
+    await vi.advanceTimersByTimeAsync(700)
+    expect(calls('/api/admin/public-address/preflight')).toHaveLength(0)
+    await typeInto('[data-testid="domain-input"]', 'share.example.com')
+    expect(field()).toBe('')
+  })
+
+  it('keeps Finish locked and polls until DNS points here', async () => {
+    let dnsState = 'fail'
+    routes({
+      '/api/admin/public-address/preflight': () => ({
+        ready: dnsState === 'ok', publicIp: '203.0.113.10',
+        checks: [check('dns', dnsState, 'add an A record'), check('certificate', 'pending')],
+      }),
     })
     await mount()
-    expect(mocks.apiFetch).not.toHaveBeenCalled()
-    const details = host.querySelector('details')
-    details.open = true
-    details.dispatchEvent(new Event('toggle'))
+    option('domain').click()
     await flush()
-    expect(mocks.apiFetch).toHaveBeenCalledWith('/api/settings/letsencrypt/status', { timeoutMs: 15_000 })
-    const inputs = host.querySelectorAll('input')
-    inputs[1].value = 'files.example.com'
-    inputs[1].dispatchEvent(new Event('input', { bubbles: true }))
-    inputs[2].value = 'admin@example.com'
-    inputs[2].dispatchEvent(new Event('input', { bubbles: true }))
+    await typeInto('[data-testid="domain-input"]', 'share.example.com')
+    await vi.advanceTimersByTimeAsync(700)
     await flush()
-    button('Set up trusted certificate').click()
+    expect(button('Finish setup').disabled).toBe(true)
+    expect(host.querySelector('[data-testid="finish-hint"]').textContent).toContain('points to this server')
+
+    dnsState = 'ok'
+    await vi.advanceTimersByTimeAsync(8000)
     await flush()
-    expect(host.querySelector('[role="status"]').textContent).toContain('Installing the certificate')
-    expect(mocks.apiFetch).toHaveBeenCalledWith('/api/settings/letsencrypt/setup', expect.objectContaining({
-      method: 'POST',
-      body: JSON.stringify({ domain: 'files.example.com', email: 'admin@example.com' }),
-      timeoutMs: 120_000,
-    }))
-    finishSetup({ domain: 'files.example.com', message: 'Trusted certificate installed.' })
-    await flush()
-    expect(host.textContent).toContain('Trusted certificate installed.')
+    expect(button('Finish setup').disabled).toBe(false)
   })
 
-  it('shows the result of an internet access check without opening Settings', async () => {
-    mocks.apiFetch.mockResolvedValue({ issues: [{ message: 'HTTPS is blocked.' }] })
-    await mount()
-    button('Test internet access').click()
+  it('skips the certificate request when a trusted one already exists', async () => {
+    routes({
+      '/api/admin/public-address/preflight': { ready: true, publicIp: '203.0.113.10', checks: [check('dns', 'ok'), check('certificate', 'ok')] },
+    })
+    await mount(status({ shareAddress: { externalBase: 'https://share.example.com', httpsPort: 8443 } }))
+    expect(option('domain').checked).toBe(true)
+    await vi.advanceTimersByTimeAsync(700)
     await flush()
-    expect(host.textContent).toContain('HTTPS is blocked.')
+    button('Finish setup').click()
+    await flush()
+    expect(calls('/api/settings/letsencrypt/setup')).toHaveLength(0)
+    expect(JSON.parse(calls('/api/admin/setup/settings')[0][1].body)).toEqual({ externalBase: 'https://share.example.com:8443' })
+  })
+
+  it('shows the plain-language certificate failure and does not save', async () => {
+    routes({
+      '/api/settings/letsencrypt/setup': Object.assign(new Error("Let's Encrypt couldn't reach share.example.com on port 80."), { status: 500 }),
+    })
+    await mount()
+    option('domain').click()
+    await flush()
+    await typeInto('[data-testid="domain-input"]', 'share.example.com')
+    await vi.advanceTimersByTimeAsync(700)
+    await flush()
+    button('Finish setup').click()
+    await flush()
+    expect(host.querySelector('[data-testid="share-error"]').textContent).toContain('port 80')
+    expect(calls('/api/admin/setup/settings')).toHaveLength(0)
+  })
+
+  it('reports readiness problems after saving', async () => {
+    routes({ '/api/links/external-address-readiness': { ready: false, reason: 'certificate_not_trusted' } })
+    await mount()
+    option('domain').click()
+    await flush()
+    await typeInto('[data-testid="domain-input"]', 'share.example.com')
+    await vi.advanceTimersByTimeAsync(700)
+    await flush()
+    button('Finish setup').click()
+    await flush()
+    expect(host.querySelector('[data-testid="share-not-ready"]').textContent).toContain("isn't trusted")
+  })
+
+  it('selects No-IP when a No-IP hostname is already configured', async () => {
+    routes({
+      '/api/admin/noip': { entitled: true, enabled: true, hostname: 'studio.ddns.net', hasCredentials: true, state: {} },
+    })
+    await mount()
+    await flush()
+    expect(option('noip').checked).toBe(true)
+    await vi.advanceTimersByTimeAsync(700)
+    await flush()
+    expect(JSON.parse(calls('/api/admin/public-address/preflight').at(-1)[1].body).hostname).toBe('studio.ddns.net')
+  })
+
+  it('ignores a leftover No-IP hostname after its sign-in was removed', async () => {
+    routes({
+      '/api/admin/noip': { entitled: true, enabled: false, hostname: 'studio.ddns.net', hasCredentials: false, state: {} },
+    })
+    await mount()
+    await flush()
+    expect(option('lan').checked).toBe(true)
+  })
+
+  it('scrolls the chosen option into view', async () => {
+    routes()
+    const scrolled = []
+    const original = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function () { scrolled.push(this.dataset.testid) }
+    try {
+      await mount()
+      option('gateway').click()
+      await flush()
+      expect(scrolled).toEqual(['share-gateway'])
+    } finally {
+      Element.prototype.scrollIntoView = original
+    }
+  })
+
+  it('verifies a gateway before using it, without requesting a certificate', async () => {
+    let ready = false
+    routes({
+      '/api/admin/public-address/preflight': () => ({
+        ready, checks: [check('dns', 'ok'), check('gatewayTls', 'ok'), check('gatewayRoute', ready ? 'ok' : 'fail'), check('gatewayPeers', 'warn')],
+      }),
+    })
+    await mount()
+    option('gateway').click()
+    await flush()
+    await typeInto('[data-testid="gateway-input"]', 'share.example.com')
+    const steps = host.querySelector('[data-testid="gateway-steps"]')
+    expect(steps.textContent).toContain('SHARE_GATEWAY_PEERS=198.18.0.1')
+    const render = steps.querySelector('[data-testid="gateway-render-command"]').textContent
+    expect(render).toContain('GATEWAY_DOMAIN=share.example.com')
+    expect(render).toContain('/opt/45drives/houston-broadcaster/dist/render-gateway-nginx.js --write 45flow-share-gateway.conf')
+    expect(render).toContain('root@share.example.com:/etc/nginx/conf.d/')
+    expect(steps.querySelector('[data-testid="gateway-cert-command"]').textContent).toContain('-d share.example.com')
+    expect(steps.querySelector('[data-testid="gateway-guide-link"]').getAttribute('href')).toMatch(/45Flow_User_Guide\.md#share-gateway-hide-your-office-ip$/)
+    expect(steps.textContent).not.toContain('support')
+    expect(button('Use this gateway').disabled).toBe(true)
+
+    button('Check gateway').click()
+    await flush()
+    expect(JSON.parse(calls('/api/admin/public-address/preflight').at(-1)[1].body)).toEqual({ hostname: 'share.example.com', mode: 'gateway', probe: true })
+    expect(button('Use this gateway').disabled).toBe(true)
+
+    ready = true
+    button('Check gateway').click()
+    await flush()
+    button('Use this gateway').click()
+    await flush()
+    expect(calls('/api/settings/letsencrypt/setup')).toHaveLength(0)
+    expect(JSON.parse(calls('/api/admin/setup/settings')[0][1].body)).toEqual({ externalBase: 'https://share.example.com' })
+    expect(host.querySelector('[data-testid="share-done"]')).not.toBeNull()
   })
 })

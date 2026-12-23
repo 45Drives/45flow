@@ -38,7 +38,7 @@ const SKIP_TEXT: Record<string, string> = {
   disabled: 'Updates are off. Turn on "Keep it updated" and save.',
   no_hostname: 'Enter the No-IP hostname and save.',
   no_credentials: 'Enter the No-IP username and password and save.',
-  premium_required: 'No-IP setup needs 45Flow Pro.',
+  premium_required: 'This server needs a 45Flow update before it can set up No-IP.',
   stopped: 'Updates are paused until the settings are fixed and saved.',
   waiting: 'Waiting before trying No-IP again.',
   unchanged: 'Nothing to send: the address hasn\'t changed.',

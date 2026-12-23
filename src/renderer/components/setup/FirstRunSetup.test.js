@@ -79,7 +79,7 @@ describe('first-run setup', () => {
     expect(tip()).toContain('manage this server')
     button('Skip for now').click()
     await flush()
-    expect(tip()).toContain('Test internet access')
+    expect(tip()).toContain('Only on my network')
     button('Back').click()
     await flush()
     expect(tip()).toContain('manage this server')
@@ -97,6 +97,19 @@ describe('first-run setup', () => {
     } finally {
       toursDisabled.value = previous
     }
+  })
+
+  it('moves keyboard focus to the step heading after navigating forward and back', async () => {
+    await mount(true)
+    button('Next').click()
+    await flush()
+    expect(document.activeElement).toBe(host.querySelector('h3'))
+    expect(document.activeElement.textContent).toBe('Staff users')
+    button('Back').focus()
+    button('Back').click()
+    await flush()
+    expect(document.activeElement).toBe(host.querySelector('h3'))
+    expect(document.activeElement.textContent).toBe('Storage')
   })
 
   it('keeps current storage in the footer independently of folder selection', async () => {
@@ -174,6 +187,8 @@ describe('first-run setup', () => {
     expect(button('Skip for now')).toBeUndefined()
     expect(button('Finish setup')).toBeUndefined()
     expect(complete).not.toHaveBeenCalled()
+    expect(button('Refresh projects').parentElement.tagName).toBe('FOOTER')
+    expect(button('Create project').closest('.flow-empty').textContent).toContain('No projects yet')
     button('Create project').click()
     await flush()
     expect(host.querySelector('[data-project-root="/tank"]')).not.toBeNull()
@@ -181,6 +196,7 @@ describe('first-run setup', () => {
     await flush()
     expect(host.textContent).toContain('Project 1')
     expect(host.textContent).toContain('/tank/project-1')
+    expect(host.querySelector('.flow-empty')).toBeNull()
     expect(complete).not.toHaveBeenCalled()
     expect(refreshed).not.toHaveBeenCalled()
     button('Create another project').click()

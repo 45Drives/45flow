@@ -36,6 +36,7 @@
         <FlowNotice v-if="selectedCandidate?.network" tone="warning" size="sm">Network storage speed and permissions depend on the remote server. 45Flow uses this existing mount.</FlowNotice>
         <FolderPicker :key="browserVersion" v-model="path" :api-fetch="apiFetch" :base="anchor" :start-dir="startPath"
           storage-browse :auto-detect-roots="false" hide-project-controls compact
+          :height-class="wizard ? 'h-56' : undefined"
           :inert="busy || undefined" @browse-ready="browserReady = $event" />
         <p v-if="!wizard && changed && status?.storageRoot?.configured" class="text-xs text-muted break-all">Current storage: <code>{{ status.storageRoot.path }}</code></p>
         <p v-if="wizard" class="text-xs text-muted">Choose Next to continue. Changes are reviewed before saving; existing files are not moved.</p>
