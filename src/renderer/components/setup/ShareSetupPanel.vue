@@ -4,7 +4,11 @@
       :title="readiness?.ready ? 'Internet sharing is ready' : savedHost ? 'Internet sharing needs attention' : 'Local network sharing is available'"
       data-testid="sharing-summary">
       <p v-if="readiness?.ready" class="break-all font-mono text-xs">{{ readiness.base || savedBase }}</p>
-      <p v-else-if="savedHost">{{ describeExternalAddressNotReady(readiness?.reason) }}</p>
+      <p v-else-if="savedIsIp" data-testid="raw-ip-warning">
+        Share links use the IP address <span class="font-mono">{{ savedHost }}</span>. Internet links need a
+        domain name, so choose an option below.
+      </p>
+      <p v-else-if="savedHost">{{ describeInPanel(readiness?.reason) }}</p>
       <p v-else>Set up an internet address below to share with people outside your network.</p>
       <template #actions>
         <FlowButton size="sm" :disabled="busy || checking" :loading="checking" @click="checkConnection">Check connection</FlowButton>
@@ -15,11 +19,6 @@
       Settings → Internet sharing.
     </p>
     <FlowNotice v-if="disabled" tone="info" size="sm">Save or discard your advanced changes before continuing setup.</FlowNotice>
-
-    <FlowNotice v-if="savedIsIp" tone="warning" size="sm" data-testid="raw-ip-warning">
-      Share links currently use the IP address <span class="font-mono">{{ savedHost }}</span>. Internet links need a
-      domain name, so choose an option below to fix this.
-    </FlowNotice>
 
     <details class="sharing-step" :open="openStep === 'address'" data-step="address">
       <summary @click.prevent="toggleStep('address')">
@@ -564,7 +563,8 @@ function externalBaseFor(host: string, port: number) {
 
 async function saveAndVerify(base: string) {
   progress.value = 'Saving the internet address…'
-  await apiFetch('/api/admin/setup/settings', { method: 'POST', body: JSON.stringify({ externalBase: base }), retry: 0 })
+  // Safe to repeat. A certificate install reloads the web server, which can drop the next request.
+  await apiFetch('/api/admin/setup/settings', { method: 'POST', body: JSON.stringify({ externalBase: base }), retry: 2, retryDelayMs: 1500 })
   savedBase.value = base
   emit('refreshed', { ...props.status, shareAddress: { externalBase: base, httpsPort: httpsPort.value } })
   progress.value = 'Checking that internet links work…'
@@ -573,8 +573,22 @@ async function saveAndVerify(base: string) {
     done.value = `Done. Internet share links will use ${base}.`
     openStep.value = null
   } else {
-    notReady.value = describeExternalAddressNotReady(readiness.value?.reason)
+    notReady.value = describeInPanel(readiness.value?.reason)
   }
+}
+
+// The shared readiness messages send people to Settings → Internet sharing,
+// which is this panel, so it uses wording that points at the steps instead.
+const IN_PANEL_MESSAGES: Record<string, string> = {
+  missing_hostname: 'No internet address is set yet. Choose one in step 1.',
+  raw_ip_address_not_allowed: 'Internet links need a domain name, not an IP address. Choose one in step 1.',
+  insecure_scheme_not_allowed: 'Your internet address must use https://. Save it again in step 1.',
+  certificate_not_trusted: "The HTTPS certificate isn't trusted yet. Finish step 3 to install one.",
+  readiness_check_failed: "45Flow couldn't check your internet address. Try Check connection again.",
+}
+
+function describeInPanel(reason?: string) {
+  return (reason && IN_PANEL_MESSAGES[reason]) || describeExternalAddressNotReady(reason)
 }
 
 async function finish(work: () => Promise<void>) {

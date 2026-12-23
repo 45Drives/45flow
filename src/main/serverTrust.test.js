@@ -18,6 +18,7 @@ function deps(overrides = {}) {
     getPin: vi.fn(host => pins.get(host)),
     rememberPin: vi.fn((host, fingerprint) => pins.set(host, { fingerprint })),
     keyDir: () => dir,
+    sleep: vi.fn(async () => {}),
     ...overrides,
   }
 }
@@ -78,6 +79,18 @@ describe('server certificate trust over SSH', () => {
     d.prepareSshCertificate.mockImplementation(async ({ host }) => { d.verified.set(host, ['sha256/RENEWED']) })
     await expect(verifyWithSshTrust(req('sha256/RENEWED'), d)).resolves.toBe(0)
     expect(d.prepareSshCertificate).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads over SSH once more when nginx is still reloading onto the new certificate', async () => {
+    registerSshTrust(trust)
+    const d = deps()
+    d.verified.set('192.168.1.50', ['sha256/SELF-SIGNED'])
+    d.prepareSshCertificate
+      .mockImplementationOnce(async ({ host }) => { d.verified.set(host, ['sha256/SELF-SIGNED']) })
+      .mockImplementationOnce(async ({ host }) => { d.verified.set(host, ['sha256/LETSENCRYPT']) })
+    await expect(verifyWithSshTrust(req('sha256/LETSENCRYPT'), d)).resolves.toBe(0)
+    expect(d.prepareSshCertificate).toHaveBeenCalledTimes(2)
+    expect(d.sleep).toHaveBeenCalledTimes(1)
   })
 
   it('shares one SSH check between concurrent connections', async () => {

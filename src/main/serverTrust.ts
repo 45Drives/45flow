@@ -21,6 +21,7 @@ export type TrustDeps = {
   getPin: (host: string) => { fingerprint: string } | undefined
   rememberPin: (host: string, fingerprint: string) => void
   keyDir: () => string
+  sleep?: (ms: number) => Promise<void>
 }
 
 type CertificateRequest = { hostname: string; certificate: { fingerprint: string } }
@@ -30,6 +31,8 @@ const inflight = new Map<string, Promise<void>>()
 const failedAt = new Map<string, number>()
 // Chromium verifies every new TLS connection; do not open an SSH session for each one after a failure.
 export const RETRY_AFTER_FAILURE_MS = 30_000
+export const RELOAD_SETTLE_MS = 1_500
+const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
 
 function normalize(host: string) {
   return String(host || '').replace(/^\[|\]$/g, '').toLowerCase()
@@ -115,14 +118,21 @@ export function verifyWithSshTrust(req: CertificateRequest, deps: TrustDeps): Pr
     // A pin is only used before this app session has read the certificate over SSH.
     if (!verified && deps.getPin(trust.host)?.fingerprint === presented) return 0 as const
     if (Date.now() - (failedAt.get(trust.host) ?? 0) < RETRY_AFTER_FAILURE_MS) return -2 as const
+    const matches = () => !!deps.getSshVerifiedCertificates(trust.host)?.includes(presented)
     try {
       await verifyOverSsh(trust, deps)
+      // nginx reloads finish after `nginx -s reload` returns (for example right after a Let's
+      // Encrypt install), so the SSH read can still see the old certificate. Read once more.
+      if (!matches()) {
+        await (deps.sleep ?? sleep)(RELOAD_SETTLE_MS)
+        await verifyOverSsh(trust, deps)
+      }
       failedAt.delete(trust.host)
     } catch {
       failedAt.set(trust.host, Date.now())
       return -2 as const
     }
-    if (!deps.getSshVerifiedCertificates(trust.host)?.includes(presented)) return -2 as const
+    if (!matches()) return -2 as const
     deps.rememberPin(trust.host, presented)
     return 0 as const
   })()

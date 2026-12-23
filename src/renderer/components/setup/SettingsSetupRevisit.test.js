@@ -168,7 +168,7 @@ describe('revisiting skipped setup from Settings', () => {
     await nextTick()
     expect(main.textContent).toContain('Check the connection')
     expect(main.textContent).toContain('Secure and enable sharing')
-    expect(main.querySelector('footer')).toBeNull()
+    expect(main.querySelector('footer button.btn-success').disabled).toBe(true)
     expect(host.querySelector('.settings-nav')).toBe(nav)
   })
 
@@ -321,6 +321,8 @@ describe('revisiting skipped setup from Settings', () => {
     expect(host.querySelector('[data-step="https"]').open).toBe(true)
     expect(host.querySelector('input[data-testid="email-input"]')).not.toBeNull()
     expect([...host.querySelectorAll('.settings-nav-btn')].filter(item => item.textContent.trim() === 'HTTPS certificate')).toHaveLength(0)
+    // Advanced settings on this page save with the footer, so it must always be visible here.
+    expect(host.querySelector('.settings-footer .btn-success')?.disabled).toBe(true)
   })
 
   it('saves the server-wide .45flow default without a Pro license', async () => {

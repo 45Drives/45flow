@@ -127,7 +127,7 @@
                             <template #advanced>
                             <FlowNotice v-if="externalAuto && egress.isOff('public_ip')" tone="warning" size="sm" class="mb-3"
                                 title="Public IP lookup is off">{{ EGRESS_OFF_TEXT.public_ip }}</FlowNotice>
-                            <p class="text-sm text-muted">These advanced settings save with the bottom bar. The guided steps above save the internet address automatically.</p>
+                            <p class="mb-4 text-sm text-muted">These advanced settings save with the bottom bar. The guided steps above save the internet address automatically.</p>
                             <p class="settings-subhead settings-subhead--first">Connection settings</p>
                             <div class="settings-group">
                                 <SettingRow label="HTTPS port" description="The port clients reach from the internet. Forward it on your router.">
@@ -1213,8 +1213,9 @@ const SECTION_META: Record<Section, SectionMeta> = {
         saveHint: 'Applies to links you create after saving.',
     },
     sharing: {
-        label: 'Internet sharing', icon: SignalIcon,
+        label: 'Internet sharing', icon: SignalIcon, savable: true,
         description: 'Set up your address, check the connection, and enable trusted HTTPS in one place.',
+        saveHint: 'Saves the Advanced settings. The guided steps save on their own.',
         keywords: 'share addresses public external internal domain ip port https auto detect lan wan vpn firewall nginx routing repair check status ssl tls letsencrypt let\'s encrypt dns self-signed no-ip certificate',
     },
     branding: {

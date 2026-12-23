@@ -71,6 +71,14 @@ describe('sharing setup panel', () => {
     expect(option('lan').checked).toBe(true)
   })
 
+  it('points readiness problems at the steps on this page, not back to Settings', async () => {
+    routes({ '/api/links/external-address-readiness': { ready: false, reason: 'certificate_not_trusted' } })
+    await mount(status({ shareAddress: { externalBase: 'https://share.example.com', httpsPort: 443 } }))
+    const summary = host.querySelector('[data-testid="sharing-summary"]').textContent
+    expect(summary).toContain('Finish step 3')
+    expect(summary).not.toContain('Settings →')
+  })
+
   it('guides an own-domain setup through DNS, certificate and save', async () => {
     routes({
       '/api/links/external-address-readiness': { ready: true, base: 'https://share.example.com' },
