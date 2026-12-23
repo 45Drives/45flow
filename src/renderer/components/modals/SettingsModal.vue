@@ -2558,7 +2558,9 @@ const transcodeDirty = computed(() => {
         || hwAccelEnabled.value !== hwExpected;
 });
 const isDirty = computed(() => watermarkDirty.value || coreDirty.value || brandingDirty.value || transcodeDirty.value);
-const showSaveBar = computed(() => !!currentMeta.value.savable && !(activeSection.value === 'performance' && isWeb));
+// Other pages can change server settings too (the HTTPS certificate domain fills in the internet address,
+// and Share addresses links straight to that page), so show the bar wherever unsaved changes exist.
+const showSaveBar = computed(() => (!!currentMeta.value.savable || isDirty.value) && !(activeSection.value === 'performance' && isWeb));
 
 function confirmDiscard() {
     const formStates = [...settingsForms.guards].map(guard => guard());

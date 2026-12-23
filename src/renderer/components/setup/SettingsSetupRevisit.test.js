@@ -291,6 +291,31 @@ describe('revisiting skipped setup from Settings', () => {
     expect(save().disabled).toBe(true)
   })
 
+  it('shows Save on the HTTPS certificate page when its domain fills in the internet address', async () => {
+    vi.useFakeTimers()
+    const token = `header.${btoa(JSON.stringify({ amr: ['pam'], exp: Date.now() / 1000 + 600 }))}.signature`
+    mocks.connection = ref({ connectionId: 'server-one', token })
+    mocks.apiFetch.mockReset().mockResolvedValue({ externalMode: 'auto', externalBaseCustom: null })
+    window.electron = { isWeb: true }
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp(SettingsModal, { initialSection: 'certificate' })
+    app.mount(host)
+    for (let i = 0; i < 12; i++) { await Promise.resolve(); await nextTick() }
+    const saveButton = () => [...host.querySelectorAll('button')].find(item => item.textContent.trim() === 'Save changes')
+    expect(saveButton()).toBeUndefined()
+    const domain = host.querySelector('input[aria-label="Certificate domain"]')
+    domain.value = 'share.example.com'
+    domain.dispatchEvent(new Event('input'))
+    await nextTick()
+    expect(host.textContent).toContain('You have unsaved changes')
+    expect(saveButton().disabled).toBe(false)
+    saveButton().click()
+    await nextTick()
+    const [, init] = mocks.apiFetch.mock.calls.find(([url, opts]) => url === '/api/settings' && opts?.method === 'POST')
+    expect(JSON.parse(init.body)).toMatchObject({ externalMode: 'custom', externalBaseCustom: 'https://share.example.com' })
+  })
+
   it('saves the server-wide .45flow default without a Pro license', async () => {
     vi.useFakeTimers()
     const token = `header.${btoa(JSON.stringify({ amr: ['pam'], exp: Date.now() / 1000 + 600 }))}.signature`
