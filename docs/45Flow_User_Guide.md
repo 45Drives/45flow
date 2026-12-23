@@ -846,7 +846,7 @@ Click the **Settings** (gear) icon in the top bar. Settings has a **Find a setti
 - **This app** — Preferences and Video processing *(desktop app only)*.
 - **Help** (or **Pro & help**) — Help & tours, and **Go Pro** when the server is unlicensed, on a trial or in legacy mode.
 
-![Settings search and grouped navigation with New link defaults selected](images/settings-overview-4fc3c9f632.png)
+![Settings search and grouped navigation with New link defaults selected](images/settings-overview-a152ea6fc9.png)
 
 The group for the current page opens automatically. Groups you open stay open until you close them, including when you move to a page in another group. You can also search by a setting's name or purpose. On smaller screens, choose a page from the selector below search.
 
