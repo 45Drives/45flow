@@ -7,6 +7,11 @@
     <FlowNotice v-if="!status?.storageRoot?.configured && status?.storageRoot?.pendingPath" tone="warning" size="sm">
       Your previous storage folder (<code>{{ status.storageRoot.pendingPath }}</code>) needs <code>houston45</code> access before it can be activated. Choose {{ wizard ? 'Next' : 'Review storage change' }} to grant access and finish setup.
     </FlowNotice>
+    <FlowNotice v-if="needsAccess && !changed && !restarting" tone="warning" size="sm" title="45Flow can't use its storage folder" data-testid="storage-access-needed">
+      The <code>houston45</code> service account can't read and write <code class="break-all">{{ status?.storageRoot?.path }}</code>, so uploads and new files will fail.
+      Grant access to fix it. Existing file owners are not changed.
+      <template #actions><FlowButton variant="primary" size="sm" :disabled="busy || !browserReady" @click="review">Grant access</FlowButton></template>
+    </FlowNotice>
     <FlowNotice v-if="error" tone="danger" size="sm" live>{{ error }}</FlowNotice>
     <FlowNotice v-if="restarting" tone="info" live title="Waiting for the server">
       The storage change restarts the server. Keep this window open while it reconnects.
@@ -181,6 +186,7 @@ const impactGroups = computed(() => [
 const selectedCandidate = computed(() => candidates.value.find(item => item.path === anchor.value))
 const selectedPath = () => '/' + path.value.replace(/^\/+|\/+$/g, '')
 const changed = computed(() => !props.status?.storageRoot?.configured || selectedPath() !== (props.status.storageRoot.path || '').replace(/\/+$/, ''))
+const needsAccess = computed(() => !!props.status?.storageRoot?.configured && props.status.storageRoot.writable === false)
 const changes = computed(() => fieldChanges([props.status?.storageRoot?.configured ? props.status.storageRoot.path : ''], [selectedPath()], [{ label: 'Storage root' }]))
 const canContinue = computed(() => browserReady.value && !!anchor.value && !busy.value && !restarting.value && !confirming.value && !grantingAccess.value)
 const canSubmitGrant = computed(() =>
@@ -228,7 +234,7 @@ function browse(root: string, start = root) {
 }
 async function prepareContinue() {
   if (!canContinue.value) return false
-  if (!changed.value) return true
+  if (!changed.value && !needsAccess.value) return true
   await review()
   return false
 }
@@ -238,6 +244,15 @@ async function loadImpactAndConfirm() {
   impact.value = { projects: data.projects || [], activeLinks: data.activeLinks || [], transfers: [...(data.transfers || data.runningTransfers || []), ...(data.runningJobs || [])] }
   acknowledged.value = false
   confirming.value = true
+}
+async function refreshStatus() {
+  const data: SetupStatus = await props.apiFetch('/api/setup/status')
+  if (!disposed) emit('refreshed', data)
+}
+// Granting access to the folder already in use needs no storage change or restart.
+async function continueAfterAccess() {
+  if (changed.value) await loadImpactAndConfirm()
+  else await refreshStatus()
 }
 async function inspectStorageAccess(): Promise<AccessInspection | null> {
   try {
@@ -268,7 +283,7 @@ async function review() {
       grantingAccess.value = true
       return
     }
-    await loadImpactAndConfirm()
+    await continueAfterAccess()
   })
 }
 async function pollGrantJob(jobId: string) {
@@ -281,7 +296,7 @@ async function pollGrantJob(jobId: string) {
     if (data?.status === 'completed') {
       grantJobRunning.value = false
       grantingAccess.value = false
-      await action(loadImpactAndConfirm)
+      await action(continueAfterAccess)
       return
     }
     if (data?.status === 'failed') {
@@ -321,7 +336,7 @@ async function submitGrantAccess() {
       return
     }
     grantingAccess.value = false
-    await action(loadImpactAndConfirm)
+    await action(continueAfterAccess)
   } catch (e: any) {
     grantError.value = e?.message || 'Could not grant storage access. Try again.'
   } finally {

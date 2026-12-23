@@ -354,6 +354,39 @@ describe('storage selection and restart', () => {
     expect(apiFetch).toHaveBeenCalledWith('/api/admin/storage/impact?path=%2Ftank')
     expect(host.textContent).toContain('Confirm storage location')
   })
+  it('grants access to the current folder when the service cannot write it, without a storage change', async () => {
+    const fixed = { ready: true, storageRoot: { configured: true, path: '/tank', fstype: 'zfs', writable: true }, projects: { count: 1 } }
+    const apiFetch = vi.fn(async (url, init) => {
+      if (url.endsWith('/candidates')) return { candidates: [{ path: '/tank', fstype: 'zfs' }] }
+      if (url.includes('/dirs?')) return { path: '/tank', dirs: [] }
+      if (url.includes('/access?')) return { path: '/tank', accessible: false, canGrant: true, needsEnableAcl: false, mfaRequired: false }
+      if (url === '/api/admin/storage/access' && init?.method === 'POST') return { ok: true, status: 'completed', path: '/tank' }
+      if (url === '/api/setup/status') return fixed
+      throw new Error(url)
+    })
+    const refreshed = vi.fn()
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp(StorageSetupPanel, {
+      apiFetch, onRefreshed: refreshed,
+      status: { ready: true, storageRoot: { configured: true, path: '/tank', fstype: 'zfs', writable: false }, projects: { count: 1 } },
+    })
+    app.mount(host)
+    await flush()
+    const notice = host.querySelector('[data-testid="storage-access-needed"]')
+    expect(notice.textContent).toContain("can't read and write /tank")
+    notice.querySelector('button').click()
+    await flush()
+    const pw = host.querySelector('input[type=password]')
+    pw.value = 'admin-secret'
+    pw.dispatchEvent(new Event('input', { bubbles: true }))
+    await flush()
+    button('Grant access & continue').click()
+    await flush()
+    expect(apiFetch).toHaveBeenCalledWith('/api/admin/storage/access', expect.objectContaining({ method: 'POST' }))
+    expect(refreshed).toHaveBeenCalledWith(fixed)
+    expect(apiFetch.mock.calls.some(([url]) => url.includes('/impact') || url.endsWith('/root'))).toBe(false)
+  })
   it('shows the server message when storage access cannot be granted automatically', async () => {
     const apiFetch = vi.fn(async url => {
       if (url.endsWith('/candidates')) return { candidates: [{ path: '/remote', fstype: 'nfs4', network: true }] }

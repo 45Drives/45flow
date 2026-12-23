@@ -74,6 +74,14 @@ describe('setup gate by server status and role', () => {
     expect(host.querySelector('[data-content]')).not.toBeNull()
     expect(mocks.pending).toHaveBeenLastCalledWith(false)
   })
+  it('reopens setup when the service account cannot write the storage folder', async () => {
+    const blocked = status(true, 1)
+    blocked.storageRoot.writable = false
+    mocks.apiFetch.mockResolvedValue(blocked)
+    await mount()
+    expect(host.querySelector('[data-wizard]')).not.toBeNull()
+    expect(host.querySelector('[data-content]')).toBeNull()
+  })
   it('reopens setup for the selected server and clears the request on completion without changing settings', async () => {
     mocks.apiFetch.mockResolvedValue(status(true, 3))
     await mount()

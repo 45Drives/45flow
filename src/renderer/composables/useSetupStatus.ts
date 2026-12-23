@@ -6,6 +6,8 @@ export interface SetupStatus {
   ready: boolean
   storageRoot?: {
     configured: boolean; path: string; pendingPath?: string; fstype: string
+    /** False when the houston45 service account cannot read, write and enter the folder. */
+    writable?: boolean
     unavailable?: boolean; unavailablePath?: string; unavailableReason?: string
   }
   storageUnavailable?: boolean
@@ -66,7 +68,7 @@ export const setupSections = [
 ] as const
 
 export function setupRequired(status: SetupStatus | null): boolean {
-  return !!status && (!status.ready || status.projects?.count === 0)
+  return !!status && (!status.ready || status.projects?.count === 0 || status.storageRoot?.writable === false)
 }
 
 export function useSetupStatus(apiFetch: (url: string, init?: RequestInit) => Promise<any>) {

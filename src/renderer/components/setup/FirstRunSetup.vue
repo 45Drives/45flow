@@ -100,7 +100,8 @@ const savedStep = savedProgress.step === undefined ? 0
 const pendingRoot = props.persistenceKey ? readSetupProgress(props.persistenceKey + ':storage').restartPath : ''
 const rootStillPending = pendingRoot && props.status.storageRoot?.path !== pendingRoot
 if (pendingRoot && !rootStillPending && props.persistenceKey) saveSetupProgress(props.persistenceKey + ':storage', {})
-const step = ref(props.status.storageRoot?.configured && !rootStillPending && Number.isInteger(savedStep) ? Math.min(4, Math.max(0, savedStep || 0)) : 0)
+const storageReady = props.status.storageRoot?.configured && props.status.storageRoot.writable !== false && !rootStillPending
+const step = ref(storageReady && Number.isInteger(savedStep) ? Math.min(4, Math.max(0, savedStep || 0)) : 0)
 const stepHeading = ref<HTMLElement | null>(null)
 const localStatus = ref(props.status)
 const settingsPanel = ref<InstanceType<typeof SetupSettingsPanel> | null>(null)
