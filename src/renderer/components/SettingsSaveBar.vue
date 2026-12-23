@@ -13,13 +13,15 @@
 
 <script setup lang="ts">
 import { onBeforeUnmount } from 'vue'
-import { useSettingsForms } from '../composables/useSettingsForms'
+import { useSettingsChanges, useSettingsForms } from '../composables/useSettingsForms'
+import type { SettingsChange } from '../utils/settingsChanges'
 
-const props = withDefaults(defineProps<{ dirty?: boolean; busy?: boolean; error?: string }>(), { dirty: false, busy: false, error: '' })
+const props = withDefaults(defineProps<{ dirty?: boolean; busy?: boolean; error?: string; changes?: SettingsChange[] }>(), { dirty: false, busy: false, error: '', changes: () => [] })
 const context = useSettingsForms()
 const guard = () => props.busy ? 'busy' : props.dirty ? 'dirty' : null
 context?.guards.add(guard)
 onBeforeUnmount(() => context?.guards.delete(guard))
+useSettingsChanges(() => props.dirty ? props.changes : [])
 </script>
 
 <style scoped>

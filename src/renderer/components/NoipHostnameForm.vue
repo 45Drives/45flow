@@ -64,12 +64,14 @@ import FlowNotice from '../ui/FlowNotice.vue'
 import FlowSwitch from '../ui/FlowSwitch.vue'
 import { useApi } from '../composables/useApi'
 import { noipSkipText, noipStatusView, type NoipStatus } from '../utils/noipStatus'
+import { fieldChanges, onOff, type SettingsChange } from '../utils/settingsChanges'
 
 const props = defineProps<{ connectionId?: string; disabled?: boolean }>()
 const emit = defineEmits<{
   (e: 'status', status: NoipStatus | null): void
   (e: 'busy', value: boolean): void
   (e: 'dirty', value: boolean): void
+  (e: 'changes', value: SettingsChange[]): void
 }>()
 
 const { apiFetch } = useApi(props.connectionId)
@@ -84,10 +86,21 @@ const form = reactive({ hostname: '', username: '', password: '', enabled: true 
 const savedForm = ref('')
 const snapshot = () => JSON.stringify([form.hostname, form.username, form.password, form.enabled])
 watch(() => saving.value || updating.value, value => emit('busy', value))
-watch(() => savedForm.value !== '' && snapshot() !== savedForm.value, value => emit('dirty', value))
+const formDirty = computed(() => savedForm.value !== '' && snapshot() !== savedForm.value)
+watch(formDirty, value => emit('dirty', value))
+const changes = computed<SettingsChange[]>(() => {
+  if (!formDirty.value) return []
+  const [hostname, , , enabled] = JSON.parse(savedForm.value)
+  return [
+    ...fieldChanges([hostname, enabled], [form.hostname, form.enabled],
+      [{ label: 'No-IP hostname' }, { label: 'Keep it updated', format: onOff }]),
+    ...(form.username || form.password ? [{ label: 'New No-IP sign-in entered', to: form.username || 'Password only' }] : []),
+  ]
+})
+watch(changes, value => emit('changes', value))
 
 const canSaveNoip = computed(() => {
-  if (saving.value || props.disabled || !form.hostname) return false
+  if (saving.value || props.disabled || !form.hostname || !formDirty.value) return false
   const credsGiven = !!form.username || !!form.password
   if (credsGiven) return !!form.username && !!form.password
   return !!noip.value?.hasCredentials
@@ -130,8 +143,10 @@ async function saveNoip() {
   try {
     const body: Record<string, unknown> = { hostname: form.hostname, enabled: form.enabled }
     if (form.username || form.password) Object.assign(body, { username: form.username, password: form.password })
-    applyStatus(await apiFetch('/api/admin/noip', { method: 'PUT', body: JSON.stringify(body), retry: 0 }))
-    if (form.enabled && noip.value?.hasCredentials) await updateNow()
+    // The server tries a new sign-in or hostname with No-IP and saves nothing if it fails.
+    const saved = await apiFetch('/api/admin/noip', { method: 'PUT', body: JSON.stringify(body), retry: 0, exposeServerMessage: true })
+    applyStatus(saved)
+    if (!saved?.verified && form.enabled && noip.value?.hasCredentials) await updateNow()
   } catch (e: any) {
     noipError.value = e?.code === 'premium_required' ? 'This server needs a 45Flow update before it can set up No-IP.' : (e?.message || "Couldn't save No-IP.")
   } finally {

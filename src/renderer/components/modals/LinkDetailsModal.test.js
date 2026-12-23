@@ -275,6 +275,42 @@ describe('LinkDetailsModal edit: Review and Upload switches', () => {
     expect(selectedTab()).toBe('Files')
   })
 
+  it('lists unsaved edits in an in-app prompt before closing', async () => {
+    const closed = vi.fn()
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp(LinkDetailsModal, { modelValue: true, link: sharing, apiFetch: mocks.apiFetch, 'onUpdate:modelValue': closed })
+    app.mount(host)
+    await flush()
+    modal = document.querySelector('.flow-modal__panel')
+    const confirm = vi.spyOn(window, 'confirm')
+    button('Edit').click()
+    await flush()
+    toggle('Upload').click()
+    await flush()
+    const closeButton = () => [...modal.querySelectorAll('.flow-modal__header-actions button')].find(b => b.textContent.trim() === 'Close')
+    const list = () => [...document.querySelectorAll('[data-testid="unsaved-changes"]')].find(el => !el.closest('.flow-modal-leave-active')) ?? null
+    const answer = (text) => [...document.querySelectorAll('button')].find(b => b.textContent.trim() === text).click()
+
+    closeButton().click()
+    await flush()
+    expect(list().textContent).toContain('Uploads')
+    expect(list().textContent).toMatch(/Uploads\s*Off → .*On/)
+    expect(list().textContent).toContain('Save uploads to')
+    answer('Keep editing')
+    await flush()
+    expect(list()).toBeNull()
+    expect(closed).not.toHaveBeenCalled()
+
+    closeButton().click()
+    await flush()
+    answer('Discard and close')
+    await flush()
+    expect(closed).toHaveBeenCalledWith(false)
+    expect(confirm).not.toHaveBeenCalled()
+    confirm.mockRestore()
+  })
+
   it('does not mark an unchanged restricted link as dirty because it has no shared password', async () => {
     const restricted = {
       ...sharing,

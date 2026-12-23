@@ -79,7 +79,7 @@
                 Reload admin networks
             </button>
         </div>
-        <SettingsSaveBar v-if="loaded" :dirty="dirty" :busy="saving || confirming">
+        <SettingsSaveBar v-if="loaded" :dirty="dirty" :busy="saving || confirming" :changes="changes">
             <template #status>
                 {{ saving ? 'Applying…' : !dirty ? 'Changes apply to this server.'
                     : canApply ? 'Ready to apply.' : 'Check the proposed networks and confirm the warning before applying.' }}
@@ -107,6 +107,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useApi } from '../composables/useApi'
 import FlowNotice from '../ui/FlowNotice.vue'
 import SettingsSaveBar from './SettingsSaveBar.vue'
+import { listChanges } from '../utils/settingsChanges'
 
 const props = defineProps<{ connectionId: string }>()
 const isWeb = window.electron?.isWeb === true
@@ -150,6 +151,7 @@ const defaultNetworks = [
 const savedText = ref('')
 const normalize = (value: string) => value.split(/\r?\n/).map(line => line.trim()).filter(Boolean).join('\n')
 const dirty = computed(() => loaded.value && !pending.value && normalize(text.value) !== normalize(savedText.value))
+const changes = computed(() => listChanges('Networks', normalize(savedText.value).split('\n').filter(Boolean), normalize(text.value).split('\n').filter(Boolean)))
 const hasGlobalRange = computed(() => text.value.split(/\r?\n/).some(line => /\/0+$/.test(line.trim())))
 const canCheck = computed(() => loaded.value && safety.value?.available && !saving.value
     && !loading.value && !pending.value && !hasGlobalRange.value)

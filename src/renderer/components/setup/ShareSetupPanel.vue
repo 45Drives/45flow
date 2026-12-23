@@ -60,7 +60,7 @@
       </FlowField>
 
       <NoipHostnameForm v-show="mode === 'noip'" :connection-id="connectionId" :disabled="busy"
-        @status="onNoipStatus" @busy="noipBusy = $event" @dirty="noipDirty = $event" />
+        @status="onNoipStatus" @busy="noipBusy = $event" @dirty="noipDirty = $event" @changes="noipChanges = $event" />
     </div>
     <FlowField v-if="mode === 'gateway'" label="Gateway domain name" :error="inputProblem(gatewayInput)"
       help="The name recipients will see, such as share.yourcompany.com.">
@@ -226,6 +226,7 @@
           @busy="diagnosticsBusy = $event" @changed="refreshAfterRepair" />
       </div>
     </details>
+    <UnsavedChangesDialog :prompt="leavePrompt" @answer="answerLeave" />
   </section>
 </template>
 
@@ -239,7 +240,9 @@ import { ArrowPathIcon, ChevronDownIcon } from '@heroicons/vue/24/outline'
 import { useApi } from '../../composables/useApi'
 import type { SetupStatus } from '../../composables/useSetupStatus'
 import { useExternalAddressReadiness, describeExternalAddressNotReady, type ExternalAddressReadiness } from '../../composables/useExternalAddressReadiness'
-import { useSettingsForms } from '../../composables/useSettingsForms'
+import { useSettingsChanges, useSettingsForms } from '../../composables/useSettingsForms'
+import { useDiscardPrompt } from '../../composables/useDiscardPrompt'
+import type { SettingsChange } from '../../utils/settingsChanges'
 import type { NoipStatus } from '../../utils/noipStatus'
 import FlowButton from '../../ui/FlowButton.vue'
 import FlowChip from '../../ui/FlowChip.vue'
@@ -247,6 +250,7 @@ import FlowField from '../../ui/FlowField.vue'
 import FlowNotice from '../../ui/FlowNotice.vue'
 import NoipHostnameForm from '../NoipHostnameForm.vue'
 import SharingDiagnostics from '../SharingDiagnostics.vue'
+import UnsavedChangesDialog from '../modals/UnsavedChangesDialog.vue'
 
 type Mode = 'lan' | 'domain' | 'noip' | 'gateway'
 type CheckState = 'ok' | 'fail' | 'warn' | 'unknown' | 'pending'
@@ -347,6 +351,7 @@ type CertificateStatus = { certMode: string; certDomain?: string; certEmail?: st
 const certificate = ref<CertificateStatus | null>(null)
 const noipBusy = ref(false)
 const noipDirty = ref(false)
+const noipChanges = ref<SettingsChange[]>([])
 const diagnosticsBusy = ref(false)
 
 const checks = ref<Check[]>([])
@@ -364,7 +369,14 @@ const copied = ref('')
 const working = computed(() => activity.value === 'finish' || noipBusy.value || diagnosticsBusy.value)
 const busy = computed(() => working.value || !!props.disabled)
 const settingsForms = useSettingsForms()
-const draftDirty = computed(() => noipDirty.value || (mode.value !== 'lan' && !!hostname.value && hostname.value !== savedHost.value))
+// No-IP saves its own settings and the panel reopens in No-IP mode, so only its unsaved form edits count.
+const draftDirty = computed(() => mode.value === 'noip' ? noipDirty.value
+  : mode.value !== 'lan' && !!hostname.value && hostname.value !== savedHost.value)
+const draftChanges = computed<SettingsChange[]>(() => !draftDirty.value ? []
+  : mode.value === 'noip' ? noipChanges.value
+  : [{ label: 'Internet address (setup not finished)', from: savedHost.value || 'Not set', to: hostname.value }])
+useSettingsChanges(() => draftChanges.value)
+const { prompt: leavePrompt, ask: askLeave, answer: answerLeave } = useDiscardPrompt()
 const guard = () => working.value ? 'busy' as const : draftDirty.value ? 'dirty' as const : null
 settingsForms?.guards.add(guard)
 watch(working, value => emit('busy', value), { immediate: true })
@@ -553,7 +565,12 @@ async function refreshAfterRepair() {
 
 async function prepareContinue() {
   if (working.value) return false
-  return !draftDirty.value || window.confirm('Your sharing setup is not saved. Leave this step without finishing it?')
+  return !draftDirty.value || askLeave({
+    title: 'Leave without finishing?',
+    message: 'Your sharing setup is not saved yet.',
+    confirmText: 'Leave this step',
+    changes: draftChanges.value,
+  })
 }
 defineExpose({ prepareContinue })
 

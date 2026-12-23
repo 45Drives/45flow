@@ -35,7 +35,7 @@
                     </div>
                 </fieldset>
             </div>
-            <SettingsSaveBar v-if="loaded" :dirty="dirty" :busy="saving" :error="error">
+            <SettingsSaveBar v-if="loaded" :dirty="dirty" :busy="saving" :error="error" :changes="changes">
                 <FlowButton variant="success" :disabled="!dirty || saving" :loading="saving" loading-text="Saving…" @click="save">
                     Save staff alerts
                 </FlowButton>
@@ -54,6 +54,7 @@ import FlowButton from '../ui/FlowButton.vue'
 import FlowField from '../ui/FlowField.vue'
 import FlowNotice from '../ui/FlowNotice.vue'
 import SettingsSaveBar from './SettingsSaveBar.vue'
+import { fieldChanges, listChanges, onOff, type SettingsChange } from '../utils/settingsChanges'
 
 const props = defineProps<{ connectionId: string }>()
 const { apiFetch } = useApi(props.connectionId)
@@ -103,6 +104,19 @@ function parseDraft(text: string) {
 const dirty = computed(() => loaded.value && (supportsEvents.value
     ? JSON.stringify(draftSubscriptions.value) !== savedSubscriptions.value
     : parseDraft(draft.value).join('\n') !== emails.value.join('\n')))
+const changes = computed(() => {
+    const out: SettingsChange[] = listChanges('Recipients', emails.value, parseDraft(draft.value))
+    if (!supportsEvents.value) return out
+    const saved = new Map<string, EventChoices>((JSON.parse(savedSubscriptions.value || '[]') as { email: string, events: EventChoices }[])
+        .map(item => [item.email.toLowerCase(), item.events]))
+    for (const { email, events } of draftSubscriptions.value) {
+        const before = saved.get(email.toLowerCase())
+        if (!before) continue
+        out.push(...fieldChanges(eventOptions.map(o => before[o.key]), eventOptions.map(o => events[o.key]),
+            eventOptions.map(o => ({ label: `${email}: ${o.label}`, format: onOff }))))
+    }
+    return out
+})
 
 function apply(data: any) {
     supportsEvents.value = Array.isArray(data?.subscriptions)

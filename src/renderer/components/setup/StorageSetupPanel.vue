@@ -40,7 +40,7 @@
           :inert="busy || undefined" @browse-ready="browserReady = $event" />
         <p v-if="!wizard && changed && status?.storageRoot?.configured" class="text-xs text-muted break-all">Current storage: <code>{{ status.storageRoot.path }}</code></p>
         <p v-if="wizard" class="text-xs text-muted">Choose Next to continue. Changes are reviewed before saving; existing files are not moved.</p>
-        <SettingsSaveBar v-else :dirty="browserReady && changed" :busy="busy || restarting" :error="error">
+        <SettingsSaveBar v-else :dirty="browserReady && changed" :busy="busy || restarting" :error="error" :changes="changes">
           <FlowButton variant="primary" :disabled="!canContinue || !changed" @click="review">Review storage change</FlowButton>
         </SettingsSaveBar>
       </template>
@@ -132,6 +132,7 @@ import FlowModal from '../../ui/FlowModal.vue'
 import FlowField from '../../ui/FlowField.vue'
 import FolderPicker from '../FolderPicker.vue'
 import SettingsSaveBar from '../SettingsSaveBar.vue'
+import { fieldChanges } from '../../utils/settingsChanges'
 
 type Candidate = { path: string; fstype: string; source: string; size: number | string; avail: number | string; network?: boolean; zfsDataset?: string }
 type AccessInspection = {
@@ -180,6 +181,7 @@ const impactGroups = computed(() => [
 const selectedCandidate = computed(() => candidates.value.find(item => item.path === anchor.value))
 const selectedPath = () => '/' + path.value.replace(/^\/+|\/+$/g, '')
 const changed = computed(() => !props.status?.storageRoot?.configured || selectedPath() !== (props.status.storageRoot.path || '').replace(/\/+$/, ''))
+const changes = computed(() => fieldChanges([props.status?.storageRoot?.configured ? props.status.storageRoot.path : ''], [selectedPath()], [{ label: 'Storage root' }]))
 const canContinue = computed(() => browserReady.value && !!anchor.value && !busy.value && !restarting.value && !confirming.value && !grantingAccess.value)
 const canSubmitGrant = computed(() =>
   !grantBusy.value

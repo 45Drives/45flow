@@ -850,7 +850,7 @@ Click the **Settings** (gear) icon in the top bar. Settings has a **Find a setti
 
 The group for the current page opens automatically. Groups you open stay open until you close them, including when you move to a page in another group. You can also search by a setting's name or purpose. On smaller screens, choose a page from the selector below search.
 
-Editable forms keep their save button in a fixed bottom bar, with *"You have unsaved changes"* when something is pending. Saving keeps Settings open. Closing Settings or changing pages with unsaved changes asks before discarding them. Preferences and outbound switches apply immediately and do not have a Save button. Explicit actions such as scans, test emails and security confirmations apply when you run them.
+Editable forms keep their save button in a fixed bottom bar, with *"You have unsaved changes"* when something is pending. Saving keeps Settings open. Closing Settings or changing pages with unsaved changes opens a window listing each change, with the old value crossed out next to the new one. Choose **"Keep editing"** to go back, or discard the changes. Preferences and outbound switches apply immediately and do not have a Save button. Explicit actions such as scans, test emails and security confirmations apply when you run them.
 
 ### Security overview
 

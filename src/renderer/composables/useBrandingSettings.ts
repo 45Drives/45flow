@@ -3,6 +3,7 @@
 // saves it with the rest of Settings; BrandingSettingsPanel renders it.
 import { computed, reactive, ref, type Ref } from 'vue';
 import { pushNotification, Notification } from '@45drives/houston-common-ui';
+import { clip, fieldChanges, onOff, type ChangeField, type SettingsChange } from '../utils/settingsChanges';
 
 export type BrandingSlot = 'logo_light' | 'logo_dark' | 'favicon' | 'background';
 
@@ -94,6 +95,73 @@ export const BRANDING_FONTS = [
 
 export const MAX_CUSTOM_CSS_CHARS = 50000;
 
+/** Recipient theme choices; ids match the share page theme classes. */
+export const BRANDING_THEMES = [
+    { id: '', label: 'Recipient\'s choice (no override)', preview: '' },
+    { id: 'custom', label: 'Custom (your brand colors)', preview: '' },
+    { id: 'theme-studio-grad-logo-flow', label: 'Flow', preview: 'linear-gradient(135deg, #2EA8FF 0%, #7A4DFF 30%, #D02BD6 56%, #F1578A 76%, #FF9A2A 100%)' },
+    { id: 'theme-studio-grad-purple-pink-orange', label: 'Party', preview: 'linear-gradient(135deg, #9A24E4 0%, #CF20AE 32%, #F6336E 64%, #FE774F 100%)' },
+    { id: 'theme-studio-grad-red-purple-blue', label: 'Prism', preview: 'linear-gradient(135deg, #F43F5E 0%, #8B5CF6 52%, #3B82F6 100%)' },
+    { id: 'theme-studio-grad-sunset-laser', label: 'Synthwave', preview: 'linear-gradient(135deg, #FF6A00 0%, #FF2D95 48%, #2CF3E9 100%)' },
+    { id: 'theme-studio-grad-neon-studio', label: 'Cyber Pulse', preview: 'linear-gradient(135deg, #14B8A6 0%, #6D28D9 45%, #F43F5E 100%)' },
+    { id: 'theme-studio-grad-moon-mist', label: 'Moon Mist', preview: 'linear-gradient(135deg, #7A2CFF 0%, #2EA8FF 52%, #FFE44D 100%)' },
+    { id: 'theme-studio-grad-pink-orange', label: 'Flamingo', preview: 'linear-gradient(135deg, #E84393 0%, #F39C12 100%)' },
+    { id: 'theme-studio-grad-red-blue-green', label: 'Spectrum', preview: 'linear-gradient(135deg, #EF4444 0%, #3B82F6 50%, #22C55E 100%)' },
+    { id: 'theme-studio-grad-red-orange-yellow', label: 'Fire', preview: 'linear-gradient(135deg, #EF4444 0%, #F97316 50%, #EAB308 100%)' },
+    { id: 'theme-studio-grad-orange-pink', label: 'Sunset', preview: 'linear-gradient(135deg, #F97316 0%, #EC4899 100%)' },
+    { id: 'theme-studio-grad-aurora', label: 'Borealis', preview: 'linear-gradient(135deg, #10B981 0%, #0891B2 50%, #7C3AED 100%)' },
+    { id: 'theme-studio-grad-yellow-orange-red', label: 'Solstice', preview: 'linear-gradient(135deg, #EAB308 0%, #F97316 50%, #EF4444 100%)' },
+    { id: 'theme-studio-grad-electric-violet', label: 'Ultraviolet', preview: 'linear-gradient(135deg, #7C3AED 0%, #06B6D4 100%)' },
+    { id: 'theme-studio-grad-infrared', label: 'Infrared', preview: 'linear-gradient(135deg, #F43F7F 0%, #E11D48 50%, #9F1239 100%)' },
+    { id: 'theme-studio-blue-steel', label: 'Blue Steel', preview: 'linear-gradient(135deg, #2C3E5A 0%, #4E6B93 50%, #7A9BC0 100%)' },
+    { id: 'theme-studio-slate', label: 'Graphite', preview: 'linear-gradient(135deg, #374151 0%, #5F6E82 50%, #8B9DB3 100%)' },
+    { id: 'theme-studio-ocean', label: 'Deep Sea', preview: 'linear-gradient(135deg, #1B3D4F 0%, #3E6D84 50%, #6BA4BE 100%)' },
+    { id: 'theme-studio-grad-chrome', label: 'Titanium', preview: 'linear-gradient(135deg, #64748B 0%, #94A3B8 50%, #475569 100%)' },
+    { id: 'theme-studio-grad-enterprise', label: 'Enterprise', preview: 'linear-gradient(135deg, #8B1A1E 0%, #D92B2F 50%, #FF6B6B 100%)' },
+    { id: 'theme-studio-grad-homelab', label: 'Homelab', preview: 'linear-gradient(135deg, #1E3A8A 0%, #2563EB 50%, #60A5FA 100%)' },
+    { id: 'theme-studio-grad-professional', label: 'Professional', preview: 'linear-gradient(135deg, #2D6A1E 0%, #65A443 50%, #A8E063 100%)' },
+    { id: 'theme-studio', label: 'Studio', preview: 'linear-gradient(135deg, #3D2D78 0%, #6557A5 50%, #9B8ADB 100%)' },
+];
+
+const choice = (options: Record<string, string>) => (value: unknown) => options[String(value ?? '')] ?? brandText(value);
+const brandText = (value: unknown) => (typeof value === 'string' && value.trim() ? clip(value.trim()) : 'Default');
+const BRANDING_FIELDS: Record<keyof BrandingForm, ChangeField> = {
+    enabled: { label: 'Custom branding', format: onOff },
+    companyName: { label: 'Company name', format: brandText },
+    enforcedTheme: { label: 'Recipient theme', format: (id: string) => BRANDING_THEMES.find(t => t.id === id)?.label || brandText(id) },
+    splitLogos: { label: 'Separate logo for dark backgrounds', format: onOff },
+    customPrimary: { label: 'Primary brand color', format: brandText },
+    customSecondary: { label: 'Secondary brand color', format: brandText },
+    supportEmail: { label: 'Support email', format: brandText },
+    supportUrl: { label: 'Support URL', format: brandText },
+    linkPreviewTitle: { label: 'Link preview title', format: brandText },
+    linkPreviewDescription: { label: 'Link preview description', format: brandText },
+    colorMode: { label: 'Light or dark mode', format: choice({ '': "Recipient's choice", light: 'Always light', dark: 'Always dark' }) },
+    fontFamily: { label: 'Font', format: (id: string) => BRANDING_FONTS.find(f => f.id === id)?.label || brandText(id) },
+    cornerStyle: { label: 'Corners', format: choice({ '': 'Rounded', subtle: 'Subtle', sharp: 'Square', pill: 'Extra round' }) },
+    buttonStyle: { label: 'Buttons', format: choice({ '': 'Gradient', solid: 'Solid' }) },
+    logoSize: { label: 'Logo size', format: choice({ small: 'Small', '': 'Medium', large: 'Large', xlarge: 'Extra large' }) },
+    attribution: { label: '45Flow credit', format: choice({ header: 'Header', footer: 'Footer only' }) },
+    backgroundColor: { label: 'Background color', format: brandText },
+    backgroundTexture: { label: 'Background texture', format: onOff },
+    textColor: { label: 'Text color', format: brandText },
+    linkColor: { label: 'Link color', format: brandText },
+    panelColor: { label: 'Panel color', format: brandText },
+    welcomeTitle: { label: 'Welcome title', format: brandText },
+    welcomeMessage: { label: 'Welcome message', format: brandText },
+    footerText: { label: 'Footer text', format: brandText },
+    privacyUrl: { label: 'Privacy policy URL', format: brandText },
+    termsUrl: { label: 'Terms of use URL', format: brandText },
+    customCss: { label: 'Custom CSS', format: (css: string) => (css.trim() ? `${css.length.toLocaleString()} characters` : 'None') },
+};
+const BRANDING_KEYS = Object.keys(BRANDING_FIELDS) as (keyof BrandingForm)[];
+
+/** Field-by-field edits between a saved branding snapshot and the current form. */
+export function brandingChanges(savedJson: string, form: BrandingForm): SettingsChange[] {
+    const before = JSON.parse(savedJson);
+    return fieldChanges(BRANDING_KEYS.map(k => before[k]), BRANDING_KEYS.map(k => form[k]), BRANDING_KEYS.map(k => BRANDING_FIELDS[k]));
+}
+
 function luminance(hex: string): number | null {
     const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
     if (!m) return null;
@@ -164,6 +232,7 @@ export function useBrandingSettings({ apiFetch, baseUrl, isPremiumActive, onSave
 
     const snapshot = () => JSON.stringify(form);
     const dirty = computed(() => isPremiumActive.value && saved.value !== null && snapshot() !== saved.value);
+    const changes = computed(() => (dirty.value && saved.value ? brandingChanges(saved.value, form) : []));
 
     /** First problem the admin can fix before saving, or null. */
     const validationError = computed(() => {
@@ -286,7 +355,7 @@ export function useBrandingSettings({ apiFetch, baseUrl, isPremiumActive, onSave
         }
     }
 
-    return { form, assets, busy, error, errorCode, dirty, validationError, load, save, upload, remove, clearAll };
+    return { form, assets, busy, error, errorCode, dirty, changes, validationError, load, save, upload, remove, clearAll };
 }
 
 export type BrandingSettings = ReturnType<typeof useBrandingSettings>;

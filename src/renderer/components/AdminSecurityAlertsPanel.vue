@@ -29,7 +29,7 @@
                     {{ pending }} security alert {{ pending === 1 ? 'email is' : 'emails are' }} waiting for mail-server acceptance.
                 </p>
             </div>
-            <SettingsSaveBar v-if="loaded" :dirty="dirty" :busy="saving" :error="error">
+            <SettingsSaveBar v-if="loaded" :dirty="dirty" :busy="saving" :error="error" :changes="changes">
                 <FlowButton variant="success" :disabled="!dirty || saving" :loading="saving"
                     loading-text="Saving…" @click="save">Save security alerts</FlowButton>
                 <template v-if="saved && !dirty" #status>Security alert recipients saved.</template>
@@ -45,6 +45,7 @@ import FlowButton from '../ui/FlowButton.vue'
 import FlowField from '../ui/FlowField.vue'
 import FlowNotice from '../ui/FlowNotice.vue'
 import SettingsSaveBar from './SettingsSaveBar.vue'
+import { listChanges } from '../utils/settingsChanges'
 
 const props = defineProps<{ connectionId: string }>()
 const { apiFetch } = useApi(props.connectionId)
@@ -70,6 +71,7 @@ function parseDraft(text: string) {
     })
 }
 const dirty = computed(() => loaded.value && parseDraft(draft.value).join('\n') !== emails.value.join('\n'))
+const changes = computed(() => listChanges('Recipients', emails.value, parseDraft(draft.value)))
 
 function apply(data: { emails: string[], max: number, pending?: number }) {
     emails.value = data.emails

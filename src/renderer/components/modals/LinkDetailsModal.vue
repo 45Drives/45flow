@@ -692,6 +692,8 @@
           <button type="button" class="btn btn-success" :disabled="saveDisabled" @click="saveAll">{{ saving ? 'Saving…' : 'Save & close' }}</button>
         </div>
       </template>
+      <UnsavedChangesDialog :prompt="discardPrompt" @answer="answerDiscard" />
+      <ConfirmPromptDialog :prompt="confirmPrompt" @answer="answerConfirm" />
   </FlowModal>
 
   <template v-if="modelValue">
@@ -884,6 +886,11 @@ import UploadLimitsEditor from '../UploadLimitsEditor.vue'
 import BandwidthEditor from '../BandwidthEditor.vue'
 import { bandwidthDraft, parseBandwidth } from '../../utils/bandwidth'
 import { limitText, parseUploadLimits, uploadLimitsDraft } from '../../utils/uploadLimits'
+import UnsavedChangesDialog from './UnsavedChangesDialog.vue'
+import { useDiscardPrompt } from '../../composables/useDiscardPrompt'
+import ConfirmPromptDialog from './ConfirmPromptDialog.vue'
+import { useConfirmPrompt, type ConfirmPrompt } from '../../composables/useConfirmPrompt'
+import { listChanges, onOff, showValue, type SettingsChange } from '../../utils/settingsChanges'
 import { describeSpecRules, hasAnySpecRule, withSpecDefaults, type UploadSpecRules } from '../../utils/uploadSpec'
 import LinkTranscodeStatus from '../LinkTranscodeStatus.vue'
 import LinkRecipientCopies from '../LinkRecipientCopies.vue'
@@ -2450,9 +2457,92 @@ function editTabLabel(tab: EditTab) {
   return editTabs.value.find(t => t.key === tab)?.label || ''
 }
 
-function confirmDiscard() {
+const accessModeLabel = (mode: string) => (mode === 'restricted' ? 'Only invited clients & teams' : 'Anyone with the link')
+const fileName = (path: string) => path.split('/').filter(Boolean).pop() || path
+const qualitiesOrNone = (list: string[]) => qualityList(list) || 'None'
+const projectLabel = (id: number | null) => (id == null ? 'No project' : availableProjects.value.find(p => p.id === id)?.name || `Project ${id}`)
+const approverLabel = (id: number | null) => (id == null ? 'No approver' : approverChoices.value.find(o => o.id === id)?.label || `Client ${id}`)
+const accessNames = (users: AccessRow[], groups: any[]) => [
+  ...users.map(a => a.name || a.user_name || `Client ${a.user_id}`),
+  ...groups.map((g: any) => g.name || g.group_name || `Team ${g.group_id}`),
+]
+
+/** Mirrors hasUnsavedChanges branch by branch so the discard prompt can say what would be lost. */
+const unsavedLinkChanges = computed<SettingsChange[]>(() => {
+  const link = props.link as any
+  if (!editMode.value || !link) return []
+  const out: SettingsChange[] = []
+  const add = (label: string, from?: string, to?: string) => out.push({ label, from, to })
+  if (mediaWasReprocessed.value) add('Reprocessed media', undefined, 'Already applied on the server; Save to finish')
+  if ((draftTitle.value || '') !== (link.title || '')) add('Title', showValue(link.title), showValue(draftTitle.value))
+  if ((draftNotes.value || '') !== (link.notes || '')) add('Notes', showValue(link.notes), showValue(draftNotes.value))
+  if (draftAccessMode.value !== (link.access_mode || 'open')) add('Who can open it', accessModeLabel(link.access_mode || 'open'), accessModeLabel(draftAccessMode.value))
+  if (!!draftUploadEnabled.value !== !!link.upload_enabled) add('Uploads', onOff(link.upload_enabled), onOff(draftUploadEnabled.value))
+  if (!!draftShareEnabled.value !== !!link.share_enabled) add('Shared files', onOff(link.share_enabled), onOff(draftShareEnabled.value))
+  if (!!draftAutoShareUploads.value !== !!link.auto_share_uploads) add('Add uploads to shared files', onOff(link.auto_share_uploads), onOff(draftAutoShareUploads.value))
+  if (!!draftAutoWatermarkUploads.value !== !!link.auto_watermark_uploads) add('Watermark uploads', onOff(link.auto_watermark_uploads), onOff(draftAutoWatermarkUploads.value))
+  if (!!draftAutoTranscodeUploads.value !== !!link.auto_transcode_uploads) add('Proxy files for uploads', onOff(link.auto_transcode_uploads), onOff(draftAutoTranscodeUploads.value))
+  if (draftAutoTranscodeUploads.value && JSON.stringify([...draftAutoTranscodeProxyQualities.value].sort()) !== JSON.stringify([...(link.auto_transcode_proxy_qualities || [])].sort())) {
+    add('Upload proxy sizes', qualitiesOrNone(link.auto_transcode_proxy_qualities || []), qualitiesOrNone(draftAutoTranscodeProxyQualities.value))
+  }
+  if ((draftProjectId.value ?? null) !== (link.project_id ?? null)) add('Project', projectLabel(link.project_id ?? null), projectLabel(draftProjectId.value ?? null))
+  const seedComments = link.type !== 'upload' && (link.access_mode || 'open') !== 'restricted' ? !!(link.allow_comments ?? true) : false
+  if (!!draftAllowComments.value !== seedComments) add('Allow comments', onOff(seedComments), onOff(draftAllowComments.value))
+  if (!!draftGenerateReviewProxy.value !== currentGenerateReviewProxy.value) add('Make proxy files', onOff(currentGenerateReviewProxy.value), onOff(draftGenerateReviewProxy.value))
+  if (!sameValues(normalizeQualities(draftProxyQualities.value), originalProxyQualities.value)) add('Proxy sizes', qualitiesOrNone(originalProxyQualities.value), qualitiesOrNone(normalizeQualities(draftProxyQualities.value)))
+  if (watermarkDirty.value) {
+    if (draftWatermarkEnabled.value !== currentWatermark.value) add('Watermark', onOff(currentWatermark.value), onOff(draftWatermarkEnabled.value))
+    else if (activeText.value || currentText.value) add('Watermark text', currentText.value?.template || 'Not set', activeText.value?.template || 'Not set')
+    else {
+      const before = originalWatermarkFile.value || currentWatermarkFile.value
+      const after = draftWatermarkLocalFile.value?.name || draftWatermarkFile.value.trim()
+      if (draftWatermarkLocalFile.value || after !== before) add('Watermark image', before ? fileName(before) : 'Not set', after ? fileName(after) : 'Not set')
+      else add('Watermark position and style', undefined, 'Edited')
+    }
+  }
+  if (draftShareEnabled.value && filesDirty.value) {
+    const before = new Set(canonPaths(originalFilePaths.value))
+    const after = new Set(canonPaths(draftFilePaths.value))
+    const added = [...after].filter(p => !before.has(p)).map(fileName)
+    const removed = [...before].filter(p => !after.has(p)).map(fileName)
+    if (added.length) add('Files added', undefined, added.join(', '))
+    if (removed.length) add('Files removed', undefined, removed.join(', '))
+  }
+  if (draftUploadEnabled.value && uploadDirDirty.value) add('Save uploads to', showValue(originalUploadDir.value), showValue(draftUploadDir.value))
+  const hadPassword = draftAccessMode.value === 'open' && ((link.auth_mode || '') === 'password' || !!link.passwordRequired)
+  if (draftUsePassword.value !== hadPassword) add('Password', onOff(hadPassword), onOff(draftUsePassword.value))
+  else if (draftUsePassword.value && draftPassword.value.trim()) add('Password', undefined, 'New password entered')
+  if (accessEditsPending.value) {
+    out.push(...listChanges('Invited', accessNames(access.value, accessGroupRows.value), accessNames(draftAccess.value, draftGroups.value)))
+    if (accessNames(access.value, accessGroupRows.value).join('|') === accessNames(draftAccess.value, draftGroups.value).join('|')) add('Invite roles', undefined, 'Changed')
+  }
+  if (approverDirty.value) add('Approver', approverLabel(serverApproverId.value), approverLabel(draftApproverId.value))
+  if (uploadSpecDirty.value) {
+    const rules = (r: UploadSpecRules | null) => describeSpecRules(r).map(p => `${p.label}: ${p.value}`).join('; ') || 'None'
+    add('File requirements', rules(savedUploadSpec.value), rules(draftUploadSpec.value))
+  }
+  if (limitsDirty.value) {
+    const limitOrNone = (bytes?: number | null) => limitText(bytes) || 'No link limit'
+    if (limits.value.body.uploadFileBytes !== link.upload_file_bytes) add('Maximum per file', limitOrNone(link.upload_file_bytes), limitOrNone(limits.value.body.uploadFileBytes))
+    if (limits.value.body.uploadTotalBytes !== link.upload_total_bytes) add('Total for this link', limitOrNone(link.upload_total_bytes), limitOrNone(limits.value.body.uploadTotalBytes))
+  }
+  if (bandwidthDirty.value) {
+    const mbps = (v: number | null | undefined) => (v ? `${v} Mbps` : 'Server limit')
+    if (draftUploadEnabled.value && bandwidth.value.body.uploadMbps !== link.upload_mbps) add('Upload speed limit', mbps(link.upload_mbps), mbps(bandwidth.value.body.uploadMbps))
+    if (draftShareEnabled.value && bandwidth.value.body.downloadMbps !== link.download_mbps) add('Download speed limit', mbps(link.download_mbps), mbps(bandwidth.value.body.downloadMbps))
+  }
+  return out
+})
+
+const { prompt: discardPrompt, ask: askDiscard, answer: answerDiscard } = useDiscardPrompt()
+const { prompt: confirmPrompt, ask: askConfirm, choose: chooseConfirm, answer: answerConfirm } = useConfirmPrompt()
+
+function confirmDiscard(): boolean | Promise<boolean> {
   if (!editMode.value || saving.value || !hasUnsavedChanges.value) return true
-  return window.confirm('You have unsaved changes to this link. Close and lose them?')
+  return askDiscard({
+    title: 'You have unsaved changes', message: 'Close this link and lose these changes?',
+    confirmText: 'Discard and close', changes: unsavedLinkChanges.value,
+  })
 }
 function statusOf(it: LinkItem): Status {
   if (it.isDisabled) return 'disabled'
@@ -2596,21 +2686,22 @@ function artifactDeleteTitle(target: ArtifactDeleteTarget) {
   return 'Delete All Extra Files'
 }
 
-function artifactDeletePrompt(v: any, target: ArtifactDeleteTarget) {
+function artifactDeletePrompt(v: any, target: ArtifactDeleteTarget): ConfirmPrompt {
   const ver = `v${v?.version_index ?? '?'}`
+  const base = { title: artifactDeleteTitle(target), confirmText: 'Delete', danger: true }
   if (target === 'snapshot') {
-    return `Delete snapshot files for ${ver}?\n\nThis removes version snapshot files from disk and clears snapshot metadata for this version.`
+    return { ...base, message: `Delete snapshot files for ${ver}? This removes version snapshot files from disk and clears snapshot metadata for this version.` }
   }
   if (target === 'transcodes') {
-    return `Delete proxy file/HLS artifacts for ${ver}?\n\nThis removes generated proxy file/HLS files and clears transcode job state for this version.`
+    return { ...base, message: `Delete proxy file/HLS artifacts for ${ver}? This removes generated proxy file/HLS files and clears transcode job state for this version.` }
   }
-  return `Delete all extra files for ${ver}?\n\nThis removes both snapshot files and proxy file/HLS artifacts for this version.`
+  return { ...base, message: `Delete all extra files for ${ver}? This removes both snapshot files and proxy file/HLS artifacts for this version.` }
 }
 
 async function deleteVersionArtifacts(v: any, target: ArtifactDeleteTarget) {
   if (!selectedVersionFileId.value) return
   if (!v?.asset_version_id) return
-  const ok = confirm(artifactDeletePrompt(v, target))
+  const ok = await askConfirm(artifactDeletePrompt(v, target))
   if (!ok) return
 
   const key = artifactDeleteKey(v, target)
@@ -4003,17 +4094,18 @@ async function restoreVersion(v: any) {
   const f = versionFileById.value.get(fileId)
   const livePath = f?.relPath || f?.name || `file ${fileId}`
   const backupDir = `.45flow/backups/${fileId}/`
-  const confirmLines = [
-    `Restore version v${v?.version_index}?`,
-    '',
-    `Live file to overwrite: ${livePath}`,
-    restoreBackup.value
-      ? `Backup will be created under: ${backupDir} (timestamped filename)`
-      : 'Backup will NOT be created.',
-    '',
-    'Proceed?'
-  ]
-  const ok = confirm(confirmLines.join('\n'))
+  const ok = await askConfirm({
+    title: 'Restore version',
+    message: `Restore version v${v?.version_index}? This overwrites the live file.`,
+    details: [
+      `Live file: ${livePath}`,
+      restoreBackup.value
+        ? `Backup will be created under: ${backupDir} (timestamped filename)`
+        : 'Backup will NOT be created.',
+    ],
+    confirmText: 'Restore',
+    danger: !restoreBackup.value,
+  })
   if (!ok) return
 
   try {
@@ -4035,7 +4127,11 @@ async function restoreVersion(v: any) {
 async function deleteVersion(v: any) {
   if (!selectedVersionFileId.value) return
   if (versions.value.length <= 1) return
-  const ok = confirm(`Delete version v${v?.version_index}? This cannot be undone.`)
+  const ok = await askConfirm({
+    title: 'Delete version',
+    message: `Delete version v${v?.version_index}? This cannot be undone.`,
+    confirmText: 'Delete version',
+  })
   if (!ok) return
 
   try {
@@ -4451,28 +4547,20 @@ async function saveAll() {
 
   async function resolveOutputsConflictAction(payload: any): Promise<'overwrite' | 'keep' | 'cancel'> {
     const warnings = Array.isArray(payload?.warnings) ? payload.warnings : []
-    const lines: string[] = []
-    lines.push('Existing generated outputs were found for one or more selected files.')
-    lines.push('')
-    if (warnings.length) {
-      const preview = warnings
-        .slice(0, 3)
-        .map((w: any) => `${w?.kind || 'output'}: ${String(w?.filePath || '').trim() || 'unknown file'}`)
-      for (const p of preview) lines.push(`- ${p}`)
-      if (warnings.length > 3) lines.push(`- ...and ${warnings.length - 3} more`)
-      lines.push('')
-    }
-    lines.push('Press OK to overwrite existing outputs and regenerate.')
-    lines.push('Press Cancel for more options.')
-    const overwrite = confirm(lines.join('\n'))
-    if (overwrite) return 'overwrite'
-
-    const keep = confirm(
-      'Keep existing outputs and continue saving without regeneration?\n\n' +
-      'Press OK to keep existing outputs.\n' +
-      'Press Cancel to abort save.'
-    )
-    if (keep) return 'keep'
+    const details = warnings
+      .slice(0, 3)
+      .map((w: any) => `${w?.kind || 'output'}: ${String(w?.filePath || '').trim() || 'unknown file'}`)
+    if (warnings.length > 3) details.push(`…and ${warnings.length - 3} more`)
+    const choice = await chooseConfirm({
+      title: 'Generated files already exist',
+      message: 'Some selected files already have generated outputs. Regenerate them, or keep them and save without regenerating?',
+      details,
+      confirmText: 'Regenerate',
+      altText: 'Keep existing',
+      cancelText: 'Cancel save',
+    })
+    if (choice === 'confirm') return 'overwrite'
+    if (choice === 'alt') return 'keep'
     return 'cancel'
   }
 

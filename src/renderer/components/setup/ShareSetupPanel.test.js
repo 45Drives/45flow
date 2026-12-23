@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp, nextTick } from 'vue'
+import { createApp, h, nextTick } from 'vue'
 import ShareSetupPanel from './ShareSetupPanel.vue'
+import { provideSettingsForms } from '../../composables/useSettingsForms'
 
 const mocks = vi.hoisted(() => ({ apiFetch: vi.fn() }))
 vi.mock('../../composables/useApi', () => ({ useApi: () => ({ apiFetch: mocks.apiFetch }) }))
@@ -209,6 +210,62 @@ describe('sharing setup panel', () => {
     await mount()
     await flush()
     expect(option('lan').checked).toBe(true)
+  })
+
+  it('treats a saved No-IP setup as saved until its form is edited', async () => {
+    routes({
+      '/api/admin/noip': { entitled: true, enabled: true, hostname: 'studio.ddns.net', hasCredentials: true, state: {} },
+    })
+    let forms
+    host = document.createElement('div')
+    document.body.appendChild(host)
+    app = createApp({
+      setup() {
+        forms = provideSettingsForms()
+        return () => h(ShareSetupPanel, {
+          status: status({ shareAddress: { externalBase: 'https://203.0.113.10', httpsPort: 443 } }), connectionId: 'server-one',
+        })
+      },
+    })
+    app.mount(host)
+    await flush()
+    const guard = () => [...forms.guards].map(fn => fn()).find(Boolean) ?? null
+    expect(option('noip').checked).toBe(true)
+    expect(guard()).toBeNull()
+    expect(button('Save No-IP').disabled).toBe(true)
+    await typeInto('[data-testid="noip-hostname-form"] input[type="password"]', 'new-secret')
+    expect(guard()).toBe('dirty')
+    expect(button('Save No-IP').disabled).toBe(true)
+    await typeInto('[data-testid="noip-hostname-form"] input[type="text"]:not([placeholder="yourstudio.ddns.net"])', 'me@example.com')
+    expect(button('Save No-IP').disabled).toBe(false)
+  })
+
+  it('keeps a refused No-IP sign-in in the form and sends no extra update', async () => {
+    const saved = { entitled: true, enabled: true, hostname: 'studio.ddns.net', hasCredentials: true, state: {} }
+    let reply = Object.assign(new Error("No-IP didn't accept that username or password. Nothing was saved."), { status: 400, code: 'noip_rejected' })
+    mocks.apiFetch.mockImplementation(async (url, init) => {
+      if (url === '/api/admin/noip' && init?.method === 'PUT') { if (reply instanceof Error) throw reply; return reply }
+      if (url === '/api/admin/noip') return saved
+      return { ok: true }
+    })
+    await mount()
+    const user = '[data-testid="noip-hostname-form"] input[type="text"]:not([placeholder="yourstudio.ddns.net"])'
+    const pass = '[data-testid="noip-hostname-form"] input[type="password"]'
+    await typeInto(user, 'me@example.com')
+    await typeInto(pass, 'wrong')
+    button('Save No-IP').click()
+    await flush()
+    const form = host.querySelector('[data-testid="noip-hostname-form"]')
+    expect(form.textContent).toContain("didn't accept that username or password")
+    expect(host.querySelector(user).value).toBe('me@example.com')
+    expect(button('Save No-IP').disabled).toBe(false)
+    expect(calls('/api/admin/noip/update')).toHaveLength(0)
+
+    reply = { ...saved, verified: true, state: { lastOutcome: 'updated' } }
+    button('Save No-IP').click()
+    await flush()
+    expect(host.querySelector(user).value).toBe('')
+    expect(calls('/api/admin/noip/update')).toHaveLength(0)
   })
 
   it('keeps the address choice open and reveals the gateway field without jumping the page', async () => {

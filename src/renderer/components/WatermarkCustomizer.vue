@@ -482,6 +482,7 @@
           </button>
         </template>
     </FlowModal>
+    <ConfirmPromptDialog :prompt="confirmPrompt" @answer="answerConfirm" />
   </div>
 </template>
 
@@ -497,6 +498,8 @@ import {
 import { useWatermarkCustomization } from '../composables/useWatermarkCustomization'
 import { pushNotification, Notification } from '@45drives/houston-common-ui'
 import FlowModal from '../ui/FlowModal.vue'
+import ConfirmPromptDialog from './modals/ConfirmPromptDialog.vue'
+import { useConfirmPrompt } from '../composables/useConfirmPrompt'
 import FlowField from '../ui/FlowField.vue'
 
 const props = withDefaults(defineProps<{
@@ -860,22 +863,19 @@ onBeforeUnmount(() => {
 })
 
 // Delete preset confirmation
-function confirmDeletePreset() {
-  if (!currentPreset.value || !currentPreset.value.isCustom) return
-  
-  if (confirm(`Delete preset "${currentPreset.value.name}"?`)) {
-    deletePreset(currentPreset.value.id).then(success => {
-      if (success) {
-        pushNotification(
-          new Notification(
-            'Preset Deleted',
-            `"${currentPreset.value?.name}" has been deleted`,
-            'success',
-            2000
-          )
-        )
-      }
-    })
+const { prompt: confirmPrompt, ask: askConfirm, answer: answerConfirm } = useConfirmPrompt()
+
+async function confirmDeletePreset() {
+  const preset = currentPreset.value
+  if (!preset || !preset.isCustom) return
+  const ok = await askConfirm({
+    title: 'Delete preset',
+    message: `Delete preset "${preset.name}"? This cannot be undone.`,
+    confirmText: 'Delete preset',
+  })
+  if (!ok) return
+  if (await deletePreset(preset.id)) {
+    pushNotification(new Notification('Preset Deleted', `"${preset.name}" has been deleted`, 'success', 2000))
   }
 }
 

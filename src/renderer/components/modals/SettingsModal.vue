@@ -1,7 +1,7 @@
 <template>
     <FlowModal :model-value="true" title="Settings" description="Settings for this server and for 45Flow on this computer." size="xl"
         surface="default" class="h-[min(46rem,calc(100vh-2rem))]" :header-attrs="{ 'data-tour': 'settings-modal-header' }"
-        flush body-class="flex flex-col !overflow-hidden" :before-close="confirmDiscard" @close="close">
+        flush body-class="flex flex-col !overflow-hidden" :before-close="() => confirmDiscard()" @close="close">
 
                 <!-- Body: sidebar + content -->
                 <div class="settings-layout flex flex-1 min-h-0">
@@ -987,6 +987,7 @@
                 </footer>
                     </div>
                 </div>
+        <UnsavedChangesDialog :prompt="discardPrompt" @answer="answerDiscard" />
     </FlowModal>
 </template>
 
@@ -1008,6 +1009,9 @@ import AdminSecurityAlertsPanel from "../AdminSecurityAlertsPanel.vue";
 import EmailProblemsPanel from "../EmailProblemsPanel.vue";
 import TranscodeBackfillPanel from "../TranscodeBackfillPanel.vue";
 import ShareSetupPanel from "../setup/ShareSetupPanel.vue";
+import UnsavedChangesDialog from './UnsavedChangesDialog.vue';
+import { useDiscardPrompt } from '../../composables/useDiscardPrompt';
+import { fieldChanges, onOff, type SettingsChange } from '../../utils/settingsChanges';
 import AdminScannerPanel from "../AdminScannerPanel.vue";
 import AdminEgressPanel from "../AdminEgressPanel.vue";
 import AdminSecurityOverview from "../AdminSecurityOverview.vue";
@@ -1631,7 +1635,7 @@ const defaultExpiryValue = ref<number>(1);
 const defaultExpiryUnit = ref<'hours' | 'days' | 'weeks'>('days');
 const defaultExpiryNever = ref(true);
 const { draft: watermarkDraft, allowText, load: loadDefault, dirty: watermarkDirty,
-    error: watermarkError, payload: watermarkPayload } = useGlobalWatermark();
+    error: watermarkError, payload: watermarkPayload, changes: watermarkChanges } = useGlobalWatermark();
 const projectRoot = ref<string>("");
 const forceProjectRoot = ref(false);
 const settingsLoaded = ref(false);
@@ -1902,8 +1906,9 @@ function close() {
     if (!busy.value) emit("close");
 }
 
-function runSetupAgain() {
-    if (!adminSession.value || !activeConnection.value || busy.value || cleanupBusy.value || !confirmDiscard()) return;
+async function runSetupAgain() {
+    if (!adminSession.value || !activeConnection.value || busy.value || cleanupBusy.value) return;
+    if (!await confirmDiscard('Run setup again and lose these changes?', 'Discard and run setup')) return;
     requestSetupReplay();
     close();
 }
@@ -1935,21 +1940,75 @@ const transcodeDirty = computed(() => {
 const isDirty = computed(() => watermarkDirty.value || coreDirty.value || brandingDirty.value || transcodeDirty.value);
 const showSaveBar = computed(() => (!!currentMeta.value.savable || isDirty.value) && !(activeSection.value === 'performance' && isWeb));
 
-function confirmDiscard() {
+const SPEED_LABELS: Record<string, string> = Object.fromEntries(SPEED_PROFILE_CHOICES.map(p => [p.id, p.label]));
+const PRESET_LABELS: Record<string, string> = { fast: 'Fast', balanced: 'Balanced', quality: 'Quality' };
+const proxyLabel = (list: string[] | null) => (list?.length ? list : [DEFAULT_PROXY_QUALITY]).map(q => q === 'original' ? 'Original' : q).join(', ');
+const rateLabel = (value: string) => value.trim() ? `${value.trim()} Mbps` : 'No limit';
+// Same order as coreSnapshot().
+const CORE_FIELDS = [
+    { label: 'Network for new links', format: (v: string) => v === 'external' ? 'Internet' : 'Local Network' },
+    { label: 'HTTPS port' },
+    { label: 'Detect internet address automatically', format: onOff },
+    { label: 'Internet address' },
+    { label: 'Detect local address automatically', format: onOff },
+    { label: 'Local network address' },
+    { label: 'Invite-only links', format: onOff },
+    { label: 'Allow comments on open links', format: onOff },
+    { label: 'Proxy sizes for uploads', format: proxyLabel },
+    { label: 'Server encoding', format: (v: string) => SPEED_LABELS[v] || v },
+    { label: 'Links never expire', format: onOff },
+    { label: 'Bandwidth limits', format: (v: { upload: string; download: string }) => `Upload ${rateLabel(v.upload)}, download ${rateLabel(v.download)}` },
+    { label: 'Show .45flow by default', format: onOff },
+    { label: 'Expire after', format: (v: [number, string] | null) => v ? `${v[0]} ${v[1]}` : 'Never' },
+];
+
+function unsavedChanges(): SettingsChange[] {
+    const out: SettingsChange[] = [];
+    if (coreDirty.value && savedCore.value) {
+        const before = JSON.parse(savedCore.value);
+        const after = JSON.parse(coreSnapshot());
+        // Turning "never expire" on or off already explains the expiry change.
+        const fields = CORE_FIELDS.map((field, i) => i === 13 && before[10] !== after[10] ? null : field);
+        out.push(...fieldChanges(before, after, fields));
+    }
+    if (transcodeDirty.value) {
+        const hwExpected = hardwareCapabilities.value && !hardwareCapabilities.value.hasHardwareAccel ? false : _tcHwAccel.value;
+        out.push(...fieldChanges(
+            [_tcEnabled.value, hwExpected, _tcPreset.value],
+            [clientTranscodeEnabled.value, hwAccelEnabled.value, transcodePreset.value],
+            [{ label: 'Client-side transcoding', format: onOff }, { label: 'Hardware acceleration', format: onOff },
+                { label: 'Encode quality', format: (v: string) => PRESET_LABELS[v] || v }],
+        ));
+    }
+    if (watermarkDirty.value) out.push(...watermarkChanges.value);
+    if (brandingDirty.value) out.push(...branding.changes.value);
+    for (const list of settingsForms.changes) out.push(...list());
+    return out.length ? out : [{ label: `Changes on ${currentMeta.value.label}` }];
+}
+
+const { prompt: discardPrompt, ask: askDiscard, answer: answerDiscard } = useDiscardPrompt();
+
+function unsavedState(): 'busy' | 'dirty' | null {
     const formStates = [...settingsForms.guards].map(guard => guard());
-    if (busy.value || sharingBusy.value || formStates.includes('busy')) return false;
-    if (!isDirty.value && !formStates.includes('dirty')) return true;
-    return window.confirm('You have unsaved changes. Close Settings and lose them?');
+    if (busy.value || sharingBusy.value || formStates.includes('busy')) return 'busy';
+    return isDirty.value || formStates.includes('dirty') ? 'dirty' : null;
+}
+
+/** Resolves true when there is nothing to lose or the user chooses to discard. */
+function confirmDiscard(message = 'Close Settings and lose these changes?', confirmText = 'Discard and close'): boolean | Promise<boolean> {
+    const state = unsavedState();
+    if (state !== 'dirty') return state === null;
+    return askDiscard({ title: 'You have unsaved changes', message, confirmText, changes: unsavedChanges() });
 }
 
 async function selectSection(requested: string, event?: Event) {
     const section = resolveSection(requested);
     sharingInitialStep.value = requested === 'certificate' ? 'https' : undefined;
     if (section === activeSection.value) return;
-    const formStates = [...settingsForms.guards].map(guard => guard());
-    if (busy.value || sharingBusy.value || formStates.includes('busy')
-        || ((isDirty.value || formStates.includes('dirty')) && !window.confirm('Discard unsaved changes before changing pages?'))) {
-        if (event?.target instanceof HTMLSelectElement) event.target.value = activeSection.value;
+    const select = event?.target instanceof HTMLSelectElement ? event.target : null;
+    const allowed = confirmDiscard('Leave this page and lose these changes?', 'Discard and leave');
+    if (!(allowed === true || (allowed !== false && await allowed))) {
+        if (select) select.value = activeSection.value;
         return;
     }
     if (isDirty.value) {

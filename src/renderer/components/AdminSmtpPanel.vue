@@ -113,7 +113,7 @@
                 </li>
             </ul>
 
-            <SettingsSaveBar :dirty="dirty" :busy="busy" :error="error">
+            <SettingsSaveBar :dirty="dirty" :busy="busy" :error="error" :changes="changes">
                 <FlowButton variant="secondary" :disabled="busy || loading" @click="load">Reload</FlowButton>
                 <FlowButton variant="success" :disabled="!canSave" :loading="saving" loading-text="Saving…" @click="save">
                     Save email settings
@@ -171,6 +171,7 @@ import ConfirmDeleteModal from './modals/ConfirmDeleteModal.vue'
 import { emailReasonHelp } from '../utils/emailStatus'
 import { smtpProviderHints } from '../utils/smtpProviders'
 import SettingsSaveBar from './SettingsSaveBar.vue'
+import { fieldChanges } from '../utils/settingsChanges'
 
 const props = defineProps<{ connectionId: string }>()
 // Pin requests to the connection on which this keyed panel was opened, same
@@ -218,6 +219,15 @@ const dirty = computed(() => loaded.value && (
     || form.value.fromAddress.trim() !== (status.value?.fromAddress || '')
     || !!form.value.username || !!form.value.password
 ))
+const TLS_LABELS: Record<string, string> = { starttls: 'STARTTLS', implicit: 'Implicit TLS' }
+const changes = computed(() => [
+    ...fieldChanges(
+        [status.value?.host || '', status.value?.port ?? null, status.value?.tlsMode || 'starttls', status.value?.fromAddress || ''],
+        [form.value.host.trim(), form.value.port, form.value.tlsMode, form.value.fromAddress.trim()],
+        [{ label: 'Host' }, { label: 'Port' }, { label: 'Encryption', format: v => TLS_LABELS[v] || v }, { label: 'From address' }],
+    ),
+    ...(form.value.username || form.value.password ? [{ label: 'New sign-in entered', to: form.value.username || 'Password only' }] : []),
+])
 
 // This panel is remounted (via :key="connectionId" in SettingsModal) whenever
 // the active connection changes, same as AdminNetworksPanel, so a connection

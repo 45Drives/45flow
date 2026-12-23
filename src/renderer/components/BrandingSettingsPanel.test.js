@@ -60,6 +60,20 @@ describe('useBrandingSettings', () => {
         expect(branding.dirty.value).toBe(false)
     })
 
+    it('lists each unsaved edit with readable before and after values', async () => {
+        const { branding } = setup(vi.fn(async () => SERVER))
+        await branding.load()
+        expect(branding.changes.value).toEqual([])
+        branding.form.cornerStyle = 'pill'
+        branding.form.companyName = ''
+        branding.form.customCss = 'a{}'
+        expect(branding.changes.value).toEqual([
+            { label: 'Company name', from: 'Acme', to: 'Default' },
+            { label: 'Corners', from: 'Rounded', to: 'Extra round' },
+            { label: 'Custom CSS', from: '29 characters', to: '3 characters' },
+        ])
+    })
+
     it('flags bad new URLs and colors but keeps accepting existing loose support URLs', async () => {
         const { branding } = setup(vi.fn(async () => SERVER))
         await branding.load()
@@ -86,6 +100,31 @@ describe('useBrandingSettings', () => {
 })
 
 describe('BrandingSettingsPanel', () => {
+    it('asks in our own dialog before clearing branding', async () => {
+        const native = vi.spyOn(window, 'confirm')
+        const apiFetch = vi.fn(async (url, init) => (init ? { ok: true } : SERVER))
+        const { branding } = setup(apiFetch)
+        await branding.load()
+        const clearAll = vi.spyOn(branding, 'clearAll').mockResolvedValue(undefined)
+        await mountPanel(branding)
+        const clearButton = () => [...host.querySelectorAll('button')].find((el) => el.textContent.includes('Clear custom branding'))
+        const dialogButton = () => [...document.querySelectorAll('[data-testid="confirm-prompt"]')].at(-1)
+            ?.closest('[role="alertdialog"]')?.querySelectorAll('button')
+        clearButton().click()
+        await flush()
+        expect(document.querySelector('[data-testid="confirm-prompt"]').textContent).toContain('Clear all custom branding?')
+        ;[...dialogButton()].find((el) => el.textContent.trim() === 'Cancel').click()
+        await flush()
+        expect(clearAll).not.toHaveBeenCalled()
+
+        clearButton().click()
+        await flush()
+        ;[...dialogButton()].find((el) => el.textContent.trim() === 'Clear branding').click()
+        await flush()
+        expect(clearAll).toHaveBeenCalledTimes(1)
+        expect(native).not.toHaveBeenCalled()
+    })
+
     it('switches tabs, previews the chosen font, and seeds the CSS editor', async () => {
         const { branding } = setup(vi.fn(async () => ({ ...SERVER, customCss: '' })))
         await branding.load()

@@ -62,7 +62,8 @@
           <FlowButton v-if="!status.malwareScan?.scannerAvailable" :disabled="busy" @click="install">{{ busy ? 'Working…' : 'Install scanner' }}</FlowButton>
           <FlowButton :disabled="busy" @click="refresh">Check scanner</FlowButton>
         </div>
-        <SettingsSaveBar :dirty="requireScan !== !!status.malwareScan?.required" :busy="busy" :error="error">
+        <SettingsSaveBar :dirty="requireScan !== !!status.malwareScan?.required" :busy="busy" :error="error"
+          :changes="[{ label: 'Require malware scanning for uploads', from: onOff(status.malwareScan?.required), to: onOff(requireScan) }]">
           <FlowButton :variant="requireScan ? 'success' : 'danger'" :disabled="busy || status.malwareScan?.locked || requireScan === !!status.malwareScan?.required"
             @click="saveUploads">{{ requireScan ? 'Save scanning policy' : 'Allow uploads without scanning' }}</FlowButton>
         </SettingsSaveBar>
@@ -81,7 +82,7 @@
         <GlobalWatermarkEditor v-if="status.watermarks && 'defaultWatermarkId' in status.watermarks"
           :key="status.watermarks.globalDir + ':' + status.watermarks.globalEnabled"
           v-model="draft" :allow-text="allowText" :busy="busy" :connection-id="connectionId" />
-        <SettingsSaveBar :dirty="watermarksDirty" :busy="busy" :error="error || watermarkError">
+        <SettingsSaveBar :dirty="watermarksDirty" :busy="busy" :error="error || watermarkError" :changes="watermarkChanges">
           <FlowButton variant="success" :disabled="busy || !!watermarkError || !watermarksDirty || (globalEnabled && !globalDir)" @click="saveWatermarks">Save watermarks</FlowButton>
         </SettingsSaveBar>
       </template>
@@ -104,6 +105,7 @@ import FlowNotice from '../../ui/FlowNotice.vue'
 import FlowField from '../../ui/FlowField.vue'
 import FlowSwitch from '../../ui/FlowSwitch.vue'
 import SettingsSaveBar from '../SettingsSaveBar.vue'
+import { fieldChanges, onOff } from '../../utils/settingsChanges'
 import GlobalWatermarkEditor from '../GlobalWatermarkEditor.vue'
 import { useGlobalWatermark } from '../../composables/useGlobalWatermark'
 
@@ -127,10 +129,15 @@ const saved = ref('')
 const requireScan = ref(true)
 const globalEnabled = ref(false)
 const globalDir = ref('')
-const { draft, allowText, load: loadDefault, error: watermarkError, dirty: defaultDirty, payload } = useGlobalWatermark()
+const { draft, allowText, load: loadDefault, error: watermarkError, dirty: defaultDirty, changes: defaultChanges, payload } = useGlobalWatermark()
 const watermarksDirty = computed(() => folderDirty.value || defaultDirty.value)
 const folderDirty = computed(() => !!status.value && (globalEnabled.value !== !!status.value.watermarks?.globalEnabled
   || globalDir.value !== (status.value.watermarks?.globalDir || '')))
+const watermarkChanges = computed(() => [
+  ...fieldChanges([!!status.value?.watermarks?.globalEnabled, status.value?.watermarks?.globalDir || ''], [globalEnabled.value, globalDir.value],
+    [{ label: 'Global watermark folder', format: onOff }, { label: 'Folder' }]),
+  ...(defaultDirty.value ? defaultChanges.value : []),
+])
 function updated(data: SetupStatus) { status.value = data; emit('refreshed', data) }
 async function refresh(includeStatus = !props.initialStatus) {
   refreshing.value = true

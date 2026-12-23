@@ -122,7 +122,7 @@
                     <SettingRow label="Recipient theme" description="When set, recipients can't change the theme.">
                         <select v-model="form.enforcedTheme" :disabled="busy" aria-label="Recipient theme"
                             class="text-sm bg-well border border-default rounded px-2 py-1 w-56">
-                            <option v-for="opt in THEMES" :key="opt.id" :value="opt.id">{{ opt.label }}</option>
+                            <option v-for="opt in BRANDING_THEMES" :key="opt.id" :value="opt.id">{{ opt.label }}</option>
                         </select>
                     </SettingRow>
                     <SettingRow label="Light or dark mode" description="Lock link pages to one mode and hide the toggle.">
@@ -326,6 +326,7 @@
                 <p class="text-xs text-accent">Resets every branding setting to 45Flow defaults and removes uploaded images.</p>
             </div>
         </template>
+        <ConfirmPromptDialog :prompt="confirmPrompt" @answer="answerConfirm" />
     </section>
 </template>
 
@@ -337,8 +338,10 @@ import BrandingColorInput from './BrandingColorInput.vue';
 import FlowField from '../ui/FlowField.vue';
 import FlowNotice from '../ui/FlowNotice.vue';
 import FlowSwitch from '../ui/FlowSwitch.vue';
+import ConfirmPromptDialog from './modals/ConfirmPromptDialog.vue';
+import { useConfirmPrompt } from '../composables/useConfirmPrompt';
 import {
-    BRANDING_FONTS, BRANDING_SLOTS, MAX_CUSTOM_CSS_CHARS, contrastRatio, type BrandingSettings,
+    BRANDING_FONTS, BRANDING_SLOTS, BRANDING_THEMES, MAX_CUSTOM_CSS_CHARS, contrastRatio, type BrandingSettings,
 } from '../composables/useBrandingSettings';
 
 const props = defineProps<{ branding: BrandingSettings }>();
@@ -367,32 +370,6 @@ function onTabKey(event: KeyboardEvent) {
     document.getElementById(`branding-tab-${tab.value}`)?.focus();
 }
 
-const THEMES = [
-    { id: '', label: 'Recipient\'s choice (no override)', preview: '' },
-    { id: 'custom', label: 'Custom (your brand colors)', preview: '' },
-    { id: 'theme-studio-grad-logo-flow', label: 'Flow', preview: 'linear-gradient(135deg, #2EA8FF 0%, #7A4DFF 30%, #D02BD6 56%, #F1578A 76%, #FF9A2A 100%)' },
-    { id: 'theme-studio-grad-purple-pink-orange', label: 'Party', preview: 'linear-gradient(135deg, #9A24E4 0%, #CF20AE 32%, #F6336E 64%, #FE774F 100%)' },
-    { id: 'theme-studio-grad-red-purple-blue', label: 'Prism', preview: 'linear-gradient(135deg, #F43F5E 0%, #8B5CF6 52%, #3B82F6 100%)' },
-    { id: 'theme-studio-grad-sunset-laser', label: 'Synthwave', preview: 'linear-gradient(135deg, #FF6A00 0%, #FF2D95 48%, #2CF3E9 100%)' },
-    { id: 'theme-studio-grad-neon-studio', label: 'Cyber Pulse', preview: 'linear-gradient(135deg, #14B8A6 0%, #6D28D9 45%, #F43F5E 100%)' },
-    { id: 'theme-studio-grad-moon-mist', label: 'Moon Mist', preview: 'linear-gradient(135deg, #7A2CFF 0%, #2EA8FF 52%, #FFE44D 100%)' },
-    { id: 'theme-studio-grad-pink-orange', label: 'Flamingo', preview: 'linear-gradient(135deg, #E84393 0%, #F39C12 100%)' },
-    { id: 'theme-studio-grad-red-blue-green', label: 'Spectrum', preview: 'linear-gradient(135deg, #EF4444 0%, #3B82F6 50%, #22C55E 100%)' },
-    { id: 'theme-studio-grad-red-orange-yellow', label: 'Fire', preview: 'linear-gradient(135deg, #EF4444 0%, #F97316 50%, #EAB308 100%)' },
-    { id: 'theme-studio-grad-orange-pink', label: 'Sunset', preview: 'linear-gradient(135deg, #F97316 0%, #EC4899 100%)' },
-    { id: 'theme-studio-grad-aurora', label: 'Borealis', preview: 'linear-gradient(135deg, #10B981 0%, #0891B2 50%, #7C3AED 100%)' },
-    { id: 'theme-studio-grad-yellow-orange-red', label: 'Solstice', preview: 'linear-gradient(135deg, #EAB308 0%, #F97316 50%, #EF4444 100%)' },
-    { id: 'theme-studio-grad-electric-violet', label: 'Ultraviolet', preview: 'linear-gradient(135deg, #7C3AED 0%, #06B6D4 100%)' },
-    { id: 'theme-studio-grad-infrared', label: 'Infrared', preview: 'linear-gradient(135deg, #F43F7F 0%, #E11D48 50%, #9F1239 100%)' },
-    { id: 'theme-studio-blue-steel', label: 'Blue Steel', preview: 'linear-gradient(135deg, #2C3E5A 0%, #4E6B93 50%, #7A9BC0 100%)' },
-    { id: 'theme-studio-slate', label: 'Graphite', preview: 'linear-gradient(135deg, #374151 0%, #5F6E82 50%, #8B9DB3 100%)' },
-    { id: 'theme-studio-ocean', label: 'Deep Sea', preview: 'linear-gradient(135deg, #1B3D4F 0%, #3E6D84 50%, #6BA4BE 100%)' },
-    { id: 'theme-studio-grad-chrome', label: 'Titanium', preview: 'linear-gradient(135deg, #64748B 0%, #94A3B8 50%, #475569 100%)' },
-    { id: 'theme-studio-grad-enterprise', label: 'Enterprise', preview: 'linear-gradient(135deg, #8B1A1E 0%, #D92B2F 50%, #FF6B6B 100%)' },
-    { id: 'theme-studio-grad-homelab', label: 'Homelab', preview: 'linear-gradient(135deg, #1E3A8A 0%, #2563EB 50%, #60A5FA 100%)' },
-    { id: 'theme-studio-grad-professional', label: 'Professional', preview: 'linear-gradient(135deg, #2D6A1E 0%, #65A443 50%, #A8E063 100%)' },
-    { id: 'theme-studio', label: 'Studio', preview: 'linear-gradient(135deg, #3D2D78 0%, #6557A5 50%, #9B8ADB 100%)' },
-];
 
 const selectedFont = computed(() => BRANDING_FONTS.find((f) => f.id === form.fontFamily) || BRANDING_FONTS[0]);
 
@@ -423,10 +400,10 @@ const previewLogo = computed(() => {
 
 const preview = computed(() => {
     const dark = form.colorMode === 'dark';
-    const theme = THEMES.find((t) => t.id === form.enforcedTheme);
+    const theme = BRANDING_THEMES.find((t) => t.id === form.enforcedTheme);
     const gradient = form.enforcedTheme === 'custom'
         ? `linear-gradient(135deg, ${form.customPrimary} 0%, ${form.customSecondary} 100%)`
-        : theme?.preview || THEMES[2].preview;
+        : theme?.preview || BRANDING_THEMES[2].preview;
     const firstColor = form.enforcedTheme === 'custom' ? form.customPrimary : (gradient.match(/#[0-9a-fA-F]{6}/)?.[0] || '#4E6B93');
     const fg = form.textColor || (dark ? '#e7edf7' : '#0f1220');
     const radius = ({ sharp: '2px', subtle: '6px', pill: '14px' } as Record<string, string>)[form.cornerStyle] || '10px';
@@ -501,8 +478,15 @@ const CSS_HOOKS: [string, string][] = [
     ['.brand-footer', 'footer (text, legal links, credit)'],
 ];
 
+const { prompt: confirmPrompt, ask: askConfirm, answer: answerConfirm } = useConfirmPrompt();
+
 async function clear() {
-    if (!window.confirm('Clear all custom branding? This resets everything to 45Flow defaults and removes uploaded images.')) return;
+    const ok = await askConfirm({
+        title: 'Clear custom branding',
+        message: 'Clear all custom branding? This resets everything to 45Flow defaults and removes uploaded images.',
+        confirmText: 'Clear branding',
+    });
+    if (!ok) return;
     await props.branding.clearAll();
 }
 </script>
