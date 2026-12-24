@@ -3,7 +3,13 @@ import { createApp, nextTick } from 'vue'
 import CheckPortForwarding from './CheckPortForwarding.vue'
 import EmailInvitationPanel from './EmailInvitationPanel.vue'
 import LinkEmailComposer from './LinkEmailComposer.vue'
+import { pushNotification } from '../composables/useNotificationQueue'
 import { emailStatusView } from '../utils/emailStatus'
+
+vi.mock('@45drives/houston-common-ui', () => ({
+    Notification: class { constructor(title, message) { Object.assign(this, { title, message }) } },
+}))
+vi.mock('../composables/useNotificationQueue', () => ({ pushNotification: vi.fn() }))
 
 let app
 let host
@@ -20,8 +26,35 @@ async function mount(component, props) {
 afterEach(() => {
     app?.unmount()
     host?.remove()
+    vi.clearAllMocks()
 })
 const button = (text) => [...host.querySelectorAll('button')].find((b) => b.textContent.includes(text))
+
+describe('port-forwarding notification', () => {
+    it.each([false, true])('notifies only after a manual check fails (inline: %s)', async (inline) => {
+        const probe = vi.fn()
+            .mockResolvedValueOnce({ ok: true, forwardedToThisStudio: false, port: 8443 })
+            .mockResolvedValueOnce({ ok: true, forwardedToThisStudio: true, port: 8443 })
+            .mockResolvedValueOnce({ ok: true, forwardedToThisStudio: false, port: 8443 })
+        const apiFetch = async (url) => url === '/api/egress/switches'
+            ? { ok: true, switches: {} } : probe()
+        await mount(CheckPortForwarding, { apiFetch, autoCheckOnMount: true, inline })
+        expect(probe).toHaveBeenCalledOnce()
+        expect(pushNotification).not.toHaveBeenCalled()
+
+        button(inline ? 'Check Again' : 'Check Port').click()
+        await flush()
+        expect(pushNotification).not.toHaveBeenCalled()
+
+        button(inline ? 'Check Again' : 'Check Port').click()
+        await flush()
+        expect(pushNotification).toHaveBeenCalledOnce()
+        expect(pushNotification).toHaveBeenCalledWith(expect.objectContaining({
+            title: 'Port Forwarding Required',
+            message: expect.stringContaining('(8443)'),
+        }))
+    })
+})
 
 describe('port-forwarding check when the server turned it off', () => {
     it('says so up front and never calls the check', async () => {
@@ -45,6 +78,7 @@ describe('port-forwarding check when the server turned it off', () => {
         await flush()
         expect(host.textContent).toContain('Check turned off')
         expect(host.textContent).not.toContain("Couldn't run the check")
+        expect(pushNotification).not.toHaveBeenCalled()
     })
 })
 

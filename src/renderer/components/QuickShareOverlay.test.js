@@ -85,6 +85,17 @@ afterEach(() => {
 })
 
 describe('Quick Share preflight wiring', () => {
+  it('does not notify when loading defaults or selecting Internet', async () => {
+    await state.loadLinkDefaults()
+    await nextTick()
+    expect(mocks.notify).not.toHaveBeenCalled()
+    state.usePublicBase = false
+    await nextTick()
+    state.usePublicBase = true
+    await nextTick()
+    expect(mocks.notify).not.toHaveBeenCalled()
+  })
+
   it('queues batch video work only at link creation, after all uploads finish', async () => {
     const clips = ['early.mov', 'late.mov'].map(name => ({ name, path: `/local/${name}`, size: 100 }))
     state.droppedFiles = clips

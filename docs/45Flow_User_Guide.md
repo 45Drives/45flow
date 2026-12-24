@@ -1339,7 +1339,7 @@ QuickShare lets you configure:
 - **Access mode** — Open (anyone with link), password-protected, or invited clients/teams
 - **Proxy file qualities** — 720p, 1080p, and/or full resolution (for video)
 - **Watermark** — Overlay a watermark on video and image files (Pro: full positioning; Community: basic)
-- **Network** — **Internet (outside your network)** or **Local Network only**. With Internet selected, **"Check Port"** tests whether the server is reachable from the internet: a green light means it is, red means port forwarding isn't working yet.
+- **Network** — **Internet (outside your network)** or **Local Network only**. With Internet selected, **"Check Port"** tests whether the server is reachable from the internet. If the check cannot reach the server, 45Flow shows **Port Forwarding Required**. Selecting Internet alone does not show this notification.
 
 These defaults can be changed in [Settings → New link defaults](#new-link-defaults).
 

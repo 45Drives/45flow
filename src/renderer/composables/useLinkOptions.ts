@@ -1,10 +1,8 @@
 // src/renderer/composables/useLinkOptions.ts
 // Shared link-option state & helpers extracted from CreateLinkView and QuickShareOverlay.
 
-import { ref, computed, watch, type Ref } from 'vue'
+import { ref, computed, type Ref } from 'vue'
 import { useApi } from './useApi'
-import { Notification } from '@45drives/houston-common-ui'
-import { pushNotification } from './useNotificationQueue'
 import type { Commenter } from '../typings/electron'
 
 export type AccessMode = 'open' | 'open_password' | 'restricted'
@@ -32,7 +30,6 @@ export interface LinkOptionsState {
 
 	// Network
 	usePublicBase: Ref<boolean>
-	externalHttpsPort: Ref<number>
 
 	// Access control
 	accessMode: Ref<AccessMode>
@@ -60,7 +57,6 @@ export interface LinkOptionsState {
 
 	// Loading
 	loadLinkDefaults: () => Promise<void>
-	linkDefaultsLoaded: Ref<boolean>
 
 	// Reset
 	resetOptions: () => void
@@ -127,7 +123,6 @@ export function useLinkOptions(): LinkOptionsState {
 	// ── Network ──
 	const usePublicBase = ref(false)
 	const defaultUsePublicBase = ref(false)
-	const externalHttpsPort = ref(443)
 
 	// ── Access control ──
 	const accessMode = ref<AccessMode>('restricted')
@@ -152,7 +147,6 @@ export function useLinkOptions(): LinkOptionsState {
 	const projectId = ref<number | null>(null)
 
 	// ── Defaults loading ──
-	const linkDefaultsLoaded = ref(false)
 	let defaultExpiry = linkExpiryPreset(undefined)
 
 	async function loadLinkDefaults() {
@@ -161,7 +155,6 @@ export function useLinkOptions(): LinkOptionsState {
 			const isInternal = s?.defaultLinkAccess === 'internal'
 			defaultUsePublicBase.value = !isInternal
 			usePublicBase.value = defaultUsePublicBase.value
-			externalHttpsPort.value = Number(s?.externalHttpsPort ?? 443)
 
 			const defaultRestrict = typeof s?.defaultRestrictAccess === 'boolean' ? s.defaultRestrictAccess : true
 			defaultAccessMode.value = defaultRestrict ? 'restricted' : 'open'
@@ -181,23 +174,7 @@ export function useLinkOptions(): LinkOptionsState {
 			accessMode.value = 'restricted'
 			allowOpenComments.value = true
 		}
-		linkDefaultsLoaded.value = true
 	}
-
-	// ── Port forwarding notification ──
-	watch(usePublicBase, (isExternal) => {
-		if (isExternal && linkDefaultsLoaded.value) {
-			const port = externalHttpsPort.value || 443
-			pushNotification(
-				new Notification(
-					'Port Forwarding Required',
-					`External sharing requires port forwarding to your configured HTTPS port (${port}). You can change this port in Settings → Internet sharing → Advanced.`,
-					'info',
-					8000
-				)
-			)
-		}
-	})
 
 	// ── Reset ──
 	function resetOptions() {
@@ -275,7 +252,6 @@ export function useLinkOptions(): LinkOptionsState {
 		setNever,
 		linkTitle,
 		usePublicBase,
-		externalHttpsPort,
 		accessMode,
 		password,
 		showPassword,
@@ -292,7 +268,6 @@ export function useLinkOptions(): LinkOptionsState {
 		defaultUsePublicBase,
 		defaultAccessMode,
 		defaultAllowOpenComments,
-		linkDefaultsLoaded,
 		loadLinkDefaults,
 		resetOptions,
 		buildOptionsBody,

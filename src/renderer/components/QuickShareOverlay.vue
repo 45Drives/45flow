@@ -718,7 +718,6 @@ const expiresValue = ref(1)
 const expiresUnit = ref<'hours' | 'days' | 'weeks'>('days')
 const linkTitle = ref('')
 const usePublicBase = ref(false)
-const externalHttpsPort = ref(443)
 type AccessMode = 'open' | 'open_password' | 'restricted'
 const accessMode = ref<AccessMode>('restricted')
 const password = ref('')
@@ -924,7 +923,6 @@ function resetWizard() {
   expiresValue.value = 1
   expiresUnit.value = 'days'
   linkTitle.value = ''
-  linkDefaultsLoaded = false
   supportsBandwidth.value = false
   speeds.value = bandwidthDraft()
   usePublicBase.value = false
@@ -1193,8 +1191,6 @@ async function uploadWatermarkToProject() {
   return { ok: true, relPath: resolveWatermarkRelPath() }
 }
 
-let linkDefaultsLoaded = false
-
 async function loadLinkDefaults() {
   try {
     const s = await apiFetch('/api/settings', { method: 'GET' })
@@ -1202,29 +1198,13 @@ async function loadLinkDefaults() {
     proxyQualities.value = linkProxyDefaults(s ?? {}).share
     const isInternal = s?.defaultLinkAccess === 'internal'
     usePublicBase.value = !isInternal
-    externalHttpsPort.value = Number(s?.externalHttpsPort ?? 443)
     const restrict = typeof s?.defaultRestrictAccess === 'boolean' ? s.defaultRestrictAccess : true
     accessMode.value = restrict ? 'restricted' : 'open'
     allowOpenComments.value = typeof s?.defaultAllowComments === 'boolean' ? s.defaultAllowComments : true
   } catch {
     usePublicBase.value = false
   }
-  linkDefaultsLoaded = true
 }
-
-watch(usePublicBase, (isExternal) => {
-  if (isExternal && linkDefaultsLoaded) {
-    const port = externalHttpsPort.value || 443
-    pushNotification(
-      new Notification(
-        'Port Forwarding Required',
-        `External sharing requires port forwarding to your configured HTTPS port (${port}). You can change this port in Settings → Internet sharing → Advanced.`,
-        'info',
-        8000
-      )
-    )
-  }
-})
 
 function formatSize(bytes: number) {
   if (bytes === 0) return '0 B'

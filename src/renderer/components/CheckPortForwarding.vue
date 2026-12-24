@@ -2,7 +2,7 @@
     <!-- Inline: one small button plus a status light, for a single form row -->
     <div v-if="inline" class="inline-flex items-center gap-2 min-w-0" :title="inlineTitle">
         <button type="button" class="btn btn-secondary btn-xs whitespace-nowrap" :class="buttonClass"
-            :disabled="disabled || checking || turnedOff" @click="runCheck">
+            :disabled="disabled || checking || turnedOff" @click="runCheck(true)">
             {{ checking ? checkingLabel : status ? 'Check Again' : buttonLabel }}
         </button>
         <span class="inline-flex items-center gap-1.5 text-xs whitespace-nowrap" role="status" aria-live="polite">
@@ -15,7 +15,7 @@
     <div v-else class="w-full min-w-0 text-center">
         <div class="flex items-center gap-2 min-w-0">
             <button type="button" class="btn btn-primary whitespace-nowrap px-3 py-2 text-base w-full" :class="buttonClass"
-                :disabled="disabled || checking || turnedOff" @click="runCheck">
+                :disabled="disabled || checking || turnedOff" @click="runCheck(true)">
                 {{ checking ? checkingLabel : buttonLabel }}
             </button>
 
@@ -53,7 +53,9 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
+import { Notification } from "@45drives/houston-common-ui";
 import { EGRESS_OFF_TEXT, useEgressSwitches } from "../composables/useEgressSwitches";
+import { pushNotification } from "../composables/useNotificationQueue";
 import FlowNotice from "../ui/FlowNotice.vue";
 
 type VerifyForwardingResponse = {
@@ -192,7 +194,7 @@ function reset() {
     emit("reset");
 }
 
-async function runCheck() {
+async function runCheck(notifyOnFailure = false) {
     if (checking.value) return;
 
     checking.value = true;
@@ -269,6 +271,15 @@ async function runCheck() {
             const httpStatus = typeof json.httpStatus === "number" ? json.httpStatus : "unknown";
             // message.value = `Probe did not match this Studio (HTTP ${httpStatus}, token ${gotToken}).`;
             message.value = `Probe did not reach this Studio (HTTP ${httpStatus}).`;
+            if (notifyOnFailure) {
+                const port = typeof json.port === "number" ? ` (${json.port})` : "";
+                pushNotification(new Notification(
+                    "Port Forwarding Required",
+                    `External sharing requires port forwarding to your configured HTTPS port${port}. You can change this port in Settings → Internet sharing → Advanced.`,
+                    "info",
+                    8000
+                ));
+            }
         }
 
         emit("result", { ok: true, enabled, response: json });

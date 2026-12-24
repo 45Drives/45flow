@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { createApp, nextTick, ref } from 'vue'
 import CreateLinkView from './CreateLinkView.vue'
 import { createDefaultTextLayer } from '../types/watermark'
+import { pushNotification } from '../composables/useNotificationQueue'
 
 const mocks = vi.hoisted(() => ({ premium: true, apiFetch: vi.fn(async () => ({})) }))
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }) }))
@@ -62,6 +63,16 @@ function requestBody() {
   const call = mocks.apiFetch.mock.calls.find(([url]) => url === '/api/magic-link')
   return call && JSON.parse(call[1].body)
 }
+
+it('does not notify when opening the form or selecting Internet', async () => {
+  const { state } = await mountEditor({ sharing: true, watermark: false })
+  expect(pushNotification).not.toHaveBeenCalled()
+  state.opts.usePublicBase.value = false
+  await nextTick()
+  state.opts.usePublicBase.value = true
+  await nextTick()
+  expect(pushNotification).not.toHaveBeenCalled()
+})
 
 it('blocks conflicting limits and sends exact byte allowances on a free combined link', async () => {
   mocks.apiFetch.mockImplementation(async url => url === '/api/projects' ? { supportsUploadLimits: true, supportsBandwidthLimits: true } : {})

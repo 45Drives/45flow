@@ -30,7 +30,7 @@ Pick the variant by what the button *does*, never by the colour you want.
 |---|---|---|
 | `primary` | The main action on a screen or dialog (one per area). | `btn btn-primary` |
 | `secondary` | Other actions. | `btn btn-secondary` |
-| `dismiss` | Close, Cancel, Log out — leaves without changing anything. Fixed tonal red in every theme. Use `secondary` for a wizard's previous step and `ProjectBackButton` for neutral top-left project navigation. | `btn btn-dismiss` |
+| `dismiss` | Close, Cancel, Log out — leaves without changing anything. Fixed tonal red in every theme. Use `secondary` for a wizard's previous step and `ProjectBackButton` for top-left project navigation with the shared dismiss style. | `btn btn-dismiss` |
 | `danger` | Removes, deletes, disables or stops something (data, access, a running job). houston's rose. | `btn btn-danger` |
 | `success` | Positive confirmation such as Enable or Save & close. | `btn btn-success` |
 | `ghost` / `outline` / `icon` | Quiet tertiary actions. | houston classes |
